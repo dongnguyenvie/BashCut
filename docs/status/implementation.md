@@ -402,6 +402,16 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
   `"overwrite": true`, and the audit records `export.start.auto-approved` with its `policy` or `.denied`. Settings ›
   General › Allow headless exports for this project writes the policy file. `bashcut --offline` forwards `--allow`
   and `--allow-overwrite`. Verified by `HeadlessExportTests`.
+- Headless MCP (#757, H2, first step): `bashcut-headless serve --project PATH --socket PATH` holds one session and
+  answers the Unix socket with the token in `BASHCUT_SESSION_TOKEN`, saving after every edit; `bashcut-mcp --headless
+  PROJECT [--allow …] [--allow-overwrite] [--author …] [--no-edits]` starts it in a private temporary folder, lists
+  only `hosts: .any` tools and proxies to it. On stdin close, SIGTERM or the bridge's death the host stops serving,
+  lets exports finish (lock state `finishing-exports`), cancels other jobs, writes a run log `job` line for each,
+  saves and releases the lock (`ProjectSession.shutDown`). `bashcut-fixtures --project FOLDER` writes a test project;
+  `BASHCUT_DEFAULTS_DOMAIN` points the headless defaults at a test domain. Verified by `SessionShutdownTests` and
+  `HeadlessMCPProcessTests` in `scripts/test-mcp-process.py`; the process test also lists the moved tools, cuts with `baseRev`
+  (a stale `baseRev` fails with `stale_revision`, the edit is saved at shutdown) and sees `captions.generate` fail
+  with `capability_missing` (`BASHCUT_PLUGIN_CHANNEL=app-store` keeps the account's plugins out).
 - Headless edits (#757, H2, edit step): `timeline.apply` (dry run, fingerprint), `timeline.cut-range`, undo and redo
   and the layer, speed, volume, ramp, reverse, freeze, motion, keyframe, caption word, batch-fix, adjustment, text
   line, backdrop and item transition commands moved into `ProjectSession` (`SessionEditCommands` and the

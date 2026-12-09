@@ -4,8 +4,11 @@ import Foundation
 /// The settings a session needs, as one snapshot (spec 15 §5). The app builds it from its `SettingsModel`; a headless
 /// host reads the app's defaults (`app.bashcut`) and never writes them. Command-line flags can only narrow it.
 public struct SessionSettings: Sendable, Equatable {
-    /// The app's defaults domain: its bundle identifier.
-    public static let appDefaultsDomain = "app.bashcut"
+    /// The app's defaults domain: its bundle identifier. `BASHCUT_DEFAULTS_DOMAIN` names another one to read, so
+    /// process tests run with the app's built-in defaults instead of this Mac's settings.
+    public static var appDefaultsDomain: String {
+        ProcessInfo.processInfo.environment["BASHCUT_DEFAULTS_DOMAIN"].flatMap { $0.isEmpty ? nil : $0 } ?? "app.bashcut"
+    }
 
     /// Settings › Agents › Agents can edit the project.
     public var agentsCanEdit: Bool

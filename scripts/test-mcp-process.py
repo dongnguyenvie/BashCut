@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """MCP process regression tests. No running app, real token, network or user log is used."""
+import fcntl
 import json
 from contextlib import contextmanager
 import os
 from pathlib import Path
 import selectors
+import signal
 import socket
 import subprocess
 import tempfile
@@ -315,6 +317,167 @@ class MCPProcessTests(unittest.TestCase):
                     process.wait(timeout=WAIT)
                 for stream in [process.stdin, process.stdout, process.stderr]:
                     stream.close()
+
+
+class HeadlessSession:
+    """`bashcut-mcp --headless` on a generated project, with a private HOME and the app's built-in defaults."""
+
+    def __init__(self, test, directory, *extra):
+        fixtures = ROOT / '.build/debug/bashcut-fixtures'
+        test.assertTrue(fixtures.is_file(), 'Build bashcut-fixtures before running this test')
+        self.test = test
+        self.folder = Path(directory) / 'project'
+        subprocess.run([str(fixtures), '--project', str(self.folder)], check=True, capture_output=True, timeout=WAIT)
+        self.project = self.folder / 'project.bashcut.json'
+        self.process = subprocess.Popen(
+            [str(MCP_EXECUTABLE), '--headless', str(self.project), *extra],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            # Foundation finds Application Support from the account, not HOME: the app-store plugin channel keeps the
+            # user's installed plugins (and their ML tools) out of the test.
+            env={'HOME': directory, 'TMPDIR': directory + '/', 'BASHCUT_DEFAULTS_DOMAIN': 'app.bashcut.process-test',
+                 'BASHCUT_PLUGIN_CHANNEL': 'app-store',
+                 'BASHCUT_DEBUG_LOG': '1', 'BASHCUT_DEBUG_LOG_PATH': str(Path(directory) / 'debug.log')})
+        self.selector = selectors.DefaultSelector()
+        self.selector.register(self.process.stdout, selectors.EVENT_READ)
+        self.pending = b''
+        self.next_id = 1
+
+    def send(self, message):
+        self.process.stdin.write(json.dumps(message).encode() + b'\n')
+        self.process.stdin.flush()
+
+    def receive(self):
+        deadline = time.monotonic() + WAIT
+        while b'\n' not in self.pending:
+            remaining = deadline - time.monotonic()
+            self.test.assertGreater(remaining, 0, 'MCP response timed out')
+            self.test.assertTrue(self.selector.select(remaining), 'MCP response timed out')
+            chunk = os.read(self.process.stdout.fileno(), 65536)
+            self.test.assertTrue(chunk, 'MCP exited before replying')
+            self.pending += chunk
+        line, self.pending = self.pending.split(b'\n', 1)
+        return json.loads(line)
+
+    def request(self, method, params):
+        self.next_id += 1
+        self.send({'jsonrpc': '2.0', 'id': self.next_id, 'method': method, 'params': params})
+        response = self.receive()
+        self.test.assertEqual(response.get('id'), self.next_id, response)
+        return response['result']
+
+    def initialize(self):
+        self.send({'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {
+            'protocolVersion': '2025-06-18', 'capabilities': {}, 'clientInfo': {'name': 'bashcut-test', 'version': '1'}}})
+        self.test.assertIn('result', self.receive())
+        self.send({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
+
+    def call(self, tool, arguments=None):
+        """The tool's structured result; failures assert unless `failing` is wanted by the caller."""
+        result = self.request('tools/call', {'name': tool, 'arguments': arguments or {}})
+        return result.get('isError', False), json.loads(result['content'][0]['text'])
+
+    def host_pid(self):
+        return json.loads((self.folder / '.bashcut/session.lock').read_text())['pid']
+
+    def lock_is_free(self):
+        with open(self.folder / '.bashcut/session.lock', 'rb') as file:
+            try:
+                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                return False
+            fcntl.flock(file, fcntl.LOCK_UN)
+            return True
+
+    def close(self):
+        self.selector.close()
+        if self.process.poll() is None:
+            self.process.kill()
+            self.process.wait(timeout=WAIT)
+        for stream in [self.process.stdin, self.process.stdout]:
+            stream.close()
+
+
+def process_exists(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    return True
+
+
+class HeadlessMCPProcessTests(unittest.TestCase):
+    """Spec 15 H2: the bridge spawns `bashcut-headless serve` and proxies to it; no app runs."""
+
+    def wait_for(self, condition, message):
+        deadline = time.monotonic() + WAIT
+        while not condition():
+            self.assertLess(time.monotonic(), deadline, message)
+            time.sleep(0.05)
+
+    def assertShutDownCleanly(self, session, pid):
+        self.wait_for(lambda: not process_exists(pid), 'the headless host kept running')
+        self.assertTrue(session.lock_is_free(), 'the headless host left the project locked')
+        self.assertTrue((session.folder / 'render/out.mp4').stat().st_size > 0)
+        history = json.loads((session.folder / '.bashcut/export-history.json').read_text())
+        self.assertIn('out.mp4', json.dumps(history))
+        log = (session.folder / '.bashcut/run-log.jsonl').read_text().splitlines()
+        jobs = [json.loads(line) for line in log if json.loads(line).get('kind') == 'job']
+        self.assertEqual([(job['method'], job['state']) for job in jobs], [('export.start', 'completed')])
+
+    def start_export(self, session):
+        failed, started = session.call('bashcut_export_start', {'preset': 'quick-draft', 'name': 'out'})
+        self.assertFalse(failed, started)
+        return started
+
+    def test_lists_reads_edits_and_exports_without_the_app(self):
+        with tempfile.TemporaryDirectory(prefix='bc-headless-', dir='/tmp') as directory:
+            session = HeadlessSession(self, directory, '--allow', 'export.start')
+            try:
+                session.initialize()
+                tools = [tool['name'] for tool in session.request('tools/list', {})['tools']]
+                self.assertIn('bashcut_timeline_get', tools)
+                self.assertIn('bashcut_export_start', tools)
+                for tool in ['bashcut_timeline_cut-range', 'bashcut_captions_generate', 'bashcut_knowledge_get']:
+                    self.assertIn(tool, tools)
+                self.assertNotIn('bashcut_preview_seek', tools)
+                failed, context = session.call('bashcut_context_get')
+                self.assertFalse(failed, context)
+                self.assertEqual(context['host'], 'headless')
+                failed, timeline = session.call('bashcut_timeline_get')
+                self.assertFalse(failed, timeline)
+                self.assertIn('clip', json.dumps(timeline))
+                rev = context['rev']
+                failed, cut = session.call('bashcut_timeline_cut-range', {'from': 0, 'to': 10, 'baseRev': rev})
+                self.assertFalse(failed, cut)
+                self.assertEqual((cut['rev'], cut['duration']), (rev + 1, 20))
+                failed, stale = session.call('bashcut_timeline_cut-range', {'from': 0, 'to': 5, 'baseRev': rev})
+                self.assertTrue(failed, stale)
+                self.assertEqual(stale['error']['data']['category'], 'stale_revision')
+                failed, captions = session.call('bashcut_captions_generate', {'media': 'm'})
+                self.assertTrue(failed, captions)
+                self.assertEqual(captions['error']['data']['category'], 'capability_missing')
+                self.start_export(session)
+                pid = session.host_pid()
+                session.process.stdin.close()
+                self.assertEqual(session.process.wait(timeout=WAIT), 0)
+                self.assertShutDownCleanly(session, pid)
+                saved = json.loads(session.project.read_text())
+                self.assertEqual(saved['rev'], rev + 1)
+            finally:
+                session.close()
+
+    def test_killed_bridge_still_finishes_the_export(self):
+        with tempfile.TemporaryDirectory(prefix='bc-headless-', dir='/tmp') as directory:
+            session = HeadlessSession(self, directory, '--allow', 'export.start')
+            try:
+                session.initialize()
+                self.start_export(session)
+                pid = session.host_pid()
+                session.process.send_signal(signal.SIGKILL)
+                session.process.wait(timeout=WAIT)
+                self.assertShutDownCleanly(session, pid)
+            finally:
+                session.close()
 
 
 if __name__ == '__main__':
