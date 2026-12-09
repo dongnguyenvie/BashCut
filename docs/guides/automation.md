@@ -328,8 +328,8 @@ bashcut --offline --project ~/Movies/BashCut/Trip timeline get --format text
   fields. Agent edits and auto-approval follow the app's settings. Calls are logged to `audit-headless.jsonl` in
   `~/Library/Application Support/BashCut`. Headless review has no text contrast, proof windows (`review verify`)
   or contact sheets (`review packet`): those need the app.
-- **Headless export:** `export start` and `export otio` need approval, and there is no sheet to ask. They run when
-  `--allow export.start` (or `export.otio`, comma separated) is passed after `--offline`, when the project's
+- **Headless export:** `export start`, `export otio` and `export fcpxml` need approval, and there is no sheet to ask. They run when
+  `--allow export.start` (or `export.otio`, `export.fcpxml`, comma separated) is passed after `--offline`, when the project's
   `.bashcut/headless-policy.json` allows them (Settings › General › Allow headless exports for this project writes
   it), or when the app approves agent actions automatically; otherwise they fail with `permission`. Outputs must stay
   inside the project folder or a folder the policy lists in `outputs`; `--overwrite` needs `--allow-overwrite` or
@@ -1113,10 +1113,11 @@ same job center.
 ```sh
 bashcut export start --preset quick-draft --name draft-v1 --include-srt --normalize-audio
 bashcut export otio --name timeline-v1
+bashcut export fcpxml --name handoff-v1
 bashcut export status
 ```
 
-`export start` and `export otio` need a live session token. They return at once with an approval request ID,
+`export start`, `export otio` and `export fcpxml` need a live session token. They return at once with an approval request ID,
 and the app shows a sheet with the author, preset, output path, caption behavior and normalization choice.
 Denying writes nothing. Approving starts the same background pipeline as the Export sheet. Only one privileged
 request can wait for approval at a time.
@@ -1141,6 +1142,12 @@ by default) overrides it; no command can change either. When you turn it on, req
   `normalizationGainDb` and whether the final measurement was verified; other exports return `lufs: null`.
 - **OTIO.** `export otio` writes OpenTimelineIO JSON. It keeps integer-frame timing, source ranges and rates,
   layered overlaps, text generators, section markers, speed effects and BashCut metadata.
+- **FCPXML.** `export fcpxml` writes FCPXML 1.11 for Final Cut Pro and DaVinci Resolve. The Main track is the primary
+  storyline (clips, gaps, speed as a `timeMap`, transitions as Cross Dissolve named by their kind); every other layer
+  is anchored on a lane (picture and titles above, sound below), markers become markers and text, captions included,
+  becomes Basic Title titles. Times are exact rational seconds from the integer frames and the rational frame
+  rates; media is referenced by `file://` URL, not copied. Adjustment layers, colour, motion and volume are not
+  written. Like OTIO it never replaces a file.
 - **Ledger.** Every finished export is kept in `.bashcut/export-history.json` (the last 100) with an ID (`x-…`),
   the revision, preset, path and length, and a fingerprint of the edit: looks, caption and title presets, music,
   transitions, clip count, average and median cut, the hook (first cut and first text in seconds, the first

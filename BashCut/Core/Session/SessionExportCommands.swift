@@ -29,7 +29,15 @@ extension ProjectSession {
         }
         commands.handle("export.otio") { session, arguments, author in
             guard let author else { throw RPCFailure(-32001, "A live agent session token is required") }
-            return try session.startOTIOExport(arguments, author: author)
+            return try session.startTimelineExport(arguments, author: author, kind: TimelineExportKind(
+                method: "export.otio", title: "OpenTimelineIO", label: "OTIO", notice: String(localized: "OTIO exported"),
+                exporter: OpenTimelineIOExporter(), fileExtension: "otio"))
+        }
+        commands.handle("export.fcpxml") { session, arguments, author in
+            guard let author else { throw RPCFailure(-32001, "A live agent session token is required") }
+            return try session.startTimelineExport(arguments, author: author, kind: TimelineExportKind(
+                method: "export.fcpxml", title: "FCPXML 1.11", label: "FCPXML", notice: String(localized: "FCPXML exported"),
+                exporter: FinalCutProXMLExporter(mediaRoot: session.projectRoot), fileExtension: "fcpxml"))
         }
         registerJobCommands(&commands)
     }
@@ -144,21 +152,23 @@ extension ProjectSession {
         return .object(json)
     }
 
-    /// `export.otio`: the timeline as OpenTimelineIO, after approval; never replaces a file.
-    private func startOTIOExport(_ arguments: CommandArguments, author: Author) throws -> JSONValue {
+    /// `export.otio` and `export.fcpxml`: the timeline in another format, after approval; never replaces a file.
+    private func startTimelineExport(
+        _ arguments: CommandArguments, author: Author, kind: TimelineExportKind
+    ) throws -> JSONValue {
         let (name, directory) = try exportDestination(arguments)
-        let output = directory.appendingPathComponent(name).appendingPathExtension("otio")
+        let output = directory.appendingPathComponent(name).appendingPathExtension(kind.fileExtension)
         guard !FileManager.default.fileExists(atPath: output.path) else {
-            throw RPCFailure(-32602, "The OTIO output already exists")
+            throw RPCFailure(-32602, "The \(kind.label) output already exists")
         }
         guard let host else { throw RPCFailure(-32000, "Project session closed") }
         let request = ApprovalRequest(
-            method: "export.otio", author: author, arguments: ["output": output.path, "format": "OpenTimelineIO"],
+            method: kind.method, author: author, arguments: ["output": output.path, "format": kind.title],
             outputs: [output])
         let approval = try host.approve(request) { [weak self] in
             guard let self else { throw RPCFailure(-32000, "Project session closed") }
-            try TimelineFormats.write(project, with: OpenTimelineIOExporter(), to: output)
-            self.host?.notify(String(localized: "OTIO exported"))
+            try TimelineFormats.write(project, with: kind.exporter, to: output)
+            self.host?.notify(kind.notice)
         }
         return approval.json(output: output)
     }
@@ -274,4 +284,14 @@ private final class StartedJobs {
     var ids: [String] = []
     /// The export steps' job when plugin export steps run before the exports (#634).
     var steps: String?
+}
+
+/// One timeline interchange format an approved export writes.
+private struct TimelineExportKind {
+    let method: String
+    let title: String
+    let label: String
+    let notice: String
+    let exporter: any TimelineExporter
+    let fileExtension: String
 }

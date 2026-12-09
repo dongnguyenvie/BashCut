@@ -8,7 +8,7 @@ import Foundation
         "timeline.undo", "timeline.redo", "timeline.move", "timeline.move-items", "timeline.close-gap", "media.list", "media.import",
         "timeline.cut-range",
         "media.proxy", "media.place", "review.run", "captions.export", "transcript.words", "captions.import", "captions.words",
-        "captions.generate", "export.status", "export.start", "export.otio", "plugins.list", "plugins.actions",
+        "captions.generate", "export.status", "export.start", "export.otio", "export.fcpxml", "plugins.list", "plugins.actions",
         "plugins.hooks", "plugins.options", "jobs.status", "jobs.cancel", "layers.add", "layers.set",
         "adjustment.add", "schema.get",
         "clip.motion", "clip.keyframe", "clip.volume", "clip.reverse", "clip.freeze", "clip.reframe", "text.line-style", "clip.backdrop",

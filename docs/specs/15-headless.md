@@ -122,7 +122,7 @@ phase:
 | `context.get` | Yes, with `host: "headless"` and null view fields | H1 |
 | Review reads: `review.run`, `review.verify`, `review.coverage`, `review.packet`, `review.measure`, `review.picture`, `review.shots`, `review.sync` | Yes | H1 |
 | Jobs: `jobs.status`, `jobs.wait`, `jobs.cancel` | Yes | H1 |
-| Export: `export.start` (under §5), `export.status`, `export.history`, `export.otio` | Yes | H1 |
+| Export: `export.start` (under §5), `export.status`, `export.history`, `export.otio`, `export.fcpxml` | Yes | H1 |
 | Timeline, clip, caption, layer, speed, volume, ramp, motion, text, transition, adjustment edits; `project.*` edits other than switching | Yes | H2 |
 | Capability-backed work: `media.transcribe`, `media.analyze`, `captions.generate`, `voice.check`, `media.description`, `media.ocr`, `media.subjects`, `beats.grid`, audio and colour measures | Yes, when the plugin service finds a provider | H2 |
 | `batch.run`, `batch.status`, `batch.retry`, `batch.cancel`, `batch.presets` | Yes, in a headless batch host | H3 |
@@ -238,7 +238,7 @@ Three things can allow it, all written by the user, not by an agent through a co
 setting, which headless reads (§3.5), and the two below.
 
 1. **A launch flag:** `--allow METHOD[,METHOD…]` on `bashcut-mcp --headless`, `bashcut-headless`, or
-   `bashcut --offline`. Only `export.start`, `export.otio` and (H3) `batch.run` / `batch.retry` may be listed;
+   `bashcut --offline`. Only `export.start`, `export.otio`, `export.fcpxml` and (H3) `batch.run` / `batch.retry` may be listed;
    `app.update`, `agent.*` and `voice.clone-*` cannot be allowed headless at all.
 2. **A per-project policy:** `.bashcut/headless-policy.json`, `{"allow": ["export.start"], "outputs": ["exports/"],
    "overwrite": false}`. The app writes it from a new switch in the Export settings ("Allow headless exports for

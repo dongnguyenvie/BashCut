@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE fcpxml>
+<fcpxml version="1.11">
+  <resources>
+    <format id="r1" name="BashCut" frameDuration="1001/30000s" width="1080" height="1920" colorSpace="1-1-1 (Rec. 709)"/>
+    <format id="f1" frameDuration="1/24s" width="1920" height="1080"/>
+    <asset id="a1" name="a b.mov" start="0s" duration="20s" hasVideo="1" hasAudio="1" format="f1">
+      <media-rep kind="original-media" src="file:///Projects/demo/footage/a%20b.mov"/>
+    </asset>
+    <asset id="a2" name="bed.wav" start="0s" duration="30s" hasVideo="0" hasAudio="1">
+      <media-rep kind="original-media" src="file:///Projects/demo/music/bed.wav"/>
+    </asset>
+    <effect id="rTitle" name="Basic Title" uid=".../Titles.localized/Bumper:Opener.localized/Basic Title.localized/Basic Title.moti"/>
+    <effect id="rDissolve" name="Cross Dissolve" uid="FxPlug:4731E73A-8DAC-4113-9A30-AE85B1761265"/>
+  </resources>
+  <library>
+    <event name="Handoff &amp; &lt;cut&gt;">
+      <project name="Handoff &amp; &lt;cut&gt;">
+        <sequence format="r1" duration="3003/500s" tcStart="0s" tcFormat="NDF" audioLayout="stereo" audioRate="48k">
+          <spine>
+            <asset-clip ref="a1" offset="0s" name="a b.mov" start="1s" duration="1001/500s">
+              <asset-clip ref="a2" lane="-1" offset="1s" name="bed.wav" start="0s" duration="3003/500s"/>
+              <title ref="rTitle" lane="2" offset="4001/3000s" name="Hello &lt;b&gt; &amp; &quot;you&quot;" start="3600s" duration="1001/750s">
+                <text><text-style ref="ts1">Hello &lt;b&gt; &amp; &quot;you&quot;</text-style></text>
+                <text-style-def id="ts1"><text-style font="Helvetica" fontSize="60" fontColor="1 1 1 1" alignment="center"/></text-style-def>
+              </title>
+              <asset-clip ref="a1" lane="1" offset="2001/1000s" name="a b.mov" start="0s" duration="1001/1000s" srcEnable="video"/>
+            </asset-clip>
+            <transition name="dissolve" offset="11011/6000s" duration="1001/3000s">
+              <filter-video ref="rDissolve" name="Cross Dissolve"/>
+            </transition>
+            <asset-clip ref="a1" offset="1001/500s" name="a b.mov" start="5s" duration="1001/500s" srcEnable="video">
+              <timeMap>
+                <timept time="0s" value="5s" interp="linear"/>
+                <timept time="1001/500s" value="2251/250s" interp="linear"/>
+              </timeMap>
+              <marker start="5s" duration="1001/30000s" value="Hook" note="section"/>
+            </asset-clip>
+            <gap name="Gap" offset="1001/250s" start="0s" duration="1001/1000s">
+            </gap>
+            <asset-clip ref="a1" offset="1001/200s" name="a b.mov" start="0s" duration="1001/1000s">
+            </asset-clip>
+          </spine>
+        </sequence>
+      </project>
+    </event>
+  </library>
+</fcpxml>

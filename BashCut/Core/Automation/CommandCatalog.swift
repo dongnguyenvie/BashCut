@@ -35,7 +35,8 @@ public enum CommandCatalog {
         + sourceMediaSpecs
         + pluginSpecs + pluginViewSpecs
         + storageSpecs + agentSpecs + quickEditSpecs + appSpecs + chatSpecs
-        + privilegedSpecs + uiSpecs + toolSpecs + knowledgeSpecs + skillSpecs + librarySpecs + fontSpecs + voiceCloneSpecs + imageSpecs
+        + privilegedSpecs + interchangeSpecs + uiSpecs + toolSpecs
+        + knowledgeSpecs + skillSpecs + librarySpecs + fontSpecs + voiceCloneSpecs + imageSpecs
 
     /// A provider job (`capabilities`) with the request ID and dry-run parameters, when it does not have them yet.
     static func withRequestParameters(_ spec: CommandSpec) -> CommandSpec {
@@ -53,9 +54,9 @@ public enum CommandCatalog {
 
     static let provider = CommandParameter(
         "provider", .string, "Provider ID overriding the project preference for one request", cli: .option("provider"))
-    private static let outputName = CommandParameter(
+    static let outputName = CommandParameter(
         "name", .string, "Output base name without an extension", required: true, cli: .option("name"))
-    private static let outputDirectory = CommandParameter(
+    static let outputDirectory = CommandParameter(
         "directory", .string, "Output folder, relative to the project; defaults to its render folder",
         cli: .option("output-dir"))
 
@@ -258,10 +259,6 @@ public enum CommandCatalog {
                 exportWithout, exportNoSteps,
             ] + exportFileParameters + exportWaitParameters,
             execution: .approval),
-        CommandSpec(
-            "export.otio", .privileged, "Request an OpenTimelineIO export; the user approves it in the app first.",
-            parameters: [outputName, outputDirectory],
-            execution: .approval),
     ]
 
     private static let uiSpecs: [CommandSpec] = [
@@ -404,7 +401,8 @@ extension CommandCatalog {
         "adjustment.add", "audio.measure", "audio.mix-measure", "beats.detect", "captions.export", "captions.find",
         "captions.generate", "captions.replace", "captions.style", "captions.words", "clip.backdrop", "clip.freeze",
         "clip.keyframe", "clip.motion", "clip.reverse", "clip.speed", "clip.speed-curve", "clip.transition",
-        "clip.volume", "context.get", "export.chapters", "export.history", "export.otio", "export.start", "export.status", "jobs.cancel",
+        "clip.volume", "context.get", "export.chapters", "export.fcpxml", "export.history", "export.otio", "export.start", "export.status",
+        "jobs.cancel",
         "jobs.status", "jobs.wait", "knowledge.claims", "knowledge.facts", "knowledge.get", "knowledge.history",
         "knowledge.lessons", "knowledge.prefs", "knowledge.proposals", "knowledge.verdicts", "layers.add", "layers.set",
         "library.get", "library.list", "library.stats", "media.digest", "media.import", "media.inventory", "media.list", "media.place",

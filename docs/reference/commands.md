@@ -2,7 +2,7 @@
 
 <!-- Generated from CommandCatalog by scripts/update-commands.sh. Do not edit by hand. -->
 
-Every automation command, 249 in all. Each is the same command on the CLI (`bashcut …`), as an
+Every automation command, 250 in all. Each is the same command on the CLI (`bashcut …`), as an
 MCP tool (`bashcut_<group>_<command>`, same parameter names as JSON-RPC) and over the socket. Modes and
 approval are explained in the [automation guide](../guides/automation.md#permission-modes).
 
@@ -672,6 +672,14 @@ Request a background video export; the user approves it in the app first. Approv
 Request an OpenTimelineIO export; the user approves it in the app first.
 
 - Mode: privileged · Runs: after the user approves in the app · MCP: `bashcut_export_otio`
+- `name`: string, required. Output base name without an extension
+- `directory`: string. Output folder, relative to the project; defaults to its render folder
+
+### `bashcut export fcpxml --name <name> [--output-dir <directory>]`
+
+Request a Final Cut Pro XML (FCPXML 1.11) export for Final Cut Pro or DaVinci Resolve; the user approves it in the app first. Writes the main track as the primary storyline (cuts, gaps, speed as a time map, transitions as Cross Dissolve named by kind), other layers on lanes, markers and text as titles; times are exact rational seconds. Media is referenced by file URL, not copied.
+
+- Mode: privileged · Runs: after the user approves in the app · MCP: `bashcut_export_fcpxml`
 - `name`: string, required. Output base name without an extension
 - `directory`: string. Output folder, relative to the project; defaults to its render folder
 
