@@ -50,7 +50,11 @@ public extension ProjectSession {
         let folder = ProjectCache.url(.loudness, projectRoot: root)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appendingPathComponent(UUID().uuidString).appendingPathExtension("caf")
-        defer { try? FileManager.default.removeItem(at: file) }
+        defer {
+            do { try FileManager.default.removeItem(at: file) } catch {
+                DebugLog.error(.engine, "loudness render not removed", error: error)
+            }
+        }
         let snapshot = try await engine.build(project, root: root, workspace: workspace, purpose: .export)
         _ = try await engine.exportAudio(snapshot, to: file, progress: progress)
         let service = try capabilityService()

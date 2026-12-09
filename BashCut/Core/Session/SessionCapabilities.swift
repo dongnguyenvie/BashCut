@@ -144,10 +144,10 @@ public extension ProjectSession {
         let id = jobs.enqueue(request.method, author: request.author, detail: request.detail, requestID: request.requestID)
         let turn = Task { @MainActor [weak self] in
             await previous?.value
-            while self?.host?.isCapabilityBusy(capability) == true { try? await Task.sleep(for: .milliseconds(200)) }
+            while self?.host?.isCapabilityBusy(capability) == true { guard await Self.pause() else { return } }
             guard self?.jobs.job(id)?.state == .queued else { return }
             self?.jobs.run(id, work: work, finished: finished)
-            while self?.jobs.job(id)?.isActive == true { try? await Task.sleep(for: .milliseconds(200)) }
+            while self?.jobs.job(id)?.isActive == true { guard await Self.pause() else { return } }
         }
         capabilityTurns[capability] = turn
         Task { @MainActor [weak self] in
@@ -155,6 +155,16 @@ public extension ProjectSession {
             if self?.capabilityTurns[capability] == turn { self?.capabilityTurns[capability] = nil }
         }
         return (id, previous != nil || host?.isCapabilityBusy(capability) == true)
+    }
+
+    /// Waits before a turn checks again; false once the turn is cancelled, so it stops instead of spinning.
+    private static func pause() async -> Bool {
+        do {
+            try await Task.sleep(for: .milliseconds(200))
+            return true
+        } catch {
+            return false
+        }
     }
 
     // MARK: Calls
