@@ -43,6 +43,8 @@ targets:
     dependencies:
       - package: BashCut
         product: BashCutAutomation
+      - package: BashCut
+        product: BashCutAgent
       - package: BashCutCore
         product: BashCutProject
       - package: ArgumentParser

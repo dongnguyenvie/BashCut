@@ -1,4 +1,5 @@
 import ArgumentParser
+import BashCutAgent
 import BashCutAutomation
 import BashCutProject
 import Foundation
@@ -38,7 +39,7 @@ import Foundation
             FileHandle.standardOutput.write(Data((CommandReference.entry(spec).joined(separator: "\n") + "\n").utf8))
             return
         }
-        if words == ClaudeHook.words { return hook() }
+        if try runLocally() { return }
         defer { DebugLog.flush() }
         let invocation: CommandLineParser.Invocation
         do { invocation = try CommandLineParser.parse(words) } catch {
@@ -76,6 +77,53 @@ import Foundation
         } catch {
             DebugLog.write(.cli, "agent.ask hook fell back to the terminal")
         }
+    }
+
+    /// The commands that never call the app: the Claude hook and `agent init`. False for everything else.
+    private func runLocally() throws -> Bool {
+        if words == ClaudeHook.words {
+            hook()
+            return true
+        }
+        guard words.starts(with: ["agent", "init"]) else { return false }
+        try agentInit(Array(words.dropFirst(2)))
+        return true
+    }
+
+    /// `bashcut agent init`: sets a folder up for agents locally, with no app or socket (`AgentFolderSetup`).
+    private func agentInit(_ arguments: [String]) throws {
+        func fail(_ message: String) -> ExitCode {
+            FileHandle.standardError.write(Data((message + "\n").utf8))
+            return ExitCode(1)
+        }
+        do {
+            let here = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+            let request = try AgentFolderSetup.Request.parse(arguments, currentDirectory: here)
+            let support = FileManager.default.homeDirectoryForCurrentUser
+                .appendingPathComponent("Library/Application Support/BashCut", isDirectory: true)
+            let kit = Result { try AgentFolderSetup.resolveKit(explicit: request.kit, resources: Self.appResources(), support: support) }
+            let result = request.check
+                ? AgentFolderSetup.check(request, kit: { if case .success(let found) = kit { found } else { nil } }())
+                : try AgentFolderSetup.initialize(request, kit: kit.get())
+            FileHandle.standardOutput.write(Data((result.text + "\n").utf8))
+            if !result.ok { throw ExitCode(1) }
+        } catch let code as ExitCode {
+            throw code
+        } catch {
+            throw fail(error.localizedDescription)
+        }
+    }
+
+    /// The `Contents/Resources` folders of the app this tool ships in, then of an installed app.
+    private static func appResources() -> [URL] {
+        var folders: [URL] = []
+        var url = URL(fileURLWithPath: CommandLine.arguments[0]).resolvingSymlinksInPath()
+        while url.path != "/" {
+            if url.pathExtension == "app" { folders.append(url.appendingPathComponent("Contents/Resources")) }
+            url.deleteLastPathComponent()
+        }
+        folders.append(URL(fileURLWithPath: "/Applications/BashCut.app/Contents/Resources"))
+        return folders
     }
 
     private func report(_ failure: RPCFailure) -> ExitCode {
