@@ -75,7 +75,7 @@ public enum DebugLog {
         } else {
             log.error("\(name, privacy: .public) item=\(id, privacy: .public) type=\(kind, privacy: .public) \(secret, privacy: .private)")
         }
-        append(category, "\(fault ? "FAULT" : "ERROR") \(name) item=\(id) type=\(kind) \(secret)")
+        append(category, "\(fault ? "FAULT" : "ERROR") \(name) item=\(id) type=\(kind)")
     }
 
     private static func logger(_ category: LogCategory) -> Logger {
