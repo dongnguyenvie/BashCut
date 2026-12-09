@@ -46,6 +46,18 @@ struct WelcomeView: View {
                         Button("Clear") { document.run(.clearRecentProjects) }.buttonStyle(.plain)
                     }
                 }
+                if let waiting = document.waitingToOpen {
+                    HStack(spacing: 10) {
+                        ProgressView().controlSize(.small)
+                        Text(String(format: String(localized: "Opens %@ when its other session finishes"), Self.projectName(waiting)))
+                            .font(.callout).lineLimit(2)
+                        Spacer()
+                        Button("Cancel") { document.cancelLockWait() }.buttonStyle(.plain)
+                    }
+                    .padding(12)
+                    .background(Color.cyan.opacity(0.08))
+                    .clipShape(RoundedRectangle(cornerRadius: 9))
+                }
                 if document.settings.recentProjects.isEmpty {
                     ContentUnavailableView(
                         "No recent projects", systemImage: "clock",

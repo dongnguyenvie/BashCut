@@ -59,14 +59,21 @@ public enum ProjectReads {
     {
         var transcripts: [String: SourceTranscript] = [:]
         for mediaID in usedMedia(project).sorted() where media == nil || mediaID == media {
-            guard let asset = project.media.first(where: { $0.id == mediaID }),
-                let url = try? MediaPathResolver.resolve(asset.path, projectRoot: root, workspaceRoot: workspace),
-                FileManager.default.fileExists(atPath: url.path),
-                let stored = try? SourceTranscript.storedClamped(asset, url: url, root: root, workspace: workspace)
-            else { continue }
-            transcripts[mediaID] = stored.transcript
+            guard let asset = project.media.first(where: { $0.id == mediaID }) else { continue }
+            transcripts[mediaID] = storedTranscript(asset, root: root, workspace: workspace)
         }
         return transcripts
+    }
+
+    /// The asset's stored transcript; nil when its file is missing or unresolvable or it has no transcript.
+    private static func storedTranscript(_ asset: Media, root: URL, workspace: URL?) -> SourceTranscript? {
+        do {
+            let url = try MediaPathResolver.resolve(asset.path, projectRoot: root, workspaceRoot: workspace)
+            guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+            return try SourceTranscript.storedClamped(asset, url: url, root: root, workspace: workspace)?.transcript
+        } catch {
+            return nil
+        }
     }
 
     /// `transcript.words --heard`: words of the stored transcripts as heard on the timeline, with which used media

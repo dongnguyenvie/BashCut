@@ -63,6 +63,26 @@ targets:
         product: BashCutAutomation
       - package: MCPSwiftSDK
         product: MCP
+  BashCutHeadless:
+    type: tool
+    platform: macOS
+    sources: [Headless]
+    settings:
+      base:
+        PRODUCT_NAME: bashcut-headless
+        SKIP_INSTALL: YES
+        CODE_SIGN_ENTITLEMENTS: BashCut/Helper.entitlements
+    dependencies:
+      - package: BashCut
+        product: BashCutSession
+      - package: BashCut
+        product: BashCutAutomation
+      - package: BashCut
+        product: BashCutEngine
+      - package: BashCut
+        product: BashCutStorage
+      - package: BashCutCore
+        product: BashCutProject
   # Core plugin: the provider executable of Plugins/audio-analysis (bin/bashcut-audio-analysis, its plugin.json
   # entrypoint; each core plugin's executable has its own name, or an archive fails on two products named alike),
   # embedded in Contents/Resources/Plugins
@@ -97,7 +117,7 @@ targets:
     platform: macOS
     sources:
       - path: BashCut
-        excludes: [Core/Engine, Core/Storage, Core/Agent, Core/Automation, Core/Plugins, Core/Services, Core/Editor, Info.plist, BashCut.entitlements, Resources/en.lproj, Resources/vi.lproj]
+        excludes: [Core/Engine, Core/Storage, Core/Agent, Core/Automation, Core/Plugins, Core/Services, Core/Editor, Core/Session, Info.plist, BashCut.entitlements, Resources/en.lproj, Resources/vi.lproj]
       - path: BashCut/Resources/en.lproj/InfoPlist.strings
         buildPhase: resources
       - path: BashCut/Resources/vi.lproj/InfoPlist.strings
@@ -161,6 +181,11 @@ targets:
         codeSign: true
         copy:
           destination: executables
+      - target: BashCutHeadless
+        embed: true
+        codeSign: true
+        copy:
+          destination: executables
       - target: AudioAnalysisProvider
         embed: true
         codeSign: true
@@ -187,6 +212,8 @@ targets:
         product: BashCutServices
       - package: BashCut
         product: BashCutEditor
+      - package: BashCut
+        product: BashCutSession
       - package: BashCutCore
         product: BashCutProject
       - package: BashCutCore
@@ -226,6 +253,8 @@ targets:
         product: BashCutServices
       - package: BashCut
         product: BashCutEditor
+      - package: BashCut
+        product: BashCutSession
       - package: BashCut
         product: BashCutTestSupport
       - package: BashCutCore

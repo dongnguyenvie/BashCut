@@ -32,18 +32,6 @@ extension ProjectDocument {
     }
 
     func registerCaptionCommands() {
-        handle("captions.export") { document, arguments, _ in
-            switch arguments.optionalString("as") ?? "srt" {
-            case "json": return TimelineTranscript.captionsJSON(document.project)
-            case "text": return .string(TimelineTranscript.captionsText(document.project))
-            default: return .string(try SubRip.encode(document.project))
-            }
-        }
-        handle("transcript.words") { document, arguments, _ in
-            let transcripts = arguments.bool("heard")
-                ? await document.heardTranscripts(media: arguments.optionalString("media")) : [:]
-            return ProjectReads.transcriptWords(document.project, arguments, transcripts: transcripts)
-        }
         handleAuthored("captions.import") { document, arguments, author in
             let revision = try document.commit(
                 document.project.importingSubRip(try arguments.string("text"), replace: arguments.bool("replace")),

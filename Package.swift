@@ -9,6 +9,7 @@ let package = Package(
     products: [.executable(name: "BashCutApp", targets: ["BashCut"]),
                .executable(name: "bashcut", targets: ["BashCutCLI"]),
                .executable(name: "bashcut-mcp", targets: ["BashCutMCP"]),
+               .executable(name: "bashcut-headless", targets: ["BashCutHeadless"]),
                // Core plugin copied into BashCut.app/Contents/Resources/Plugins/bashcut.audio-analysis/bin/bashcut-audio-analysis.
                .executable(name: "bashcut-audio-analysis", targets: ["bashcut-audio-analysis"]),
                .library(name: "BashCutAudioAnalysis", targets: ["BashCutAudioAnalysis"]),
@@ -22,6 +23,7 @@ let package = Package(
                .library(name: "BashCutPlugins", targets: ["BashCutPlugins"]),
                .library(name: "BashCutServices", targets: ["BashCutServices"]),
                .library(name: "BashCutEditor", targets: ["BashCutEditor"]),
+               .library(name: "BashCutSession", targets: ["BashCutSession"]),
                .library(name: "BashCutTestSupport", targets: ["BashCutTestSupport"])],
     dependencies: [.package(path: "Packages/BashCutCore"),
                    .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.17.0"),
@@ -50,6 +52,12 @@ let package = Package(
         // and project files. The app's ProjectDocument+<Area>.swift keeps state, rendering and commits.
         .target(name: "BashCutEditor", dependencies: ["BashCutEngine", "BashCutAutomation",
             .product(name: "BashCutProject", package: "BashCutCore")], path: "BashCut/Core/Editor"),
+        // One open project, hosted by the app or headless (spec 15, #756): history and commits, save, lock, jobs,
+        // exports and review state, and the handlers of the commands both hosts run.
+        .target(name: "BashCutSession", dependencies: ["BashCutServices", "BashCutEditor", "BashCutAgent", "BashCutAutomation",
+            "BashCutStorage", "BashCutEngine", "BashCutPlugins", .product(name: "BashCutProject", package: "BashCutCore"),
+            .product(name: "BashCutInterchange", package: "BashCutCore")],
+            path: "BashCut/Core/Session"),
         .executableTarget(name: "bashcut-bench", dependencies: ["BashCutEngine",
             .product(name: "BashCutProject", package: "BashCutCore")], path: "Tools/Bench"),
         .executableTarget(name: "bashcut-fixtures", dependencies: ["BashCutTestSupport"], path: "Tools/Fixtures"),
@@ -57,6 +65,9 @@ let package = Package(
             .product(name: "ArgumentParser", package: "swift-argument-parser")], path: "CLI"),
         .executableTarget(name: "BashCutMCP", dependencies: ["BashCutAutomation",
             .product(name: "MCP", package: "swift-sdk")], path: "MCPBridge"),
+        // Hosts one project session without the app (spec 15 §3.4); bundled beside bashcut in Contents/MacOS.
+        .executableTarget(name: "BashCutHeadless", dependencies: ["BashCutSession", "BashCutAutomation", "BashCutEngine",
+            "BashCutStorage", .product(name: "BashCutProject", package: "BashCutCore")], path: "Headless"),
         // Core plugins: separate processes like any plugin, built with the app (Plugins/<name>/).
         .target(name: "BashCutAudioAnalysis", path: "Plugins/audio-analysis/Sources/Analysis"),
         .executableTarget(name: "bashcut-audio-analysis", dependencies: ["BashCutAudioAnalysis"],
@@ -66,12 +77,13 @@ let package = Package(
                           path: "Plugins/vision/Sources/Provider"),
         .executableTarget(name: "BashCut", dependencies: [
             "BashCutEngine", "BashCutStorage", "BashCutServices", "BashCutEditor", "BashCutAgent", "BashCutAutomation", "BashCutPlugins",
-            .product(name: "BashCutProject", package: "BashCutCore"),
+            "BashCutSession", .product(name: "BashCutProject", package: "BashCutCore"),
             .product(name: "BashCutImport", package: "BashCutCore"),
             .product(name: "BashCutInterchange", package: "BashCutCore"),
             .product(name: "BashCutPlugin", package: "BashCutCore"),
             .product(name: "SwiftTerm", package: "SwiftTerm")], path: "BashCut",
             exclude: ["Core/Engine", "Core/Storage", "Core/Agent", "Core/Automation", "Core/Plugins", "Core/Services", "Core/Editor",
+                      "Core/Session",
                       "Info.plist", "BashCut.entitlements", "Helper.entitlements", "Assets.xcassets", "Resources"]),
         // Tests: one target per module plus shared fixtures (generated media, scratch folders, synthetic audio).
         .target(name: "BashCutTestSupport", path: "Tests/BashCutTestSupport"),
@@ -96,6 +108,8 @@ let package = Package(
             .product(name: "BashCutInterchange", package: "BashCutCore")]),
         .testTarget(name: "BashCutEditorTests", dependencies: ["BashCutEditor", "BashCutAutomation", "BashCutEngine",
             "BashCutTestSupport", .product(name: "BashCutProject", package: "BashCutCore")]),
+        .testTarget(name: "BashCutSessionTests", dependencies: ["BashCutSession", "BashCutServices", "BashCutStorage",
+            "BashCutAutomation", "BashCutEngine", "BashCutTestSupport", .product(name: "BashCutProject", package: "BashCutCore")]),
     ]
 )
 

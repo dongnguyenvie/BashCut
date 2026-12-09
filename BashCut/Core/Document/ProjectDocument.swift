@@ -4,14 +4,22 @@ import BashCutEngine
 import BashCutImport
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import BashCutStorage
 import Observation
 import UniformTypeIdentifiers
 
 @MainActor @Observable
 final class ProjectDocument {
+    /// The open project: history and commits, save state, the session lock, jobs, exports and review state (spec 15).
+    /// The document adds the window; the properties below forward to it.
+    let session: ProjectSession
+    /// Polls a locked project's lock until its other host closes it, then opens it (`offerOpenWhenUnlocked`).
+    @ObservationIgnored var lockWait: Task<Void, Never>?
+    /// The project `lockWait` waits for, shown in the Welcome screen.
+    var waitingToOpen: URL?
     /// Mutated only through `commit`, `commitUndo`/`commitRedo` and `replaceHistory` below.
-    private(set) var history = ProjectHistory(project: Project(name: "Untitled"))
+    var history: ProjectHistory { session.history }
     /// The primary selected item: the one last clicked, which single-item actions and the Inspector use. Setting it
     /// selects that item alone; `select(_:primary:)` selects several.
     var selectedID: String? {
@@ -33,7 +41,10 @@ final class ProjectDocument {
     /// Bumped when library items are saved or removed, so the library panels read them again.
     var libraryRevision = 0
     var busy = false
-    var dirty = false
+    var dirty: Bool {
+        get { session.dirty }
+        set { session.dirty = newValue }
+    }
     var creatingProject = false
     var privilegedApproval: PrivilegedApprovalPrompt?
     /// An agent edit outside its attached scope, waiting for the user (#356).
@@ -41,9 +52,7 @@ final class ProjectDocument {
     /// The workflow gate waiting for the user (P1-D5), and this session's checkpoints.
     var checkpoint: CheckpointRequest?
     var checkpoints: [CheckpointRequest] = []
-    var fileURL: URL? {
-        didSet { if fileURL != nil, fileURL != oldValue { flushPendingRunEntries() } }
-    }
+    var fileURL: URL? { session.fileURL }
     /// Skill reads made before any project was open, written to the run log of the next project that opens.
     var pendingRunEntries: [[String: JSONValue]] = []
     /// Skill reads of the last half hour, so a project created or opened right after has them in its run log.
@@ -53,22 +62,38 @@ final class ProjectDocument {
     let sourceViewer = SourceViewerModel()
     let waveforms = WaveformModel()
     /// Saves, autosaves and the disk watch for the open file.
-    let fileSync = FileSyncController()
+    var fileSync: FileSyncController { session.fileSync }
     /// Report of the timeline import that created the open project.
     var importReport: TimelineImport?
-    /// The loudness the last normalized export measured, for review (#431); also in the cache (`ReviewMeasurementStore`).
-    var reviewLoudness: ReviewLoudness?
-    var lastRender: (url: URL, revision: Int)? // The last export's file and revision (`review.sync --rendered`).
+    var reviewLoudness: ReviewLoudness? {
+        get { session.reviewLoudness }
+        set { session.reviewLoudness = newValue }
+    }
+    var lastRender: (url: URL, revision: Int)? {
+        get { session.lastRender }
+        set { session.lastRender = newValue }
+    }
     let voiceClone = VoiceCloneDraft() // The Voice panel's Clone a voice sheet (#532).
-    var reviewPicture: ReviewPicture? // The last picture measurement (`review.measure`, #432), for review; also in the cache.
-    /// What plugin review checks reported on the last `review.measure` (#451); not saved.
-    var reviewPluginIssues: ReviewPluginIssues?
-    /// Stored transcripts of the media the timeline plays, loaded by `review.run` for cuts inside words (P1-E1).
-    var reviewTranscripts: [String: SourceTranscript] = [:]
-    /// The issues of each `review.run` this session, by revision (P1-E2); not saved.
-    var reviewRounds: [(revision: Int, issues: [ReviewIssue], project: Project)] = []
-    /// The exported files of this session measured (P1-E6), one per preset; not saved.
-    var deliveredQC: [DeliveredFacts] = []
+    var reviewPicture: ReviewPicture? {
+        get { session.reviewPicture }
+        set { session.reviewPicture = newValue }
+    }
+    var reviewPluginIssues: ReviewPluginIssues? {
+        get { session.reviewPluginIssues }
+        set { session.reviewPluginIssues = newValue }
+    }
+    var reviewTranscripts: [String: SourceTranscript] {
+        get { session.reviewTranscripts }
+        set { session.reviewTranscripts = newValue }
+    }
+    var reviewRounds: [(revision: Int, issues: [ReviewIssue], project: Project)] {
+        get { session.reviewRounds }
+        set { session.reviewRounds = newValue }
+    }
+    var deliveredQC: [DeliveredFacts] {
+        get { session.deliveredQC }
+        set { session.deliveredQC = newValue }
+    }
     var sessionID = UUID()
     /// Socket server, command registry and the external-agent token file.
     let automation: AutomationController
@@ -95,17 +120,10 @@ final class ProjectDocument {
     let engine: any RenderEngine
     /// Program and comparison players, the playhead and the composition they play.
     let preview: PreviewController
-    /// Capability calls and exports, listed by `jobs.status` and cancelled by `jobs.cancel`.
-    let jobs = JobCenter()
-    @ObservationIgnored lazy var exports = ExportController(jobs: jobs) { [unowned self] in
-        ExportPipeline(engine: engine, loudness: plugins.service)
-    }
+    var jobs: JobCenter { session.jobs }
+    var exports: ExportController { session.exports }
     /// Preview proxies for heavy footage, made one at a time; the preview rebuilds as each one lands.
-    @ObservationIgnored lazy var proxies: ProxyQueue = {
-        let queue = ProxyQueue(jobs: jobs)
-        queue.onFinished = { [weak self] _ in self?.rebuild() }
-        return queue
-    }()
+    var proxies: ProxyQueue { session.proxies }
 
     /// App-wide services come from `services`; per-project controllers are created here.
     init(services: AppServices) {
@@ -113,11 +131,16 @@ final class ProjectDocument {
         settings = services.settings
         automation = services.automation
         preview = PreviewController(engine: services.engine)
+        session = ProjectSession(engine: services.engine, registry: services.automation.registry)
         ui = EditorUIState(settings: services.settings)
         preview.onMessage = { [weak self] in self?.message = $0 }
         preview.onPlaybackStopped = { [weak self] frame in
             self?.emitPluginEvent(.playbackStopped, ["playhead": .integer(frame)])
         }
+        session.host = self
+        session.onProxyFinished = { [weak self] _ in self?.rebuild() }
+        // The result card counted the issues before the delivered file was measured (black or silent stretches).
+        session.onDeliveredQC = { [weak self] in self?.runPanel.refresh(force: true) }
         jobs.onFinished = { [weak self] job in
             guard job.method != "plugins.run" || job.state != .completed else { return }
             self?.emitPluginEvent(.jobFinished, job.json.object)
@@ -190,6 +213,7 @@ final class ProjectDocument {
 
     func openProject(at url: URL) {
         guard !busy, !saving, confirmDiscard() else { return }
+        cancelLockWait()
         guard FileManager.default.fileExists(atPath: url.path) else {
             settings.forgetRecentProject(url)
             message = String(localized: "The project file is no longer available")
@@ -200,6 +224,9 @@ final class ProjectDocument {
             defer { busy = false }
             do {
                 try await loadProject(at: url, offerRecovery: true)
+            } catch let locked as ProjectLockedError {
+                DebugLog.write(.project, "open refused: \(locked.localizedDescription)")
+                offerOpenWhenUnlocked(url, locked: locked)
             } catch {
                 DebugLog.error(.project, "open failed", error: error, detail: url.path)
                 message = error.localizedDescription
@@ -210,12 +237,17 @@ final class ProjectDocument {
     /// Loads and shows a project. With `offerRecovery`, asks whether to restore autosaved edits; automation
     /// keeps the saved project and leaves the recovery file for the next interactive open.
     func loadProject(at url: URL, offerRecovery: Bool) async throws {
-        let loaded = try await storage.load(url)
+        let lock = try session.heldLock(for: url) ?? ProjectStorage.lock(url, holder: Self.lockHolder)
+        let loaded: ProjectLoad
+        do { loaded = try await storage.load(url) } catch {
+            if lock !== session.lock { lock.release() }
+            throw error
+        }
         let movedCaches = ProjectCache.prepare(projectRoot: url.deletingLastPathComponent())
         if !movedCaches.isEmpty {
             DebugLog.write(.project, "moved caches into .bashcut/cache: \(movedCaches.joined(separator: ", "))")
         }
-        reset(loaded.history.project, url: url)
+        reset(loaded.history.project, url: url, lock: lock)
         replaceHistory(loaded.history)
         fileSync.accept(loaded.diskData)
         logOpened(url, data: loaded.diskData)
@@ -255,8 +287,10 @@ final class ProjectDocument {
         }
     }
 
-    /// Shows `project` from `url`, or the Welcome screen with no project when `url` is nil (Close Project).
-    func reset(_ project: Project, url: URL?) {
+    /// Shows `project` from `url`, or the Welcome screen with no project when `url` is nil (Close Project). `lock` is
+    /// the session lock already taken on `url`; without one the lock is taken here (a project just created or
+    /// imported), and the old project's lock is released.
+    func reset(_ project: Project, url: URL?, lock: ProjectLock? = nil) {
         // Drop deliveries still waiting for the old project, then tell plugins it closed.
         pluginHooks.reset()
         if let previous = fileURL {
@@ -269,9 +303,6 @@ final class ProjectDocument {
         resolveScopeHold(.reject, byUser: false)
         resolveCheckpoint(.withdrawn)
         checkpoints.removeAll()
-        reviewTranscripts = [:]
-        reviewRounds = []
-        deliveredQC = []
         // Terminals stay open; pending session lookups end with the old project.
         let liveBookmarks = agents.liveBookmarks()
         agents.resetProjectState()
@@ -280,23 +311,18 @@ final class ProjectDocument {
         agentChangedIDs.removeAll()
         agentChange = nil
         sessionID = UUID()
-        fileSync.reset()
         importReport = nil
-        exports.reset()
-        proxies.cancelAll()
-        jobs.cancelAll()
         ui.closeProjectSheets()
         privilegedApproval = nil
         privilegedAction = nil
-        replaceHistory(ProjectHistory(project: project))
+        let previousURL = fileURL
+        session.reset(project, url: url, lock: lock ?? url.flatMap(lockForNewFile))
+        clearAgentChange()
         preview.reset(project)
-        fileURL = url
+        if url != nil, url != previousURL { flushPendingRunEntries() }
         resetReviewMeasurements()
         ProjectFontCatalog.shared.activate(projectRoot: url?.deletingLastPathComponent())
-        if let url {
-            exports.restoreReport(projectRoot: url.deletingLastPathComponent())
-            settings.rememberRecentProject(url, name: project.name)
-        }
+        if let url { settings.rememberRecentProject(url, name: project.name) }
         selectedID = nil
         selectedTrackID = nil
         timelineGestureActive = false
@@ -363,52 +389,17 @@ extension ProjectDocument {
 
     /// `commit`, also reporting whether the edit changed anything. An edit that changes nothing keeps the
     /// revision, adds no undo step, leaves the agent diff alone and emits no plugin event. `note` (why and evidence)
-    /// stays with the undo step.
+    /// stays with the undo step. The session applies it; `prepareEdit` and `sessionDidCommit` add the editor's part.
     func commitEdit(
         _ operation: EditOperation, label: String, author: Author = .user, baseRevision: Int? = nil,
         coalescingKey: String? = nil, note: EditNote? = nil
     ) throws -> (revision: Int, changed: Bool) {
-        let scope = try checkAgentScope(
-            operation, label: label, author: author, baseRevision: baseRevision, coalescingKey: coalescingKey)
-        let before = project
-        let (operation, firstClipCanvas) = withFirstClipCanvas(operation, label: label, author: author)
-        let changed: Bool
-        do {
-            try ensureEditable(author: author)
-            changed = try history.apply(
-                operation, label: label, author: author, baseRevision: baseRevision, coalescingKey: coalescingKey,
-                note: note)
-        } catch {
-            DebugLog.write(
-                .edit, "REJECTED edit by \(author) base=\(baseRevision.map(String.init) ?? "-") "
-                    + "rev=\(before.revision) op=\(Self.describe(operation))")
-            throw error
-        }
-        guard changed else {
-            DebugLog.write(.edit, "no-op edit by \(author) rev \(before.revision) op=\(Self.describe(operation))")
-            return (project.revision, false)
-        }
-        didCommit(from: before, author: author, label: label, coalescing: coalescingKey != nil)
-        recordScopeEdit(scope, before: before)
-        if let firstClipCanvas {
-            let name = switch firstClipCanvas {
-            case .portrait: String(localized: "Portrait · 9:16")
-            case .landscape: String(localized: "Landscape · 16:9")
-            case .square: String(localized: "Square · 1:1")
-            }
-            message = String(format: String(localized: "Canvas set to %@ to match the first clip"), name)
-        }
-        var payload = editEventPayload(label: label, author: author, before: before)
-        if let why = note?.why, !why.isEmpty { payload["why"] = .string(why) }
-        emitPluginEvent(.editCommitted, payload)
-        DebugLog.write(
-            .edit, "edit by \(author) rev \(before.revision)→\(project.revision) op=\(Self.describe(operation))"
-                + (before.tracks.map(\.id) == project.tracks.map(\.id) ? "" : " layers: \(layoutSummary())"))
-        return (project.revision, true)
+        try session.commitEdit(
+            operation, label: label, author: author, baseRevision: baseRevision, coalescingKey: coalescingKey, note: note)
     }
 
     /// The first picture clip on an empty timeline sets the canvas shape, in the same undo step as the clip.
-    private func withFirstClipCanvas(
+    func withFirstClipCanvas(
         _ operation: EditOperation, label: String, author: Author
     ) -> (EditOperation, ProjectSetup.Canvas?) {
         guard author != .external, project.canvasFromFirstClip, !project.hasPictureClip,
@@ -422,22 +413,22 @@ extension ProjectDocument {
 
     func dryRunEdit(_ operation: EditOperation, author: Author, baseRevision: Int) throws -> JSONValue {
         try ensureEditable(author: author)
-        return try TimelineDryRun.evaluate(operation, on: project, baseRevision: baseRevision, transcripts: reviewTranscripts)
+        return try session.dryRunEdit(operation, baseRevision: baseRevision)
     }
 
     @discardableResult
     func commitUndo(author: Author = .user, baseRevision: Int? = nil) throws -> Int {
-        try commitHistoryStep(undo: true, author: author, baseRevision: baseRevision)
+        try session.commitUndo(author: author, baseRevision: baseRevision)
     }
 
     @discardableResult
     func commitRedo(author: Author = .user, baseRevision: Int? = nil) throws -> Int {
-        try commitHistoryStep(undo: false, author: author, baseRevision: baseRevision)
+        try session.commitRedo(author: author, baseRevision: baseRevision)
     }
 
     /// Replaces history wholesale when a project is opened, recovered or imported.
     func replaceHistory(_ replacement: ProjectHistory) {
-        history = replacement
+        session.replaceHistory(replacement)
         clearAgentChange()
     }
 
@@ -450,41 +441,11 @@ extension ProjectDocument {
     func undo() { run(.undo) }
     func redo() { run(.redo) }
 
-    private func commitHistoryStep(undo: Bool, author: Author, baseRevision: Int?) throws -> Int {
-        try ensureEditable(author: author)
-        if let baseRevision, baseRevision != project.revision {
-            throw ProjectError.staleRevision(expected: baseRevision, actual: project.revision)
-        }
-        let scope = try checkAgentScopeStep(undo: undo, author: author), before = project
-        if undo { recordUndoVerdict(by: author, before: before); try history.undo() } else { try history.redo() }
-        didCommit(from: before, author: author, label: undo ? "Undo" : "Redo")
-        recordScopeEdit(scope, before: before)
-        emitPluginEvent(
-            undo ? .editUndone : .editRedone, editEventPayload(label: undo ? "Undo" : "Redo", author: author, before: before))
-        DebugLog.write(.edit, "\(undo ? "undo" : "redo") by \(author) rev \(before.revision)→\(project.revision)")
-        return project.revision
-    }
-
-    private func ensureEditable(author: Author) throws {
-        // External reloads resolve conflicts themselves; everything else waits for the user.
-        guard author == .external || !conflict else {
-            throw FileConflictError(String(localized: "Resolve the file conflict before editing."))
-        }
+    func ensureEditable(author: Author) throws {
+        try session.ensureNoConflict(author: author)
         if author.isAgent, busy || timelineGestureActive {
             throw AutomationBusy()
         }
-    }
-
-    private func didCommit(from before: Project, author: Author, label: String, coalescing: Bool = false) {
-        if author.isAgent {
-            markAgentChanges(from: before, author: author, label: label)
-            message = author.rawValue.capitalized + ": " + label
-        } else {
-            recordNextEditVerdict(by: author, label: label, before: before)
-            clearAgentChange()
-        }
-        dirty = true
-        rebuild(coalescing: coalescing)
     }
 }
 

@@ -7,13 +7,12 @@ import Foundation
 /// what is measured, transcribed and described, with totals per folder and for the project; `context.get` says
 /// which media are not measured yet and which analysis jobs are running, so a plan does not fill gaps with
 /// defaults. Raw facts only.
-extension ProjectDocument {
-    static let analysisJobMethods: Set<String> = ["media.analyze", "media.transcribe", "review.measure"]
-
-    func registerMediaInventoryCommands() {
-        handle("media.inventory") { document, arguments, _ in
-            try await document.mediaInventory(grid: arguments.optionalDouble("locationGrid") ?? 0.001)
+extension ProjectSession {
+    func registerMediaInventoryReads(_ commands: inout SessionCommands) {
+        commands.handle("media.inventory") { session, arguments, _ in
+            try await session.mediaInventory(grid: arguments.optionalDouble("locationGrid") ?? 0.001)
         }
+        commands.handle("media.digest") { session, arguments, _ in try await session.mediaDigest(arguments) }
     }
 
     /// One media's row; `capture` is nil when the file is missing.
@@ -133,49 +132,46 @@ extension ProjectDocument {
             "withoutLocation": .integer(rows.filter { $0.capture?.location == nil }.count),
         ]
     }
+}
 
-    /// For `context.get`: running analysis jobs and the media without a record, transcript or description.
-    func analysisReadiness() async -> JSONValue {
-        let stored = await Self.unanalyzed(
-            project.media, root: fileURL?.deletingLastPathComponent(), workspace: settings.workspace)
-        let undescribed = project.media.filter { $0.kind != "audio" && $0.fields["description"] == nil }
-            .map { JSONValue.string($0.id) }
-        let running = jobs.jobs.filter { $0.isActive && Self.analysisJobMethods.contains($0.method) }.map { job in
-            JSONValue.object([
-                "id": .string(job.id), "method": .string(job.method), "state": .string(job.state.rawValue),
-                "progress": job.progress.map(JSONValue.number) ?? .null,
-            ])
+/// `media.digest`: each media's measured shots, description and transcript as one short read, also kept in
+/// `analysis/digest.json` next to the project for sub-agents and later sessions.
+extension ProjectSession {
+    func mediaDigest(_ arguments: CommandArguments) async throws -> JSONValue {
+        var selected = project.media.filter { !$0.isImage }
+        if let id = arguments.optionalString("media") {
+            selected = selected.filter { $0.id == id }
+            guard !selected.isEmpty else { throw RPCFailure(-32602, "Unknown media \(id), or a still image") }
         }
-        return .object([
-            "jobs": .array(running), "media": .integer(project.media.count),
-            "unmeasured": .array(stored.unmeasured.map(JSONValue.string)),
-            "untranscribed": .array(stored.untranscribed.map(JSONValue.string)), "undescribed": .array(undescribed),
-        ])
-    }
-
-    /// The media without an analysis record, and the sounding ones without a transcript. The file reads (content keys,
-    /// cache records) run off the main actor in one hop: done per media with a hop back each, `context.get` took
-    /// 150 ms while an export kept the main thread busy (#350).
-    nonisolated private static func unanalyzed(_ media: [Media], root: URL?, workspace: URL?) async
-        -> (unmeasured: [String], untranscribed: [String])
-    {
-        var unmeasured: [String] = [], untranscribed: [String] = []
-        for media in media where !media.isImage {
-            let url = root.flatMap { sourceURL(media, root: $0, workspace: workspace) }
-            guard let root, let url else {
-                unmeasured.append(media.id)
-                if media.hasAudio != false { untranscribed.append(media.id) }
-                continue
-            }
-            if (try? MediaAnalyzer.key(for: url)).flatMap({ MediaAnalyzer.load(key: $0, projectRoot: root) }) == nil {
-                unmeasured.append(media.id)
-            }
-            if media.hasAudio != false,
-                (try? await rawTranscript(media, url: url, root: root, workspace: workspace)) == nil
-            {
-                untranscribed.append(media.id)
-            }
+        var digests: [MediaDigest] = []
+        for media in selected {
+            let record = (try? storedAnalysis(media.id))?.record
+            let transcript = try? await storedTranscript(media.id)
+            let size = media.width.flatMap { width in media.height.map { "\(width)x\($0)" } }
+            let digest = MediaDigest(
+                media: media.id, name: URL(fileURLWithPath: media.path).lastPathComponent,
+                seconds: record?.tech.seconds ?? media.durationSeconds, size: size,
+                cuts: record?.shotSpans()?.dropFirst().map(\.start), shots: media.shotDescription?.shots ?? [],
+                phrases: transcript?.phrases ?? [], speechSeconds: transcript?.speechSeconds)
+            digests.append(digest.range(from: arguments.optionalDouble("from"), to: arguments.optionalDouble("to")))
         }
-        return (unmeasured, untranscribed)
+        var result: [String: JSONValue] = [:]
+        if let root = fileURL?.deletingLastPathComponent(), arguments.optionalString("media") == nil,
+            arguments.optionalDouble("from") == nil, arguments.optionalDouble("to") == nil
+        {
+            let folder = root.appendingPathComponent("analysis", isDirectory: true)
+            let file = folder.appendingPathComponent("digest.json")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+            try encoder.encode(JSONValue.object(["media": .array(digests.map(\.json))])).write(to: file, options: .atomic)
+            result["path"] = .string(file.path)
+        }
+        if arguments.optionalString("as") == "json" {
+            result["media"] = .array(digests.map(\.json))
+        } else {
+            result["text"] = .string(digests.map(\.text).joined(separator: "\n\n"))
+        }
+        return .object(result)
     }
 }

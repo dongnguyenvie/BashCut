@@ -318,11 +318,26 @@ bashcut --offline --project ~/Movies/BashCut/Trip timeline get --format text
   stored transcripts in `.bashcut/cache/transcripts`). They are marked **Offline: yes** in the
   [command reference](../reference/commands.md). The app's handlers call the same functions, so a saved project gives
   the same result either way.
-- **Saved file only:** object results carry `"source": "saved-file"`; unsaved changes in an open app are not seen.
-  `media list` shows a proxy as `ready` when its file exists and never as `queued`. No lock is taken and nothing is
-  written.
-- **Anything else** (other commands, `media list --analysis`) fails with `unavailable` and says it needs the running
-  app, until headless sessions land (#756).
+- **Saved file only:** object results carry `"source": "saved-file"`; unsaved changes in an open app are not seen,
+  and `"openIn": "app"` says the app has the project open. `media list` shows a proxy as `ready` when its file exists
+  and never as `queued`. No lock is taken and nothing is written.
+- **Other session commands** (`context get`, `media list --analysis`, `media transcript`, `media resolve-range`,
+  `captions export`, `review run`, `review measure`, `review packet`, …) run in a one-shot `bashcut-headless run` next to the CLI: it takes the project's lock (a
+  project open in the app or another session is `file_conflict`), runs the command, waits for the jobs it started,
+  saves an edit, releases the lock and prints the result. `context get` reports `host: "headless"` with null view
+  fields. Agent edits and auto-approval follow the app's settings. Calls are logged to `audit-headless.jsonl` in
+  `~/Library/Application Support/BashCut`. Headless review has no text contrast, proof windows (`review verify`)
+  or contact sheets (`review packet`): those need the app.
+- **Headless export:** `export start` and `export otio` need approval, and there is no sheet to ask. They run when
+  `--allow export.start` (or `export.otio`, comma separated) is passed after `--offline`, when the project's
+  `.bashcut/headless-policy.json` allows them (Settings › General › Allow headless exports for this project writes
+  it), or when the app approves agent actions automatically; otherwise they fail with `permission`. Outputs must stay
+  inside the project folder or a folder the policy lists in `outputs`; `--overwrite` needs `--allow-overwrite` or
+  `"overwrite": true` in the policy. The result's `policy` says which allowed it (`flag`, `project` or
+  `app-settings`). Headless exports run no plugin export steps and cannot normalize loudness yet. Example:
+  `bashcut --offline --project ~/Movies/BashCut/Demo --allow export.start export start --preset quick-draft --name draft --wait`.
+- **App-only commands** fail with `host_unsupported`; open the project in BashCut and run them there. More commands
+  move to the headless host as #756 lands.
 - Media paths outside the project folder resolve against the app's agent workspace setting, read from its defaults.
 
 ## Version and updates

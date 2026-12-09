@@ -3,6 +3,7 @@ import BashCutAgent
 import BashCutAutomation
 import BashCutEngine
 import BashCutServices
+import BashCutSession
 import SwiftUI
 
 /// Settings, one section at a time from the sidebar, or every matching setting while the search box has text.
@@ -163,6 +164,7 @@ struct SettingsView: View {
                     }
                 }.labelsHidden().fixedSize()
             }
+            HeadlessExportRow(document: document)
         }
         SettingsSection {
             SettingsRow("Interface language", keywords: ["English", "Tiếng Việt", "Vietnamese"]) {
@@ -311,5 +313,34 @@ struct SettingsView: View {
         case "storage": "internaldrive"
         default: "gearshape"
         }
+    }
+}
+
+/// Settings › Allow headless exports for this project (spec 15 §5): writes the project's
+/// `.bashcut/headless-policy.json`, so `bashcut-headless` may export it without the approval sheet.
+private struct HeadlessExportRow: View {
+    let document: ProjectDocument
+    @State private var allowed = false
+
+    var body: some View {
+        let root = document.fileURL?.deletingLastPathComponent()
+        SettingsRow(
+            "Allow headless exports for this project",
+            detail: "Lets bashcut-headless export this project without asking, into its folder only.",
+            keywords: ["export", "headless", "policy", "offline", "approval"]
+        ) {
+            SettingsSwitch(isOn: Binding(get: { allowed }, set: { on in
+                guard let root else { return }
+                do {
+                    try HeadlessPolicy.setAllowsExports(on, projectRoot: root)
+                    allowed = on
+                } catch {
+                    document.message = error.localizedDescription
+                }
+            }))
+            .disabled(root == nil)
+            .help(root == nil ? String(localized: "Save the project first") : "")
+        }
+        .onAppear { allowed = root.map(HeadlessPolicy.allowsExports) ?? false }
     }
 }

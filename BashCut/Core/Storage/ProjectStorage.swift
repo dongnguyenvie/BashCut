@@ -38,6 +38,11 @@ public actor ProjectStorage {
     /// Nil when nothing usable is there (a folder without a project, or a missing file).
     public nonisolated static func projectFile(for url: URL) -> URL? { ProjectFiles.projectFile(for: url) }
 
+    /// Takes the project's session lock (spec 15 §4) or throws `ProjectLockedError` at once.
+    public nonisolated static func lock(_ url: URL, holder: ProjectLockHolder) throws -> ProjectLock {
+        try ProjectLocks.acquire(url, holder: holder)
+    }
+
     public func readData(_ url: URL) throws -> Data { try Data(contentsOf: url) }
 
     public func load(_ url: URL) throws -> ProjectLoad {

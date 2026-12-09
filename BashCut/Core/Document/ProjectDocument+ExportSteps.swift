@@ -4,6 +4,7 @@ import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import Foundation
 
 /// Plugin export steps (plugin API 12, #634): blocking steps a final export runs first (`ExportStepRunner`).
@@ -26,11 +27,7 @@ extension ProjectDocument {
         after steps: [ExportStepRun], name: String, author: Author,
         _ export: @escaping @MainActor @Sendable () throws -> JSONValue
     ) throws -> String? {
-        guard !steps.isEmpty else {
-            _ = try export()
-            return nil
-        }
-        return startExportSteps(steps, name: name, author: author, then: export)
+        try session.runExport(after: steps, name: name, author: author, export)
     }
 
     /// Runs `steps` as one job with progress and cancel, then `export` on the project the steps left. The export

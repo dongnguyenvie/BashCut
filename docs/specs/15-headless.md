@@ -1,9 +1,12 @@
 # 15 — Headless BashCut (#753)
 
 **Status: In progress (designed 2026-12-09; owner decisions recorded 2026-12-09, §9).** Phases H0–H3 below are
-#755–#758. H0 (offline reads, #755) has landed; H1–H3 are not built yet. [Implementation
-status](../status/implementation.md) and the [automation guide](../guides/automation.md) describe what exists. The
-`"openIn": "app"` field (§3.2) waits for the H1 lock file.
+#755–#758. H0 (offline reads, #755) has landed; H1 (#756) is landing in steps: the session, lock, `bashcut-headless
+run`, `--offline` forwarding, `"openIn": "app"`, the project reads and the review reads exist (`plan.check` moves
+with `+PlanCut` in H2; headless review has no text contrast, proof windows or contact sheets, which need the app's
+still renderer), and so do jobs and export with the §5 approval policy (headless exports run no plugin export steps
+or loudness normalization until H2 wires plugins; §8). H2–H3 are not built yet. [Implementation status](../status/implementation.md) and the [automation
+guide](../guides/automation.md) describe what exists.
 
 ## 1. Problem
 
@@ -315,6 +318,18 @@ extension and flip their specs to `.any`. Files are ordered by how little window
   `swift build` products folder in development **(to verify)**.
 - Plugin discovery and plugin process launch from the host with the app's plugin folders **(to verify)**.
 - `flock` on APFS, on external HFS+/exFAT drives and on SMB shares **(to verify)**.
+
+Recorded while H1 landed (#756):
+
+- AVFoundation export from `bashcut-headless run` in a logged-in Terminal session works: `export.start --allow
+  export.start` with a quick draft of generated media wrote the file and `jobs.wait` saw it complete (2026-12-09).
+  SSH without a window server session is still **(to verify)**.
+- Headless has no plugins yet (H2), so `export.start` runs no plugin export steps and refuses `normalizeAudio`; the
+  draft-graphics and draft-audit guards run as in the app.
+- The Export settings switch of §5 lives in Settings › General next to Default export preset ("Allow headless
+  exports for this project"); it writes `allow: ["export.start", "export.otio"]` and `outputs: ["render/"]`. A
+  policy `outputs` entry may also be an absolute path.
+- The headless output and overwrite rules apply to every policy, `app-settings` included.
 
 ## 9. Decisions
 

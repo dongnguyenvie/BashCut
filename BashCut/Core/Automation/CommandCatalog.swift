@@ -25,7 +25,7 @@ public enum CommandCatalog {
     ]
 
     /// Every command, provider jobs with `requestId` and `dryRun` (flexibility audit, D8).
-    public static let specs: [CommandSpec] = declaredSpecs.map(withRequestParameters)
+    public static let specs: [CommandSpec] = declaredSpecs.map(withRequestParameters).map(withHosts)
 
     private static let declaredSpecs: [CommandSpec] = readSpecs + projectSpecs + editSpecs + captionSpecs + layerSpecs + styleSpecs
         + formatSpecs + clipSpecs + jobSpecs + capabilitySpecs + analysisSpecs + [reviewSyncSpec] + timelineStillsSpecs
@@ -44,7 +44,7 @@ public enum CommandCatalog {
         else { return spec }
         return CommandSpec(
             spec.name, spec.mode, spec.summary, parameters: spec.parameters + paidRequestParameters,
-            execution: spec.execution)
+            execution: spec.execution, hosts: spec.hosts)
     }
 
     public static let modes: [String: CommandMode] = Dictionary(uniqueKeysWithValues: specs.map { ($0.name, $0.mode) })
@@ -395,4 +395,23 @@ extension CommandCatalog {
     static let exportWithout = CommandParameter(
         "without", .string, "Audio roles to leave out (music, sfx, voiceover, dialogue)",
         cli: .option("without"))
+}
+
+extension CommandCatalog {
+    /// Commands whose handlers live in the project session, so a headless host runs them too (spec 15 §2.3). A
+    /// command joins this list in the same change that moves its handler out of the app.
+    public static let sessionCommands: Set<String> = [
+        "captions.export", "captions.find", "context.get", "export.history", "export.otio", "export.start",
+        "export.status", "jobs.cancel", "jobs.status", "jobs.wait", "media.digest", "media.inventory",
+        "media.list", "media.resolve-range", "media.transcript", "project.credits", "project.data", "project.get",
+        "review.coverage", "review.measure", "review.packet", "review.picture", "review.run", "review.shots",
+        "review.sync", "review.verify", "schema.get", "script.check", "selects.list", "timeline.changes",
+        "timeline.get", "transcript.words", "variants.diff", "variants.list",
+    ]
+
+    static func withHosts(_ spec: CommandSpec) -> CommandSpec {
+        guard sessionCommands.contains(spec.name), spec.hosts != .any else { return spec }
+        return CommandSpec(
+            spec.name, spec.mode, spec.summary, parameters: spec.parameters, execution: spec.execution, hosts: .any)
+    }
 }

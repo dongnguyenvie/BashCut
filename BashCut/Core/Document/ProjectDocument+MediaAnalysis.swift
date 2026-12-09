@@ -8,33 +8,6 @@ import Foundation
 /// limits, `media.cuts` corrects the cut list, `media.speech-map` calibrates sound spans (P0-A3), and
 /// `media.list --analysis` shows what is measured.
 extension ProjectDocument {
-    /// The project folder and the original file of `mediaID`.
-    func analysisSource(_ mediaID: String) throws -> (root: URL, media: Media, url: URL) {
-        guard let root = fileURL?.deletingLastPathComponent() else { throw RPCFailure(-32602, "Open a saved project first") }
-        guard let media = project.media.first(where: { $0.id == mediaID }) else {
-            throw RPCFailure(-32602, "Unknown media \(mediaID)")
-        }
-        guard let url = Self.sourceURL(media, root: root, workspace: settings.workspace) else {
-            throw RPCFailure(-32602, "The file of media \(mediaID) is missing")
-        }
-        return (root, media, url)
-    }
-
-    /// The file of `media` when it is there.
-    nonisolated static func sourceURL(_ media: Media, root: URL, workspace: URL?) -> URL? {
-        guard let url = try? MediaPathResolver.resolve(media.path, projectRoot: root, workspaceRoot: workspace),
-            FileManager.default.fileExists(atPath: url.path)
-        else { return nil }
-        return url
-    }
-
-    /// The stored record of `mediaID` for its file as it is now, or nil when it was not measured (or changed since).
-    func storedAnalysis(_ mediaID: String) throws -> (root: URL, record: MediaAnalysis?) {
-        let source = try analysisSource(mediaID)
-        let key = try MediaAnalyzer.key(for: source.url)
-        return (source.root, MediaAnalyzer.load(key: key, projectRoot: source.root))
-    }
-
     /// Measures the listed media (one ID or a comma list; every video and audio media when nil) one after another, reusing stored records
     /// unless `force`. Images are skipped. Media still being converted are measured once their conversion lands, so
     /// the agent can ask right after import and work from the transcript meanwhile.
@@ -137,7 +110,7 @@ extension ProjectDocument {
                 minSpeechSeconds: arguments.optionalDouble("minSpeechSeconds") ?? defaults.minSpeechSeconds,
                 minSeparationDb: arguments.optionalDouble("minSeparationDb") ?? defaults.minSeparationDb)
             // The words as the recognizer timed them: the map is what other readers' word times are kept out of.
-            let words = try await document.rawTranscript(mediaID)?.words
+            let words = try await document.session.rawTranscript(mediaID)?.words
             var result = SpeechMap.json(sound: sound, words: words, parameters: parameters).object
             result["media"] = .string(mediaID)
             return .object(result)
@@ -162,13 +135,5 @@ extension ProjectDocument {
                 "corrections": record.json().object["corrections"] ?? .null,
             ])
         }
-    }
-
-    /// `media.list --analysis`: the overview of each media's record, or measured false.
-    func mediaAnalysisOverview(_ media: Media) -> JSONValue {
-        guard !media.isImage, let stored = try? storedAnalysis(media.id), let record = stored.record else {
-            return .object(["measured": .bool(false)])
-        }
-        return record.overviewJSON
     }
 }

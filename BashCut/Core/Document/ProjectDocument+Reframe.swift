@@ -2,14 +2,13 @@ import BashCutAutomation
 import BashCutEngine
 import BashCutPlugins
 import BashCutProject
+import BashCutSession
 import Foundation
 
 /// Face boxes kept per source file (`media.subjects` stores what it measures) and `clip.reframe` (P3-J1), which crops
 /// a clip to its subject from them; `review.layout` reads them for text over faces.
 extension ProjectDocument {
-    static func subjectsKey(_ url: URL) throws -> String {
-        try ProjectCache.contentKey(for: url, namespace: "media-subjects-v1")
-    }
+    static func subjectsKey(_ url: URL) throws -> String { try ProjectSession.subjectsKey(url) }
 
     /// Adds a `media.subjects` result to what is stored for the file; returns the stored whole.
     @discardableResult
@@ -29,23 +28,9 @@ extension ProjectDocument {
         return merged
     }
 
-    /// The boxes stored for `mediaID`'s file as it is now, or nil.
-    func storedSubjects(_ mediaID: String) -> MediaSubjects? {
-        guard let source = try? analysisSource(mediaID), let key = try? Self.subjectsKey(source.url),
-            let record = ProjectCache.record(JSONValue.self, .subjects, key: key, projectRoot: source.root),
-            record.object["key"]?.string == key
-        else { return nil }
-        return MediaSubjects(json: record)
-    }
+    func storedSubjects(_ mediaID: String) -> MediaSubjects? { session.storedSubjects(mediaID) }
 
-    /// Stored boxes of every picture media on a visible video layer, for `review.layout`.
-    func reviewSubjects() -> [String: MediaSubjects] {
-        let used = Set(project.tracks.filter { $0.kind == TrackKind.video && !$0.isHidden }.flatMap(\.items)
-            .compactMap(\.mediaID))
-        var result: [String: MediaSubjects] = [:]
-        for id in used { result[id] = storedSubjects(id) }
-        return result
-    }
+    func reviewSubjects() -> [String: MediaSubjects] { session.reviewSubjects() }
 
     func registerReframeCommands() {
         handleAuthored("clip.reframe") { document, arguments, author in

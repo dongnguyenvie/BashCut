@@ -181,7 +181,7 @@ extension ProjectDocument {
     func groupCaptions(_ arguments: CommandArguments, author: Author) async throws -> JSONValue {
         let words: [ReviewSync.WordSpan]
         if arguments.optionalString("source") == "heard" {
-            words = (await heardWords(from: 0, to: nil, media: nil)).object["words"]?.array.compactMap(Self.span) ?? []
+            words = (await session.heardWords(from: 0, to: nil, media: nil)).object["words"]?.array.compactMap(Self.span) ?? []
         } else {
             words = TimelineTranscript.wordsJSON(project).object["words"]?.array.compactMap(Self.span) ?? []
         }

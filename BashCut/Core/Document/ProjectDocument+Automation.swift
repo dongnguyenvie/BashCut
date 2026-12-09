@@ -1,6 +1,5 @@
 import BashCutAutomation
 import BashCutEngine
-import BashCutInterchange
 import BashCutProject
 import BashCutServices
 import BashCutStorage
@@ -14,7 +13,7 @@ extension ProjectDocument {
         registry.currentRevision = { [weak self] in self?.project.revision }
         registry.resolveTrack = { [weak self] in self?.project.resolveTrackReference($0) ?? $0 }
         registry.onActivity = { [weak self] in self?.activity.record($0) }
-        registerReadCommands()
+        session.registerCommands(on: registry)
         registerProjectCommands()
         registerCaptionCommands()
         registerCapabilityCommands()
@@ -35,8 +34,6 @@ extension ProjectDocument {
         registerSourceTranscriptCommands()
         registerMediaDescriptionCommands()
         registerMediaStillsCommands()
-        registerMediaInventoryCommands()
-        registerMediaDigestCommands()
         registerReviewTimingCommands()
         registerTimelineStillsCommands()
         registerColorMeasureCommands()
@@ -65,7 +62,6 @@ extension ProjectDocument {
         registerChatScopeCommands()
         registerFollowUpCommands()
         registerTerminalCommands()
-        registerPrivilegedCommands()
         registerUICommands()
         registerUIActionCommands()
         registerToolCommands()
@@ -114,67 +110,6 @@ extension ProjectDocument {
         }
     }
 
-    private func registerReadCommands() {
-        handle("context.get") { document, _, _ in
-            let analysis = await document.analysisReadiness()
-            return .object([
-                "project": document.fileURL.map { .string($0.path) } ?? .null,
-                "rev": .integer(document.project.revision), "playhead": .integer(document.playhead),
-                "selection": document.selectedID.map(JSONValue.string) ?? .null,
-                "selectedItems": .array(document.selectedIDs.map(JSONValue.string)),
-                "selectedTrack": document.selectedTrackID.map(JSONValue.string) ?? .null,
-                "dirty": .bool(document.dirty), "conflict": .bool(document.conflict),
-                "busy": .bool(document.busy), "saving": .bool(document.saving),
-                "knowledge": document.agents.knowledgeStore.summary().json,
-                "scope": document.agentScopeJSON,
-                "agentPermissions": document.agentPermissionsJSON, "analysis": analysis,
-                "plan": ProjectPlan.summary(document.project), "workflow": document.workflowContext,
-                "contentLanguage": document.project["contentLanguage"] ?? .null,
-                "recentFailures": document.registry.recentFailures(token: CommandCaller.token),
-            ])
-        }
-        // The pure reads are ProjectReads functions, the same ones `bashcut --offline` runs (#755).
-        handle("project.get") { document, _, _ in ProjectReads.project(document.project) }
-        handle("timeline.get") { document, arguments, _ in ProjectReads.timeline(document.project, arguments) }
-        handle("media.list") { document, arguments, _ in
-            guard arguments.bool("analysis") else {
-                return ProjectReads.mediaList(document.project) { document.proxyState($0).rawValue }
-            }
-            var list: [JSONValue] = []
-            for media in document.project.media {
-                var fields = ProjectReads.mediaRow(media, proxy: document.proxyState(media).rawValue)
-                fields["analysis"] = document.mediaAnalysisOverview(media)
-                fields["transcript"] = await document.mediaTranscriptOverview(media)
-                // Shots stay out of the list; media.description reads them.
-                if fields["description"] != nil { fields["description"] = document.mediaDescriptionCoverage(media) }
-                list.append(.object(fields))
-            }
-            return .array(list)
-        }
-        handle("review.run") { document, arguments, author in
-            try await document.runReview(arguments, author: author ?? .user)
-        }
-        handleAuthored("review.measure") { document, arguments, author in
-            try document.startReviewMeasure(
-                author: author, picture: arguments.optionalBool("picture") ?? true,
-                plugins: arguments.optionalBool("plugins") ?? true)
-        }
-        handle("review.picture") { document, arguments, _ in
-            await document.restoreReviewMeasurements()
-            guard let picture = document.reviewPicture else {
-                throw RPCFailure(-32602, "No picture measurement yet: run review measure first")
-            }
-            return picture.json(
-                for: document.project, from: arguments.optionalInt("from") ?? 0, to: arguments.optionalInt("to"),
-                samples: arguments.optionalBool("samples") ?? true, cuts: arguments.optionalBool("cuts") ?? true)
-        }
-        handle("export.status") { document, _, _ in
-            var status = document.exports.statusJSON.object
-            status["delivered"] = .array(document.deliveredQC.map(\.json))
-            return .object(status)
-        }
-    }
-
     private func registerEditCommands() {
         handleAuthored("timeline.apply") { document, arguments, author in
             let label = try arguments.string("label")
@@ -212,7 +147,6 @@ extension ProjectDocument {
         handleAuthored("timeline.cut-range") { document, arguments, author in
             try await document.cutRange(arguments, author: author)
         }
-        handle("timeline.changes") { document, arguments, _ in try ProjectReads.changes(document.history, arguments) }
         handleAuthored("timeline.undo") { document, arguments, author in
             .object(["rev": .integer(try document.commitUndo(author: author, baseRevision: arguments.int("baseRev")))])
         }
@@ -271,31 +205,6 @@ extension ProjectDocument {
         }
         let note = EditNote(why: why?.isEmpty == true ? nil : why, evidence: evidence)
         return note.isEmpty ? nil : note
-    }
-
-    private func registerPrivilegedCommands() {
-        handleAuthored("export.start") { document, arguments, author in
-            try await document.startExportCommand(arguments, author: author)
-        }
-        handleAuthored("export.otio") { document, arguments, author in
-            let (name, directory) = try document.exportDestination(arguments)
-            let output = directory.appendingPathComponent(name).appendingPathExtension("otio")
-            guard !FileManager.default.fileExists(atPath: output.path) else {
-                throw RPCFailure(-32602, "The OTIO output already exists")
-            }
-            let approval = try document.queuePrivilegedApproval(
-                method: "export.otio", author: author,
-                arguments: ["output": output.path, "format": "OpenTimelineIO"]
-            ) { [weak document] in
-                guard let document else { throw RPCFailure(-32000, "Editor closed") }
-                try TimelineFormats.write(document.project, with: OpenTimelineIOExporter(), to: output)
-                document.message = String(localized: "OTIO exported")
-            }
-            if !approval.autoApproved {
-                document.message = String(localized: "Waiting for approval: export.otio")
-            }
-            return approval.json(output: output)
-        }
     }
 
     private func registerUICommands() {

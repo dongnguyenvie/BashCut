@@ -3,6 +3,7 @@ import BashCutAutomation
 import BashCutEngine
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import BashCutStorage
 import Foundation
 
@@ -36,7 +37,7 @@ struct CheckpointRequest: Identifiable {
 
 extension ProjectDocument {
     /// The run log of the saved project; nil before the first save.
-    var runLog: RunLog? { fileURL.map { RunLog(projectRoot: $0.deletingLastPathComponent()) } }
+    var runLog: RunLog? { session.runLog }
 
     /// `context.get`'s `workflow`: the gate modes, the round limit, the checkpoint waiting for the user, the
     /// checklist in short and the next stage with the one skill to read now (spec 13 §5, §9).
@@ -50,15 +51,11 @@ extension ProjectDocument {
     }
 
     /// `run.checklist`: derived from the plan and the run log (empty before the first save).
-    var runChecklist: JSONValue { WorkflowChecklist.json(project, entries: runLog?.entries() ?? []) }
+    var runChecklist: JSONValue { session.runChecklist }
 
     /// A workflow guard's failure (spec 13 §7) as an error with its category and the command that fixes it.
     static func guardFailure(_ failure: WorkflowChecklist.GuardFailure) -> RPCFailure {
-        var data = failure.details
-        data["remediation"] = .object(["command": .string(failure.command)])
-        return RPCFailure(
-            -32003, failure.message,
-            category: RPCErrorCategory(rawValue: failure.category) ?? .auditMissing, data: data)
+        ProjectSession.guardFailure(failure)
     }
 
     /// Before G2, and before the rough cut when G2 is skipped: agents need the recipe read and a strategy audit. The
@@ -75,11 +72,7 @@ extension ProjectDocument {
     /// then a passing draft audit of this timeline or the user's G5 approval. `graphics: false` leaves the drafts to
     /// plugin export steps that run first; the guard runs again after them.
     func checkExportGuards(preset: ExportPreset, author: Author, graphics: Bool = true) throws {
-        guard author != .user, preset != .quickDraft else { return }
-        if graphics, let failure = WorkflowChecklist.graphicsDraftGuard(project) { throw Self.guardFailure(failure) }
-        if let log = runLog, let failure = WorkflowChecklist.draftGuard(project, entries: log.entries()) {
-            throw Self.guardFailure(failure)
-        }
+        try session.checkExportGuards(preset: preset, author: author, graphics: graphics)
     }
 
     func registerWorkflowCommands() {
@@ -226,24 +219,7 @@ extension ProjectDocument {
     /// landed), so the agent does not spend a turn on `run append`. Agents only; review and export once per revision,
     /// the other stages once, and the rough cut only when the strategy guard would let the agent record it.
     func logAutoStage(_ stage: String, evidence: [String], author: Author) {
-        guard author != .user, let log = runLog else { return }
-        let entries = log.entries()
-        // Once per revision for review and export (a pass or an export proves that revision); the building stages
-        // once, while their latest entry is still BashCut's own done, so every plan apply does not log them again.
-        let latest = entries.last { $0["kind"]?.string == "stage" && $0["stage"]?.string == stage }
-        if let latest, latest["status"]?.string == "done",
-            latest["rev"] == .integer(project.revision) || (latest["auto"] == .bool(true) && !["review", "export"].contains(stage))
-        { return }
-        if stage == "review", WorkflowChecklist.stagesGuard(project, entries: entries) != nil { return }
-        if stage == "rough-cut", settings.gateMode(.strategy) == .skip,
-            WorkflowChecklist.strategyGuard(project, entries: entries) != nil
-        { return }
-        let entry: [String: JSONValue] = [
-            "kind": .string("stage"), "stage": .string(stage), "status": .string("done"),
-            "evidence": .array(evidence.map(JSONValue.string)), "author": .string(author.rawValue),
-            "rev": .integer(project.revision), "auto": .bool(true),
-        ]
-        do { try log.append(entry) } catch { DebugLog.write(.automation, "auto stage not logged: \(error)") }
+        session.logAutoStage(stage, evidence: evidence, author: author)
     }
 
     /// Fills a `skill` entry; false when the kit hook reported a skill that is not BashCut's (nothing is written).

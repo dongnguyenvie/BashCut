@@ -363,6 +363,45 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
   and stored transcripts, without the app or a lock; results carry `"source": "saved-file"`. The app's handlers call
   the same `ProjectReads` functions. Verified by `OfflineReadsTests` (including app/offline equality) and a CLI smoke
   run. Headless sessions (#756) are next.
+- Project session and lock (#756, headless H1, first step): `ProjectSession` (target `BashCutSession`) owns history and
+  the edit choke point, save and autosave, jobs, exports, proxies and review state; `ProjectDocument` holds one and
+  is its `SessionHost` (scope guard, busy editor, agent diff, preview, plugin events, approval sheet), and
+  `HeadlessSessionHost` reads the app's agent settings without writing them. Opening a project takes an `flock` on
+  `.bashcut/session.lock` (`ProjectStorage.lock`); a project a headless session holds makes the app offer Open when it
+  finishes (waiting in the Welcome screen until the lock frees), and `project.open` fails with `file_conflict`. `CommandSpec.hosts` marks what a headless registry runs;
+  anything else fails there with `host_unsupported`. Verified by `ProjectLockTests` and `ProjectSessionTests`.
+- Headless reads (#756, H1, second step): `context.get`, `project.get`, `timeline.get`, `timeline.changes`,
+  `schema.get`, `media.list`, `captions.export`, `transcript.words`, `captions.find`, `media.resolve-range` and
+  `media.transcript` moved from `ProjectDocument` into `ProjectSession` (`SessionReadCommands`, `SessionMedia`);
+  `CommandCatalog.sessionCommands` is the list a session registers, and the app's host adds its view fields to
+  `context.get` (`SessionHost.contextFields`). `bashcut-headless run --project PATH METHOD [PARAMS-JSON]` (shipped next
+  to `bashcut` in the app) opens a one-shot session; `bashcut --offline` forwards non-H0 session commands to it and
+  fails app-only ones with `host_unsupported`; H0 reads carry `"openIn": "app"` while the app holds the lock. Verified
+  by `ProjectSessionTests` and `OfflineReadsTests`.
+- Headless project reads (#756, H1, third step): `project.data`, `project.credits`, `selects.list`, `variants.list`,
+  `variants.diff`, `media.inventory`, `media.digest` and `export.history` moved into `ProjectSession`
+  (`SessionProjectReads`, `SessionMediaInventory`). `script.check` and `review.coverage` move with the review
+  handlers; `plan.check` stays with `+PlanCut` until the H2 edit step; `project.history` and `outcomes.*` stay in the
+  app (they read the app's recent projects and write outcomes). Verified by `ProjectSessionTests`.
+- Headless review (#756, H1, fourth step): `review.run`, `review.measure`, `review.picture`, `review.verify`,
+  `review.packet`, `review.shots`, `review.sync`, `review.coverage` and `script.check` moved into `ProjectSession`
+  (`SessionReview`, `SessionReviewCommands`, `SessionReviewMeasurements`, `SessionReviewPacket`, `SessionReviewInputs`,
+  `SessionJobWait`). What needs the app's still renderer comes from `SessionHost` (`textContrast`, `reviewWindow`,
+  `reviewSheets`, `previewBuild`): headless, the measure has no text contrast, `review.verify` no proof window and
+  packets no contact sheets (a strategy packet lists the sheet as missing); `review.sync --rendered` builds the
+  timeline itself. Plugin review checks run through `SessionHost.capabilities` (none headless yet, H2). The strategy
+  gate setting reaches `logAutoStage` as `SessionSettings.strategyGateSkipped`. `review.compare`, `review.accept` and
+  `platforms.get` stay in the app for now. Verified by `ProjectSessionTests.headlessReview`.
+- Headless jobs and export (#756, H1, fifth step): `jobs.status`, `jobs.wait`, `jobs.cancel`, `export.start`,
+  `export.otio` and `export.status` moved into `ProjectSession` (`SessionExport`, `SessionExportCommands`); the app
+  keeps its status bar, toasts, report sheet, plugin events and plugin export steps through `SessionHost`
+  (`checkExportable`, `exportSteps`, `startExportSteps`, `exportQueued`, `exportFinished`, `sessionDidSave`).
+  Headless, a privileged request runs only when `--allow METHOD[,…]` (export.start, export.otio), the project's
+  `.bashcut/headless-policy.json` or the app's auto-approve setting allows it (`HeadlessPolicy`, spec 15 §5); outputs
+  stay inside the project folder or the policy's `outputs`, replacing files needs `--allow-overwrite` or
+  `"overwrite": true`, and the audit records `export.start.auto-approved` with its `policy` or `.denied`. Settings ›
+  General › Allow headless exports for this project writes the policy file. `bashcut --offline` forwards `--allow`
+  and `--allow-overwrite`. Verified by `HeadlessExportTests`.
 - Batch-fix actions (#598, P2-C3): `captions replace`, `captions style` and `music replace` (core
   `CaptionReplace`, `captionStyleOperations`, `musicReplacePlan`), each one undoable edit and a valid batch step;
   brand kits (`library apply`) and re-export (the `export` step) already were. Core `BatchStepCatalog` lists the
