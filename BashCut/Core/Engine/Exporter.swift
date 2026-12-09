@@ -27,6 +27,8 @@ public actor Exporter {
         progress: @escaping @Sendable (Double) -> Void
     ) async throws -> ExportReceipt {
         try Task.checkCancellation()
+        try await MediaGate.exports.acquire()
+        defer { MediaGate.exports.release() }
         let destination = try ExportDestination(url)
         defer { destination.discard() }
         let reader = try AVAssetReader(asset: snapshot.composition)

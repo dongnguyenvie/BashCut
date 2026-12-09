@@ -50,34 +50,36 @@ public enum VoiceCloneAudio {
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
             throw ProjectError.invalid("\(url.lastPathComponent) has no sound")
         }
-        let reader = try AVAssetReader(asset: asset)
-        reader.timeRange = CMTimeRange(
-            start: CMTime(seconds: from, preferredTimescale: 48_000),
-            duration: CMTime(seconds: max(0.05, seconds), preferredTimescale: 48_000))
-        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1,
-            AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false,
-            AVLinearPCMIsNonInterleaved: false,
-        ])
-        guard reader.canAdd(output) else { throw ProjectError.invalid("Cannot read the sound of \(url.lastPathComponent)") }
-        reader.add(output)
-        guard reader.startReading() else { throw reader.error ?? ProjectError.invalid("Cannot read the sound") }
-        defer { if reader.status == .reading { reader.cancelReading() } }
-        var samples: [Float] = []
-        while let sample = output.copyNextSampleBuffer() {
-            try Task.checkCancellation()
-            guard let buffer = CMSampleBufferGetDataBuffer(sample) else { continue }
-            let length = CMBlockBufferGetDataLength(buffer)
-            var data = Data(count: length)
-            let status = data.withUnsafeMutableBytes { bytes in
-                guard let base = bytes.baseAddress else { return OSStatus(kCMBlockBufferBadPointerParameterErr) }
-                return CMBlockBufferCopyDataBytes(buffer, atOffset: 0, dataLength: length, destination: base)
+        return try await BlockingIO.run { cancellation throws -> [Float] in
+            let reader = try AVAssetReader(asset: asset)
+            reader.timeRange = CMTimeRange(
+                start: CMTime(seconds: from, preferredTimescale: 48_000),
+                duration: CMTime(seconds: max(0.05, seconds), preferredTimescale: 48_000))
+            let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+                AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: 1,
+                AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false,
+            ])
+            guard reader.canAdd(output) else { throw ProjectError.invalid("Cannot read the sound of \(url.lastPathComponent)") }
+            reader.add(output)
+            guard reader.startReading() else { throw reader.error ?? ProjectError.invalid("Cannot read the sound") }
+            defer { if reader.status == .reading { reader.cancelReading() } }
+            var samples: [Float] = []
+            while let sample = output.copyNextSampleBuffer() {
+                try cancellation.check()
+                guard let buffer = CMSampleBufferGetDataBuffer(sample) else { continue }
+                let length = CMBlockBufferGetDataLength(buffer)
+                var data = Data(count: length)
+                let status = data.withUnsafeMutableBytes { bytes in
+                    guard let base = bytes.baseAddress else { return OSStatus(kCMBlockBufferBadPointerParameterErr) }
+                    return CMBlockBufferCopyDataBytes(buffer, atOffset: 0, dataLength: length, destination: base)
+                }
+                guard status == kCMBlockBufferNoErr else { throw ProjectError.invalid("Cannot read the sound") }
+                data.withUnsafeBytes { samples.append(contentsOf: $0.bindMemory(to: Float.self)) }
             }
-            guard status == kCMBlockBufferNoErr else { throw ProjectError.invalid("Cannot read the sound") }
-            data.withUnsafeBytes { samples.append(contentsOf: $0.bindMemory(to: Float.self)) }
+            guard reader.status == .completed else { throw reader.error ?? ProjectError.invalid("Cannot read the sound") }
+            return samples
         }
-        guard reader.status == .completed else { throw reader.error ?? ProjectError.invalid("Cannot read the sound") }
-        return samples
     }
 
     /// Writes mono samples at `rate` as a 16-bit WAV file.

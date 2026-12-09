@@ -16,41 +16,47 @@ public enum RenderDrift {
         OffMainActor.check()
         let tracks = try await asset.loadTracks(withMediaType: .audio)
         guard !tracks.isEmpty else { return nil }
-        let reader = try AVAssetReader(asset: asset)
-        if let range { reader.timeRange = range }
-        let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 1,
-            AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false,
-            AVLinearPCMIsBigEndianKey: false,
-        ])
-        output.audioMix = mix
-        reader.add(output)
-        guard reader.startReading() else { throw reader.error ?? ProjectError.invalid("Cannot read the sound") }
-        let window = Int(sampleRate / rate)
-        var levels: [Float] = []
-        var sum: Float = 0
-        var count = 0
-        while let buffer = output.copyNextSampleBuffer() {
-            try Task.checkCancellation()
-            guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
-            let length = CMBlockBufferGetDataLength(block)
-            var samples = [Float](repeating: 0, count: length / MemoryLayout<Float>.size)
-            samples.withUnsafeMutableBytes { raw in
-                guard let base = raw.baseAddress else { return }
-                _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: base)
-            }
-            for sample in samples {
-                sum += sample * sample
-                count += 1
-                if count == window {
-                    levels.append(10 * log10(max(sum / Float(window), 1e-10)))
-                    sum = 0
-                    count = 0
+        // AVAsset is safe to use from any thread, and an audio mix is not changed after it is built; the reader only
+        // reads them on the blocking-work queue.
+        let shared = BlockingIO.Unchecked((asset, mix, tracks))
+        return try await BlockingIO.run { cancellation throws -> [Float]? in
+            let (asset, mix, tracks) = shared.value
+            let reader = try AVAssetReader(asset: asset)
+            if let range { reader.timeRange = range }
+            let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [
+                AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 1,
+                AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false,
+                AVLinearPCMIsBigEndianKey: false,
+            ])
+            output.audioMix = mix
+            reader.add(output)
+            guard reader.startReading() else { throw reader.error ?? ProjectError.invalid("Cannot read the sound") }
+            let window = Int(sampleRate / rate)
+            var levels: [Float] = []
+            var sum: Float = 0
+            var count = 0
+            while let buffer = output.copyNextSampleBuffer() {
+                try cancellation.check()
+                guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
+                let length = CMBlockBufferGetDataLength(block)
+                var samples = [Float](repeating: 0, count: length / MemoryLayout<Float>.size)
+                samples.withUnsafeMutableBytes { raw in
+                    guard let base = raw.baseAddress else { return }
+                    _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: base)
+                }
+                for sample in samples {
+                    sum += sample * sample
+                    count += 1
+                    if count == window {
+                        levels.append(10 * log10(max(sum / Float(window), 1e-10)))
+                        sum = 0
+                        count = 0
+                    }
                 }
             }
+            if reader.status == .failed { throw reader.error ?? ProjectError.invalid("Cannot read the sound") }
+            return levels
         }
-        if reader.status == .failed { throw reader.error ?? ProjectError.invalid("Cannot read the sound") }
-        return levels
     }
 
     public struct Window: Sendable, Equatable {

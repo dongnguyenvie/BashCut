@@ -32,7 +32,10 @@ extension MediaAnalyzer {
                 video.bitDepth = (CMFormatDescriptionGetExtension(
                     description, extensionKey: kCMFormatDescriptionExtension_BitsPerComponent) as? NSNumber)?.intValue
             }
-            if let timing = try? frameTiming(asset, track: track) {
+            let timing = try? await BlockingIO.run { cancellation in
+                try frameTiming(asset, track: track, cancellation: cancellation)
+            }
+            if let timing {
                 (video.frames, video.minFrameSeconds, video.maxFrameSeconds, video.meanFrameSeconds) = timing
             }
             tech.video = video
@@ -49,7 +52,9 @@ extension MediaAnalyzer {
     }
 
     /// Sample count and shortest, longest and mean presentation-time step of the video samples.
-    static func frameTiming(_ asset: AVURLAsset, track: AVAssetTrack) throws -> (Int, Double, Double, Double)? {
+    static func frameTiming(
+        _ asset: AVURLAsset, track: AVAssetTrack, cancellation: BlockingIO.Cancellation
+    ) throws -> (Int, Double, Double, Double)? {
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
         output.alwaysCopiesSampleData = false
@@ -59,7 +64,7 @@ extension MediaAnalyzer {
         defer { if reader.status == .reading { reader.cancelReading() } }
         var times: [Double] = []
         while let sample = output.copyNextSampleBuffer() {
-            try Task.checkCancellation()
+            try cancellation.check()
             guard CMSampleBufferGetNumSamples(sample) > 0 else { continue }
             let time = CMSampleBufferGetOutputPresentationTimeStamp(sample).seconds
             if time.isFinite { times.append(time) }
@@ -77,31 +82,33 @@ extension MediaAnalyzer {
         let descriptions = try await track.load(.formatDescriptions)
         let source = descriptions.first.flatMap { CMAudioFormatDescriptionGetStreamBasicDescription($0)?.pointee }
         let channels = max(1, min(2, Int(source?.mChannelsPerFrame ?? 1)))
-        let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: levelRate, AVNumberOfChannelsKey: channels,
-            AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false,
-            AVLinearPCMIsNonInterleaved: false,
-        ])
-        guard reader.canAdd(output) else { return nil }
-        reader.add(output)
-        guard reader.startReading() else { throw reader.error ?? ProjectError.invalid("Cannot read the sound") }
-        defer { if reader.status == .reading { reader.cancelReading() } }
-        var meter = LevelMeter(channels: channels, windowFrames: Int(levelRate * window))
-        while let sample = output.copyNextSampleBuffer() {
-            try Task.checkCancellation()
-            guard let buffer = CMSampleBufferGetDataBuffer(sample) else { continue }
-            let length = CMBlockBufferGetDataLength(buffer)
-            var data = Data(count: length)
-            let status = data.withUnsafeMutableBytes { bytes in
-                guard let base = bytes.baseAddress else { return OSStatus(kCMBlockBufferBadPointerParameterErr) }
-                return CMBlockBufferCopyDataBytes(buffer, atOffset: 0, dataLength: length, destination: base)
+        return try await BlockingIO.run { cancellation throws -> MediaAnalysis.Sound? in
+            let reader = try AVAssetReader(asset: asset)
+            let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+                AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: levelRate, AVNumberOfChannelsKey: channels,
+                AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsBigEndianKey: false,
+                AVLinearPCMIsNonInterleaved: false,
+            ])
+            guard reader.canAdd(output) else { return nil }
+            reader.add(output)
+            guard reader.startReading() else { throw reader.error ?? ProjectError.invalid("Cannot read the sound") }
+            defer { if reader.status == .reading { reader.cancelReading() } }
+            var meter = LevelMeter(channels: channels, windowFrames: Int(levelRate * window))
+            while let sample = output.copyNextSampleBuffer() {
+                try cancellation.check()
+                guard let buffer = CMSampleBufferGetDataBuffer(sample) else { continue }
+                let length = CMBlockBufferGetDataLength(buffer)
+                var data = Data(count: length)
+                let status = data.withUnsafeMutableBytes { bytes in
+                    guard let base = bytes.baseAddress else { return OSStatus(kCMBlockBufferBadPointerParameterErr) }
+                    return CMBlockBufferCopyDataBytes(buffer, atOffset: 0, dataLength: length, destination: base)
+                }
+                guard status == kCMBlockBufferNoErr else { throw ProjectError.invalid("Cannot read the sound") }
+                data.withUnsafeBytes { meter.add($0.bindMemory(to: Float.self)) }
             }
-            guard status == kCMBlockBufferNoErr else { throw ProjectError.invalid("Cannot read the sound") }
-            data.withUnsafeBytes { meter.add($0.bindMemory(to: Float.self)) }
+            guard reader.status == .completed else { throw reader.error ?? ProjectError.invalid("Cannot read the sound") }
+            return meter.result(window: window)
         }
-        guard reader.status == .completed else { throw reader.error ?? ProjectError.invalid("Cannot read the sound") }
-        return meter.result(window: window)
     }
 
     static func fourCC(_ code: FourCharCode) -> String {

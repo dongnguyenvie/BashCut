@@ -61,7 +61,9 @@ struct JoinedRatesExportTests {
         try await Exporter().export(snapshot, to: output, settings: ExportSettings(preset: .quickDraft))
         let asset = AVURLAsset(url: output)
         let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
-        return (try greens(asset, track: track), try DeliveredQC.frameTimes(asset, track: track).sorted())
+        return try await TestFixtures.offPool {
+            (try greens(asset, track: track), try DeliveredQC.frameTimes(asset, track: track).sorted())
+        }
     }
 
     /// 90 flat grey pictures, level `8 + 4 × index` (up to 244 for picture 59; the rest stay at 244).
