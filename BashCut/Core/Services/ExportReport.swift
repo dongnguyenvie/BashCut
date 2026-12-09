@@ -53,6 +53,10 @@ public struct ExportReport: Sendable {
             loudnessVerified: loudnessVerified, appliedGainDb: appliedGainDb,
             completedAt: completedAt)
         metrics.acceptedIssues = acceptedIssues.isEmpty ? nil : acceptedIssues
+        if receipt.skippedFrames > 0 {
+            metrics.skippedFrames = receipt.skippedFrames
+            metrics.warnings = receipt.warnings
+        }
         return metrics
     }
 
@@ -70,7 +74,7 @@ public struct ExportReport: Sendable {
         self.init(
             receipt: ExportReceipt(
                 url: URL(fileURLWithPath: metrics.path), duration: metrics.duration,
-                bytes: metrics.bytes),
+                bytes: metrics.bytes, skippedFrames: metrics.skippedFrames ?? 0, warnings: metrics.warnings ?? []),
             preset: preset, cutCount: metrics.cutCount, captionCount: metrics.captionCount,
             includedSubRip: metrics.includedSubRip, loudness: loudness,
             loudnessVerified: metrics.loudnessVerified, appliedGainDb: metrics.appliedGainDb,

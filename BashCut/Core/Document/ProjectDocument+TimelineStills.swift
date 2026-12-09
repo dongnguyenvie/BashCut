@@ -286,14 +286,18 @@ extension ProjectDocument {
             let power = slice.reduce(0) { $0 + pow(10, Double($1) / 10) } / Double(slice.count)
             return .object(["frame": .integer(frame), "db": .number((10 * log10(max(power, 1e-10)) * 10).rounded() / 10)])
         }
-        return .object([
+        var result: [String: JSONValue] = [
             "path": .string(url.path), "revision": .integer(project.revision), "frame": .integer(center),
             "frames": .array(frames.map { .object(["frame": .integer($0), "seconds": .number((Double($0) / fps * 1_000).rounded() / 1_000)]) }),
             "cuts": .array(cuts.map(JSONValue.integer)),
             "words": .array(words.map { .object(["text": .string($0.text), "at": .integer($0.at), "end": .integer($0.end)]) }),
             "levels": levels == nil ? .null : .array(perFrame), "width": .integer(image.width),
             "height": .integer(image.height),
-        ])
+        ]
+        // Layers the strip shows without their picture (their source has no frame there).
+        let skipped = Set(frames.flatMap { snapshot.renderFailures.skips(at: $0) }.map(\.description)).sorted()
+        if !skipped.isEmpty { result["warnings"] = .array(skipped.map(JSONValue.string)) }
+        return .object(result)
     }
 
     /// The frames a sheet shows: listed frames and `first`/`last`, every cut, the middle of each title, and a frame

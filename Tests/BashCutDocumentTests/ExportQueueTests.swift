@@ -3,6 +3,7 @@ import BashCutDocument
 import BashCutEngine
 import BashCutInterchange
 import BashCutProject
+import BashCutStorage
 import Foundation
 import Testing
 
@@ -12,6 +13,8 @@ private struct FakeEngine: RenderEngine {
     var steps = 3
     /// Exports to a file with this name fail instead of writing it.
     var failing: String?
+    /// Frames the receipt reports as drawn without a layer, with one warning.
+    var skipped = 0
 
     func build(_ project: Project, root: URL, workspace: URL?, purpose: RenderPurpose) async throws
         -> CompositionSnapshot
@@ -38,7 +41,9 @@ private struct FakeEngine: RenderEngine {
         }
         try Data("stub".utf8).write(to: url)
         await log.finished(url.lastPathComponent)
-        return ExportReceipt(url: url, duration: 1, bytes: 4)
+        return ExportReceipt(
+            url: url, duration: 1, bytes: 4, skippedFrames: skipped,
+            warnings: skipped > 0 ? ["Frames 20–\(19 + skipped): item a on track v1 drawn without its picture"] : [])
     }
 }
 
@@ -301,6 +306,53 @@ struct ExportQueueTests {
         #expect(reopened.report?.receipt.url.lastPathComponent == "two.mp4")
         reopened.reset()
         #expect(reopened.report == nil)
+    }
+
+    @Test("Frames drawn without a layer show in the job result, export.status and after reopening")
+    func controllerReportsSkippedFrames() async throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let log = ExportLog()
+        let jobs = JobCenter()
+        let exports = ExportController(jobs: jobs) {
+            ExportPipeline(engine: FakeEngine(log: log, skipped: 10), loudness: nil)
+        }
+        var finished = false
+        let job = try exports.enqueue(try request("one", in: root), author: .user) { _ in finished = true }
+        try await waitUntil { finished }
+        let warning = "Frames 20–29: item a on track v1 drawn without its picture"
+        let result = try #require(jobs.job(job)?.result.object)
+        #expect(result["skippedFrames"] == .integer(10))
+        #expect(result["warnings"] == .array([.string(warning)]))
+        // export.status rebuilds the report from the project's export history: the skips survive that round trip.
+        let status = exports.statusJSON.object
+        #expect(status["skippedFrames"] == .integer(10))
+        #expect(status["warnings"] == .array([.string(warning)]))
+
+        let reopened = ExportController(jobs: JobCenter()) { ExportPipeline(engine: FakeEngine(log: log), loudness: nil) }
+        reopened.restoreReport(projectRoot: root)
+        #expect(reopened.report?.receipt.skippedFrames == 10)
+        #expect(reopened.report?.receipt.warnings == [warning])
+        #expect(reopened.statusJSON.object["skippedFrames"] == .integer(10))
+    }
+
+    @Test("An export history written before skipped frames were kept still reads, with none")
+    func historyWithoutSkippedFrames() throws {
+        let root = try folder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent(".bashcut/export-history.json")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("""
+            [{"path": "/tmp/old.mp4", "preset": "\(ExportPreset.quickDraft.rawValue)", "duration": 1, "bytes": 4,
+              "cutCount": 1, "captionCount": 0, "includedSubRip": false, "speechCoverage": 0,
+              "loudnessVerified": false, "completedAt": "2026-01-02T03:04:05Z"}]
+            """.utf8).write(to: file)
+        let snapshot = try #require(try ExportHistoryStore().latest(projectRoot: root))
+        #expect(snapshot.current.skippedFrames == nil)
+        let report = try #require(ExportReport(snapshot: snapshot))
+        #expect(report.receipt.skippedFrames == 0)
+        #expect(report.receipt.warnings.isEmpty)
+        #expect(report.json["skippedFrames"] == nil)
     }
 
     @Test("A failed export shows as failed in export.status with its error until a later export finishes")

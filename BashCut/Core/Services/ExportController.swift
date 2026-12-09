@@ -209,10 +209,13 @@ public struct ExportNotice: Identifiable, Equatable, Sendable {
     /// The output file name, such as `long1.mp4`.
     public let name: String
     public let author: Author
+    /// A finished export's frames drawn without a layer whose picture was missing; 0 when every layer drew.
+    public let skippedFrames: Int
 
-    public init(_ kind: Kind, name: String, author: Author) {
+    public init(_ kind: Kind, name: String, author: Author, skippedFrames: Int = 0) {
         self.kind = kind
         self.name = name
         self.author = author
+        self.skippedFrames = skippedFrames
     }
 }

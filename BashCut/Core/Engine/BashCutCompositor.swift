@@ -16,12 +16,17 @@ public final class FrameInstruction: NSObject, AVVideoCompositionInstructionProt
     public let failures: RenderFailures?
     /// The project frame rate, to name the frame that failed.
     public let fps: Double
+    /// The first timeline frame after this instruction: a picture composed without tweening is held at most to here.
+    public let endFrame: Int
 
     public init(range: CMTimeRange, layers: [VisualLayer], failures: RenderFailures? = nil, fps: Double = 30) {
         timeRange = range
         self.layers = layers
         self.failures = failures
         self.fps = fps
+        endFrame = Int((range.end.seconds * fps).rounded())
+        // False for a plain clip even though its picture changes on every frame: AVFoundation then composes a frame
+        // only when a source frame changes (or the instruction does) and holds it until then.
         containsTweening = layers.contains {
             switch $0 {
             case .video(let layer):
@@ -191,6 +196,11 @@ public final class BashCutCompositor: NSObject, AVVideoCompositing, @unchecked S
             return
         }
         let frame = Int((request.compositionTime.seconds * instruction.fps + 0.001).rounded(.down))
+        // The picture before this one was held until now: a layer it was drawn without counts up to here.
+        if let exceeded = instruction.failures?.advance(to: frame) {
+            fail(request, instruction, exceeded, code: 2)
+            return
+        }
         guard let output = request.renderContext.newPixelBuffer() else {
             fail(request, instruction, RenderFrameError(frame: frame, reason: "no output pixel buffer"), code: 1)
             return
@@ -202,10 +212,7 @@ public final class BashCutCompositor: NSObject, AVVideoCompositing, @unchecked S
             switch layer {
             case .video(let video):
                 guard let source = request.sourceFrame(byTrackID: video.trackID) else {
-                    let error = RenderFrameError(frame: frame, reason: "source frame missing", source: video.source)
-                    // A frame or two off the source's grid: draw this frame without the layer, keep rendering.
-                    if instruction.failures?.skip(error) == true { continue }
-                    fail(request, instruction, error, code: 2)
+                    if skipsMissing(video, frame: frame, request: request, instruction: instruction) { continue }
                     return
                 }
                 image = Self.picture(
@@ -277,6 +284,23 @@ public final class BashCutCompositor: NSObject, AVVideoCompositing, @unchecked S
                 parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: opacity)])
         }
         return sourceImage
+    }
+
+    /// A layer whose source has no frame here (a cut a frame or two off the source's grid): true to draw this frame
+    /// without it and keep rendering; false once the build's tolerance ran out, the request then failed. With no
+    /// tweening the picture may be held up to the instruction's end, and that time counts as skipped too.
+    private func skipsMissing(
+        _ video: FrameLayer, frame: Int, request: AVAsynchronousVideoCompositionRequest, instruction: FrameInstruction
+    ) -> Bool {
+        let error = RenderFrameError(frame: frame, reason: "source frame missing", source: video.source)
+        guard let failures = instruction.failures else {
+            fail(request, instruction, error, code: 2)
+            return false
+        }
+        let held = instruction.containsTweening ? nil : instruction.endFrame
+        guard let exceeded = failures.skip(error, track: video.trackID, holdTo: held) else { return true }
+        fail(request, instruction, exceeded, code: 2)
+        return false
     }
 
     /// Records `error` in the build's failure log and finishes the request with it.

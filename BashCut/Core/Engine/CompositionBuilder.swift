@@ -296,7 +296,8 @@ public actor CompositionBuilder {
             }
         }
         var sweep = IntervalSweep(timedLayers)
-        let failures = RenderFailures()
+        // Preview keeps drawing a frame whose layer has no picture, however often; an export allows a few frames.
+        let failures = purpose == .preview ? RenderFailures.preview() : RenderFailures()
         var instructions: [FrameInstruction] = []
         for (start, end) in zip(boundaries, boundaries.dropFirst()) {
             instructions.append(

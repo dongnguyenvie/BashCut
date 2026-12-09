@@ -68,6 +68,11 @@ public struct StoredExportMetrics: Codable, Sendable, Equatable {
     public var rev: Int?
     public var fingerprint: JSONValue?
     public var links: [ExportLink]?
+    /// `ExportReceipt.skippedFrames`: frames written without one of their layers; nil when every layer drew and in
+    /// entries written before.
+    public var skippedFrames: Int?
+    /// `ExportReceipt.warnings`: one line per lane and span drawn without its picture; nil like `skippedFrames`.
+    public var warnings: [String]?
 
     public init(
         path: String, preset: String, duration: Double, bytes: Int64, cutCount: Int,

@@ -1087,6 +1087,19 @@
     "Exporting %@…": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Exporting %@…" } }, "vi": { "stringUnit": { "state": "translated", "value": "Đang xuất %@…" } } } },
     "Export queued: %@": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Export queued: %@" } }, "vi": { "stringUnit": { "state": "translated", "value": "Đã xếp hàng xuất: %@" } } } },
     "Exported %@": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Exported %@" } }, "vi": { "stringUnit": { "state": "translated", "value": "Đã xuất %@" } } } },
+    "%lld frames drawn without a layer": { "localizations": {
+      "en": { "variations": { "plural": {
+        "one": { "stringUnit": { "state": "translated", "value": "%lld frame drawn without a layer" } },
+        "other": { "stringUnit": { "state": "translated", "value": "%lld frames drawn without a layer" } } } } },
+      "vi": { "variations": { "plural": {
+        "other": { "stringUnit": { "state": "translated", "value": "%lld khung hình thiếu một lớp" } } } } } } },
+    "Export complete — %lld frames drawn without a layer": { "localizations": {
+      "en": { "variations": { "plural": {
+        "one": { "stringUnit": { "state": "translated", "value": "Export complete — %lld frame drawn without a layer" } },
+        "other": { "stringUnit": { "state": "translated", "value": "Export complete — %lld frames drawn without a layer" } } } } },
+      "vi": { "variations": { "plural": {
+        "other": { "stringUnit": { "state": "translated", "value": "Đã xuất xong — %lld khung hình thiếu một lớp" } } } } } } },
+    "Frames without a layer": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Frames without a layer" } }, "vi": { "stringUnit": { "state": "translated", "value": "Khung hình thiếu lớp" } } } },
     "Export cancelled: %@": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Export cancelled: %@" } }, "vi": { "stringUnit": { "state": "translated", "value": "Đã huỷ xuất: %@" } } } },
     "Export failed: %@": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Export failed: %@" } }, "vi": { "stringUnit": { "state": "translated", "value": "Xuất thất bại: %@" } } } },
     "Starts after the current export": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Starts after the current export" } }, "vi": { "stringUnit": { "state": "translated", "value": "Bắt đầu sau bản xuất hiện tại" } } } },
