@@ -1,0 +1,56 @@
+name: Checks
+
+# Cheap checks on every pull request and push to main, on Linux: no Swift, no macOS minutes. Building and testing
+# stay in scripts/verify.sh locally and in the manual "Build and verify" workflow (ci.yml).
+# scripts/update-acknowledgements.py --check is not here: it reads package license texts from the SwiftPM checkouts
+# in .build/checkouts, which only `swift package resolve` creates; verify.sh test runs it.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Whitespace, workflows, shell scripts, strings, changelog
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      ACTIONLINT_VERSION: v1.7.12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Record tools
+        run: |
+          python3 --version
+          shellcheck --version
+          go version
+      - name: Check whitespace
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        # A branch is checked against where it left the default branch; the default branch itself, its last commit.
+        run: |
+          base="$(git merge-base "origin/$DEFAULT_BRANCH" HEAD)"
+          if [[ "$base" != "$(git rev-parse HEAD)" ]]; then
+            git diff --check "$base" HEAD
+          else
+            git show --check --oneline HEAD
+          fi
+      # Built from the Go module proxy at a pinned version (checksums verified against sum.golang.org); actionlint
+      # also runs shellcheck on every `run:` block.
+      - name: Lint workflows
+        run: go run "github.com/rhysd/actionlint/cmd/actionlint@$ACTIONLINT_VERSION" -color
+      - name: Lint shell scripts
+        run: find scripts -name '*.sh' -print0 | xargs -0 shellcheck
+      - name: Check the string catalog
+        run: python3 scripts/check-string-catalog.py
+      - name: Check changelog fragments
+        run: python3 scripts/changelog.py check

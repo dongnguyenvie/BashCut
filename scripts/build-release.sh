@@ -16,7 +16,9 @@
 set -euo pipefail
 # shellcheck source=lib/common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+# shellcheck source=lib/signing.sh
 source "$BASHCUT_LIB_DIR/signing.sh"
+# shellcheck source=lib/notarize.sh
 source "$BASHCUT_LIB_DIR/notarize.sh"
 
 version=""

@@ -36,6 +36,12 @@ Fixtures/make-media.sh           # once: generates Fixtures/media/test.mp4 (ffmp
 scripts/sample-project.py        # sample project with every timeline case, built and checked through the CLI
 ```
 
+Every pull request and push to `main` runs the cheap Linux checks in `.github/workflows/checks.yml`:
+`git diff --check`, `actionlint`, `shellcheck` on `scripts/**/*.sh` (settings in `.shellcheckrc`),
+`scripts/check-string-catalog.py` and `scripts/changelog.py check`. Run the same before pushing with
+`brew install shellcheck actionlint`. Building and testing stay in `scripts/verify.sh` (the manual
+`ci.yml` workflow runs it on macOS).
+
 To try a change by hand, open the [sample project](docs/guides/sample-project.md): it has linked clips, a LUT,
 freeze frame, speed, a gap, a transition, picture in picture, captions, locked/hidden/muted layers, voiceover,
 music with a beat grid and ducking, SFX and sections. `scripts/sample-project.py` also runs as an end-to-end

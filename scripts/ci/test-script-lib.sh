@@ -1,6 +1,8 @@
 #!/bin/bash
 # Tests the shared shell helpers in scripts/lib with the system bash (3.2 on macOS, which the scripts run under).
 # Run by scripts/verify.sh test; needs no keychain, network or Xcode.
+# The cases are code for a child bash, single-quoted so it, not this script, expands them.
+# shellcheck disable=SC2016
 set -euo pipefail
 scripts="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 scratch="$(mktemp -d)"
