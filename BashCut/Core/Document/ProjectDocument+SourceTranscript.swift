@@ -20,9 +20,8 @@ extension ProjectDocument {
 
     /// The stored transcript with its words kept out of measured silences, and how many words moved.
     func clampedTranscript(_ mediaID: String) async throws -> (transcript: SourceTranscript, moved: Int)? {
-        guard let raw = try await rawTranscript(mediaID) else { return nil }
-        guard let sound = (try? storedAnalysis(mediaID))?.record?.sound else { return (raw, 0) }
-        return raw.clamped(to: sound)
+        let source = try analysisSource(mediaID)
+        return try await Self.clampedTranscript(source.media, url: source.url, root: source.root, workspace: settings.workspace)
     }
 
     /// The stored transcript with the word times as the recognizer gave them.
@@ -32,27 +31,17 @@ extension ProjectDocument {
     }
 
     /// The stored transcript of `media` (its file at `url`), read off the main actor.
-    nonisolated static func rawTranscript(_ media: Media, url: URL, root: URL, workspace: URL?) async throws
+    @concurrent nonisolated static func rawTranscript(_ media: Media, url: URL, root: URL, workspace: URL?) async throws
         -> SourceTranscript?
     {
-        var urls = [url]
-        // A converted media (AV1, VP9 → H.264) keeps the sound and timing of its original: a transcript made from the
-        // original before the conversion finished still holds.
-        if let original = media.fields["originalPath"]?.string,
-            let originalURL = try? MediaPathResolver.resolve(original, projectRoot: root, workspaceRoot: workspace),
-            originalURL != url, FileManager.default.fileExists(atPath: originalURL.path)
-        {
-            urls.append(originalURL)
-        }
-        for url in urls {
-            let key = try SourceTranscript.cacheKey(for: url)
-            if let record = ProjectCache.record(SourceTranscript.self, .transcripts, key: key, projectRoot: root),
-                record.version == SourceTranscript.version, record.key == key
-            {
-                return record
-            }
-        }
-        return nil
+        try SourceTranscript.stored(media, url: url, root: root, workspace: workspace)
+    }
+
+    /// `clampedTranscript` read off the main actor; the same function `bashcut --offline` reads (`ProjectReads`).
+    @concurrent nonisolated static func clampedTranscript(_ media: Media, url: URL, root: URL, workspace: URL?) async throws
+        -> (transcript: SourceTranscript, moved: Int)?
+    {
+        try SourceTranscript.storedClamped(media, url: url, root: root, workspace: workspace)
     }
 
     /// The stored transcript when it is in the content language (any, while the project has none: it then holds the
@@ -170,19 +159,20 @@ extension ProjectDocument {
 
     /// `transcript.words --heard`: stored transcripts of the media the timeline plays, mapped through the clips.
     func heardWords(from: Int, to: Int?, media: String?) async -> JSONValue {
-        var transcripts: [String: SourceTranscript] = [:]
-        let used = Set(project.tracks.flatMap(\.items).compactMap(\.mediaID))
-        for mediaID in used.sorted() where media == nil || mediaID == media {
-            if let stored = try? await storedTranscript(mediaID) { transcripts[mediaID] = stored }
-        }
-        guard case .object(var result) = TimelineTranscript.heardWordsJSON(
-            project, transcripts: transcripts, from: from, to: to, media: media)
-        else { return .null }
-        result["transcribed"] = .array(transcripts.keys.sorted().map(JSONValue.string))
-        result["untranscribed"] = .array(used.subtracting(transcripts.keys).filter { id in
-            project.media.first { $0.id == id }.map { !$0.isImage } ?? false
-        }.sorted().map(JSONValue.string))
-        return .object(result)
+        ProjectReads.heardWords(
+            project, transcripts: await heardTranscripts(media: media), from: from, to: to, media: media)
+    }
+
+    /// The stored transcripts of the media the timeline uses (or of `media`), read off the main actor.
+    func heardTranscripts(media: String?) async -> [String: SourceTranscript] {
+        guard let root = fileURL?.deletingLastPathComponent() else { return [:] }
+        return await Self.storedTranscripts(project, root: root, workspace: settings.workspace, media: media)
+    }
+
+    @concurrent nonisolated private static func storedTranscripts(
+        _ project: Project, root: URL, workspace: URL?, media: String?
+    ) async -> [String: SourceTranscript] {
+        ProjectReads.storedTranscripts(project, root: root, workspace: workspace, media: media)
     }
 
     /// `media.list --analysis`: the transcript overview of a media, or transcribed false.
@@ -228,18 +218,6 @@ extension ProjectDocument {
 
     /// `captions.find`: where words are said on the timeline, in order (heard words, else caption words).
     func findSpoken(_ text: String) async -> JSONValue {
-        let (spans, source) = await syncWords()
-        let timed = spans.map { CaptionWords.Timed(text: $0.text, start: Double($0.at), end: Double($0.end)) }
-        let wanted = SpeechUnits.tokens(text).count
-        let found = QuoteRange.find(text, in: timed).filter { $0.matched == wanted }
-        return .object([
-            "wordSource": .string(source),
-            "matches": .array(found.map { match in
-                .object([
-                    "at": .integer(spans[match.first].at), "end": .integer(spans[match.last].end),
-                    "text": .string(spans[match.first...match.last].map(\.text).joined(separator: " ")),
-                ])
-            }),
-        ])
+        ProjectReads.findSpoken(text, in: project, transcripts: await heardTranscripts(media: nil))
     }
 }

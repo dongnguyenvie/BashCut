@@ -82,6 +82,6 @@ extension ProjectDocument {
                 "rev": .integer(result.revision), "item": .string(result.itemID), "track": .string(result.trackID),
             ])
         }
-        handle("schema.get") { _, _, _ in ProjectSchema.document }
+        handle("schema.get") { _, _, _ in ProjectReads.schema }
     }
 }

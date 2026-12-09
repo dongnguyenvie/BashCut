@@ -40,10 +40,9 @@ extension ProjectDocument {
             }
         }
         handle("transcript.words") { document, arguments, _ in
-            let from = arguments.optionalInt("from") ?? 0, to = arguments.optionalInt("to")
-            let media = arguments.optionalString("media")
-            if arguments.bool("heard") { return await document.heardWords(from: from, to: to, media: media) }
-            return TimelineTranscript.wordsJSON(document.project, from: from, to: to, media: media)
+            let transcripts = arguments.bool("heard")
+                ? await document.heardTranscripts(media: arguments.optionalString("media")) : [:]
+            return ProjectReads.transcriptWords(document.project, arguments, transcripts: transcripts)
         }
         handleAuthored("captions.import") { document, arguments, author in
             let revision = try document.commit(

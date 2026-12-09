@@ -1,5 +1,6 @@
 import BashCutEngine
 import BashCutPlugin
+import BashCutProject
 import Foundation
 
 /// What BashCut keeps on disk outside the user's projects and media, with sizes, for Settings › Storage and

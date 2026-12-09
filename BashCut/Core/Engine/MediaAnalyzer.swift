@@ -15,16 +15,11 @@ public enum MediaAnalyzer {
 
     /// A content key: SHA-256 of the size and the first and last mebibyte, with the measurement version. A moved or
     /// renamed file keeps its key; an edited one gets a new key.
-    public static func key(for url: URL) throws -> String {
-        try ProjectCache.contentKey(for: url, namespace: "media-analysis-v\(MediaAnalysis.version)")
-    }
+    public static func key(for url: URL) throws -> String { try MediaAnalysis.cacheKey(for: url) }
 
     /// The stored record for `key` in the project's analysis cache, if any and of this version.
     public static func load(key: String, projectRoot: URL) -> MediaAnalysis? {
-        guard let record = ProjectCache.record(MediaAnalysis.self, .analysis, key: key, projectRoot: projectRoot),
-            record.version == MediaAnalysis.version, record.key == key
-        else { return nil }
-        return record
+        MediaAnalysis.stored(key: key, projectRoot: projectRoot)
     }
 
     public static func save(_ record: MediaAnalysis, projectRoot: URL) throws {
