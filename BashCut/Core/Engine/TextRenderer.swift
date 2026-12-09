@@ -222,10 +222,19 @@ public enum TextPresetStyle {
 }
 
 enum TextRenderer {
-    private static let cache = CaptionCache()
+    private static let shared = CaptionCache()
+    /// Set only by `withPrivateCache`; production always uses the shared cache.
+    @TaskLocal private static var scoped: CaptionCache?
+    private static var cache: CaptionCache { scoped ?? shared }
 
-    /// Drops every cached raster (a font was registered or removed, so names may draw differently).
-    static func clearCache() { cache.images.removeAllObjects() }
+    /// Drops every shared cached raster (a font was registered or removed, so names may draw differently).
+    static func clearCache() { shared.images.removeAllObjects() }
+
+    /// Runs `body` with its own empty raster cache, so tests that assert reuse do not see other parallel tests evict
+    /// or clear the shared one (#731). Font changes still clear only the shared cache.
+    static func withPrivateCache<T>(_ body: () throws -> T) rethrows -> T {
+        try $scoped.withValue(CaptionCache(), operation: body)
+    }
     /// The cropped raster; consumers needing canvas placement use `overlay` instead.
     static func image(_ item: Item, size: CGSize, spoken: Int? = nil, itemKey: String? = nil) -> CGImage? {
         raster(item, size: size, spoken: spoken, itemKey: itemKey)?.bitmap
