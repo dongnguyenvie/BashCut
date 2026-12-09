@@ -12,7 +12,8 @@ public enum RenderDrift {
 
     /// RMS level in dB per 10 ms of `asset`'s sound (within `range` when given), through `mix` when given; nil when
     /// it has none.
-    public static func envelope(_ asset: AVAsset, mix: AVAudioMix?, range: CMTimeRange? = nil) async throws -> [Float]? {
+    @concurrent public static func envelope(_ asset: AVAsset, mix: AVAudioMix?, range: CMTimeRange? = nil) async throws -> [Float]? {
+        OffMainActor.check()
         let tracks = try await asset.loadTracks(withMediaType: .audio)
         guard !tracks.isEmpty else { return nil }
         let reader = try AVAssetReader(asset: asset)

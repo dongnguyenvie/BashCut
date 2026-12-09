@@ -4,7 +4,7 @@ import Foundation
 /// Native, deterministic test footage: 60 moving BGRA frames at 30000/1001 and a 48 kHz sine tone.
 /// Generated at runtime; no command-line codec, downloaded media or user files are involved.
 public enum SyntheticMovie {
-    public static func write(to destination: URL) async throws {
+    @concurrent public static func write(to destination: URL) async throws {
         try Task.checkCancellation()
         let root = try TestFixtures.temporaryDirectory("native-movie")
         defer { try? FileManager.default.removeItem(at: root) }

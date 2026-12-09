@@ -89,7 +89,7 @@ public struct MediaConverter: Sendable {
     }
 
     /// Runs ffmpeg, reporting progress from its stdout and stopping it when the task is cancelled.
-    private func run(_ arguments: [String], duration: Double, progress: @escaping @Sendable (Double) -> Void) async throws {
+    @concurrent private func run(_ arguments: [String], duration: Double, progress: @escaping @Sendable (Double) -> Void) async throws {
         let process = Process()
         process.executableURL = ffmpeg
         process.arguments = arguments

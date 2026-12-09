@@ -21,7 +21,7 @@ public struct PluginLinkResolver: Sendable {
     }
 
     /// Downloads, checks and stages the plugin under `stagingParent`, waiting for the user's approval.
-    public func stage(_ link: PluginLink, stagingParent: URL) async throws -> StagedLocalPlugin {
+    @concurrent public func stage(_ link: PluginLink, stagingParent: URL) async throws -> StagedLocalPlugin {
         let work = Self.workFolder()
         defer { try? FileManager.default.removeItem(at: work) }
         let (folder, origin) = try await fetch(link, into: work)
@@ -179,7 +179,7 @@ public struct PluginLinkResolver: Sendable {
         return data
     }
 
-    private func download(_ url: URL, to destination: URL, host: String, accept: String?) async throws {
+    @concurrent private func download(_ url: URL, to destination: URL, host: String, accept: String?) async throws {
         let (location, response) = try await session.download(for: request(url, host: host, accept: accept), delegate: RedirectGuard())
         defer { try? FileManager.default.removeItem(at: location) }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 200

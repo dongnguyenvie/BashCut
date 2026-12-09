@@ -71,7 +71,7 @@ final class ExportSampleTransfer: @unchecked Sendable {
         self.stallLimit = stallLimit
     }
 
-    func run() async throws {
+    @concurrent func run() async throws {
         try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 control.async { self.start(continuation) }

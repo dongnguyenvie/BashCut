@@ -56,7 +56,7 @@ public enum ToolRunner {
     static let pollInterval: UInt32 = 10_000 // microseconds
 
     /// Waits without holding a cooperative thread. Throws only when the tool cannot be started.
-    public static func run(
+    @concurrent public static func run(
         _ executable: String, _ arguments: [String] = [],
         environment: [String: String] = ProcessInfo.processInfo.environment, directory: URL? = nil,
         timeout: TimeInterval, mergesError: Bool = false, outputLimit: Int = defaultOutputLimit

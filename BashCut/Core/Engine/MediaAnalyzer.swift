@@ -258,7 +258,8 @@ public enum MediaAnalyzer {
     }
 
     /// Reads `frames` exactly; a frame that cannot be decoded is left out.
-    static func frames(_ frames: [Int], asset: AVURLAsset, fps: FrameRate) async throws -> [Int: Frame] {
+    @concurrent static func frames(_ frames: [Int], asset: AVURLAsset, fps: FrameRate) async throws -> [Int: Frame] {
+        OffMainActor.check()
         guard !frames.isEmpty else { return [:] }
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
