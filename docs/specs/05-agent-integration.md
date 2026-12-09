@@ -315,11 +315,11 @@ every project stay in BashCut's Knowledge folder and reach BashCut's agents thro
 ### 6.1 Headless BashCut (Planned, #753)
 
 Today `bashcut` and `bashcut-mcp` need the running app: every command is handled by the open `ProjectDocument`.
-[15 — Headless BashCut](15-headless.md) designs a host without the app: a `ProjectSession` in `BashCutServices` that
+[15 — Headless BashCut](15-headless.md) designs a host without the app: a `ProjectSession` in a new `BashCutSession` target that
 owns one project and the handlers both hosts share (`CommandSpec.hosts` keeps them from drifting), a
 `bashcut-headless` process behind `bashcut --offline` and `bashcut-mcp --headless <project>`, a project lock so the
 app and a headless host never write the same project, and an export policy that refuses privileged commands unless
-a launch flag or a per-project policy allows them. Phases H0–H3 are tracked as separate issues.
+the app's auto-approve setting, a launch flag or a per-project policy allows them. Phases H0–H3 are tracked as separate issues.
 
 ### 6.2 Later (P2): structured chat mode
 

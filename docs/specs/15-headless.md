@@ -1,6 +1,6 @@
 # 15 — Headless BashCut (#753)
 
-**Status: Planned (design only, 2026-12-09).** Phases H0–H3 below are #755–#758. Nothing here is
+**Status: Planned (design only, 2026-12-09; owner decisions recorded 2026-12-09, §9).** Phases H0–H3 below are #755–#758. Nothing here is
 built yet; [implementation status](../status/implementation.md) and the [automation guide](../guides/automation.md)
 stay correct until a phase lands.
 
@@ -35,7 +35,7 @@ and the agent-side "structured chat mode" (that stays in [05](05-agent-integrati
 
 ### 2.1 What it owns
 
-`ProjectSession` is a new `@MainActor @Observable` class in `BashCutServices` (`Core/Services/Session/`). It owns
+`ProjectSession` is a new `@MainActor @Observable` class in a new `BashCutSession` target (`Core/Session/`). It owns
 what a command needs that has nothing to do with windows:
 
 | Moves into `ProjectSession` | From |
@@ -61,7 +61,7 @@ Handlers that need something only one host can give ask a protocol, not the docu
 ```swift
 @MainActor public protocol SessionHost: AnyObject {
     var kind: SessionHostKind { get }                   // .app or .headless
-    var settings: SessionSettings { get }               // agent-edit switches, default folders; app: SettingsModel
+    var settings: SessionSettings { get }               // agent switches, default folders; both hosts: the app's defaults
     var plugins: PluginService? { get }                 // capability providers; nil until a phase wires them
     var view: SessionViewState? { get }                 // playhead, selection, selected track; nil headless
     func approve(_ request: PrivilegedRequest, action: @escaping @MainActor () throws -> Void) throws -> ApprovalOutcome
@@ -89,7 +89,7 @@ The catalog decides where a command runs, and the registry checks it:
 3. **Registry checks.** `register` asserts the method is not registered twice, which catches the app re-registering
    a moved handler. `CommandRegistry(host:)` refuses an `.app` spec on a headless registry, and a headless request
    for one fails as `host_unsupported` (a new `RPCErrorCategory`, not retryable; its message says to use the app).
-4. **Tests.** `BashCutServicesTests` builds a headless session on a generated project and asserts its registry
+4. **Tests.** A new `BashCutSessionTests` target builds a headless session on a generated project and asserts its registry
    handles exactly the `.any` specs. The app's existing `unhandledCommands.isEmpty` assertion still covers the rest.
    Each moved handler gets a test that calls it through the headless registry; app-side tests call the same handler,
    so the outputs match by construction.
@@ -98,10 +98,12 @@ Handlers move; they are not copied. No `#if HEADLESS`, no second implementation,
 
 ### 2.4 Target layout
 
-`ProjectSession`, `SessionHost` and the moved handlers live in `BashCutServices`. The handlers need plan, review and
-batch edit helpers from `BashCutEditor`, so in H1 `BashCutServices` adds a dependency on `BashCutEditor`. That makes
-no cycle: Editor depends on Engine, Automation and Project only. Knowledge commands would also need `BashCutAgent`;
-they stay app-only until a later phase decides (open question 1).
+`ProjectSession`, `SessionHost` and the moved handlers live in a new library target, `BashCutSession`
+(`BashCut/Core/Session/`, product `BashCutSession`), decided by the owner (§9). It depends on `BashCutServices`,
+`BashCutEditor` (plan, review and batch edit helpers), `BashCutAgent` (knowledge and skill reads), `BashCutAutomation`,
+`BashCutStorage` and `BashCutProject`. Nothing depends on it except the app target and `bashcut-headless`, so
+`BashCutServices` keeps its current dependencies and there is no cycle: Editor and Agent depend only on Core
+packages, Engine and Automation. `AutomationController` and `AppServices` stay in Services.
 
 ## 3. Commands and entry points
 
@@ -124,7 +126,8 @@ phase:
 | `ui.*`, `review.window`, `ui.frame(s)`, `export.reveal-output`, `export.cover` / `export.chapters` (dialogs), `checkpoint.request`, `workflow.set-gates`, `run.append`, `library.preview` | No, app only | — |
 | `agent.*`, `chat.*`, terminals, `plugins.show-view` / `view` / `view-event` / `set-overlays` | No, app only | — |
 | `app.update`, `agent.setup`, `agent.kit-update`, `voice.clone-add`, `voice.clone-remove` | No: privileged with app-level effects; never headless | — |
-| Knowledge, skills, library and plugin management | Later (open question 1) | — |
+| Knowledge, skills and library reads: `knowledge.get`, `knowledge.lessons`, `knowledge.prefs`, `knowledge.facts`, `knowledge.claims`, `knowledge.proposals`, `knowledge.history`, `knowledge.verdicts`, `skills.list`, `skills.get`, `library.list`, `library.get`, `library.stats` | Yes, read-only (§9 decision 1) | H2 |
+| Knowledge, skills and library writes (`knowledge.*`, `skills.*`, `library.*` edits) and plugin management | No, app only: writes stay in the app | — |
 
 ### 3.2 `bashcut --offline` (CLI)
 
@@ -157,9 +160,18 @@ bashcut-mcp --headless PATH [--allow export.start,export.otio] [--author agent]
   (`BASHCUT_SESSION_TOKEN`). The host registers that token for `--author` (default `agent`).
 - From then on the bridge works exactly as today, pointed at that socket: `MCPBridgeClient.call(path:)`, the same
   tool list (filtered to `hosts == .any`) and plugin action tools.
-- The host lives as long as the bridge. When stdin closes, the bridge sends the host SIGTERM; the host cancels
-  running jobs, writes a run log line for each, saves, releases the lock and exits. If the bridge dies without that,
-  the host notices that its parent is gone (`getppid` changes) and does the same. No new catalog command is needed.
+- The host serves as long as the bridge. When stdin closes, the bridge sends the host SIGTERM; if the bridge dies
+  without that, the host notices that its parent is gone (`getppid` changes). Either way the host stops accepting
+  requests (it removes its socket) and then:
+  - **running exports finish** (§9 decision 3): the host keeps the project lock until every export job ends, so the
+    output file is complete, and records each job (`job`, `preset`, `output`, `state`, `error`, `finished`) in the
+    project's export history (`ExportHistoryStore`) and the run log, where `export.history` and the app's export
+    report show it later;
+  - other running jobs (transcription, analysis) are cancelled, with a run log line each, because their results
+    only matter to the session that asked for them;
+  - then it saves, releases the lock and exits.
+- A new `--headless` host or the app that meets this finishing host sees the lock (§4); the lock file's body says
+  `"state": "finishing-exports"` so the message can say why. No new catalog command is needed.
 - **Why a separate host process** instead of linking the session into `bashcut-mcp`: the CLI and MCP stay small,
   fast to start and free of AVFoundation; a crash in rendering cannot take the MCP connection down; and the host
   speaks the existing socket protocol, so the tokens, audit, revision gate and `baseRev: "last"` logic in
@@ -167,12 +179,28 @@ bashcut-mcp --headless PATH [--allow export.start,export.otio] [--author agent]
 
 ### 3.4 `bashcut-headless`
 
-A new executable product linking `BashCutServices` (and so Engine, Storage, Plugins, Editor). It is the only binary
+A new executable product linking `BashCutSession` (and so Services, Engine, Storage, Plugins, Editor, Agent). It is the only binary
 that hosts a `ProjectSession` without the app. Subcommands: `serve` (§3.3), `run` (§3.2) and, in H3,
-`batch run PIPELINE` (§6). It builds `AppServices` with the AVFoundation engine, a `SessionSettings` read from
-arguments (not from the app's `UserDefaults`, open question 3), and an `AutomationController` with its own socket and
+`batch run PIPELINE` (§6). It builds `AppServices` with the AVFoundation engine, a `SessionSettings` read from the
+app's defaults domain (§3.5), and an `AutomationController` with its own socket and
 audit file (`audit-headless.jsonl`) next to the app's. It is bundled in `BashCut.app/Contents/MacOS/` beside
 `bashcut` and `bashcut-mcp`.
+
+### 3.5 Agent settings: the app's defaults
+
+Headless reads the same agent settings as the app (§9 decision 4), from the app's defaults domain (the app's
+bundle identifier, read with `UserDefaults(suiteName:)`, so it works from `Contents/MacOS/` and from a development
+build), read once at start:
+
+- `allowAgentEdits` / `dangerouslyAllowAgents` (`agentsCanEdit`): when off, edit commands fail with `permission`
+  exactly as they do in the app;
+- `autoApprovePrivileged` / `dangerouslyAllowAgents` (`agentActionsAutoApproved`): counts as an approval source for
+  the methods §5 allows headless, with `policy: "app-settings"` in the audit; §5's output confinement still applies;
+- the default projects folder and other agent-facing defaults the moved handlers read through `SessionSettings`.
+
+Headless never writes the app's defaults. A launch flag can only narrow them (`--no-edits`), never widen them; the
+`--allow` flag and the project policy (§5) are additional approval sources, not overrides of an edit switch that is
+off.
 
 ## 4. Project locking
 
@@ -184,14 +212,16 @@ The app and a headless host must never both write a project. Today the only guar
   `lock(_ url:, holder:) throws -> ProjectLock`.
 - **Mechanism:** open the file and `flock(LOCK_EX | LOCK_NB)`, held for the session's lifetime. The kernel releases it
   when the process dies, so there are no stale locks after a crash. The file's JSON body
-  (`{host, pid, started, socket?}`) is for messages only and never trusted for the decision.
+  (`{host, pid, started, socket?, state}`) is for messages only and never trusted for the decision.
 - **Who takes it:** the app, when it opens a project (and drops it on close or switch); `bashcut-headless serve` and
   `run`; each item project of a headless batch while it runs. H0 offline reads do not take it.
 - **Headless meets a held lock:** it refuses at once with `file_conflict` and exit status 1: "PATH is open in
   BashCut (pid N); run without --offline/--headless to use the app's session". It does not wait.
-- **App meets a held lock:** an alert, "This project is open in a headless BashCut session (pid N)", with
-  **Cancel** and **Open when it finishes** (the app polls the lock every second and opens the project when it is
-  free). The app has no read-only mode, so it never opens a locked project.
+- **App meets a held lock:** an alert, "This project is open in a headless BashCut session (pid N)" (with "It is
+  finishing an export" when the lock's `state` says so), offering **Open when it finishes** (default) and
+  **Cancel** (§9 decision 4). Open when it finishes shows the project as waiting in the Welcome screen, polls the lock
+  every second and opens the project as soon as the lock is free; Cancel or opening something else stops the wait.
+  The app has no read-only mode, so it never opens a locked project.
 - **Limits:** `flock` is advisory and does not work on every network volume. Where the lock call fails with
   `ENOTSUP`, the host logs it and continues; the expected-disk check is still the backstop. Two hosts on two machines
   over a network share are not protected beyond that check.
@@ -200,7 +230,8 @@ The app and a headless host must never both write a project. Today the only guar
 
 Privileged commands are approved in the app (the approval sheet, or Settings ▸ auto-approve). Headless has no
 sheet. **The default is refuse:** a privileged command fails with `permission` and a message naming how to allow it.
-Two things can allow it, and both are written by the user, not by an agent through a command:
+Three things can allow it, all written by the user, not by an agent through a command: the app's auto-approve
+setting, which headless reads (§3.5), and the two below.
 
 1. **A launch flag:** `--allow METHOD[,METHOD…]` on `bashcut-mcp --headless`, `bashcut-headless`, or
    `bashcut --offline`. Only `export.start`, `export.otio` and (H3) `batch.run` / `batch.retry` may be listed;
@@ -215,7 +246,7 @@ Rules when an export is allowed:
   anything else is `permission`. The default `outputs` is the project's export folder.
 - `overwrite` must be true in the policy (or `--allow-overwrite` passed) for `export.start --overwrite` to replace
   files. Replaced files still go to the Trash, as in the app.
-- The audit log records `export.start.auto-approved` with `policy: "flag" | "project"`, and the result's `approval`
+- The audit log records `export.start.auto-approved` with `policy: "flag" | "project" | "app-settings"`, and the result's `approval`
   is `"approved"`. A refused request is audited as `.denied`.
 - Export guards (`checkExportGuards`, draft graphics, empty timeline) and plugin export steps run exactly as in the
   app, because they live in the moved handler.
@@ -230,7 +261,7 @@ not a sandbox. It is no weaker than today, where an agent with shell access can 
 document between items. `HeadlessBatchHost` instead opens one `ProjectSession` per item (taking that project's
 lock), runs the steps through that session's registry with a batch token, saves, closes it and moves on. Item
 projects are created with the same `ProjectCreation` code the app uses. The whole batch is approved by `--allow
-batch.run` or a policy, which covers its export steps, as the app's single approval does today. Runs are stored
+batch.run`, a policy or the app's auto-approve setting, which covers its export steps, as the app's single approval does today. Runs are stored
 in a separate `BatchRuns-headless` store so the app never shows another process's run as its own.
 
 ## 7. Phases
@@ -240,8 +271,8 @@ Sizes: S ≈ a day, M ≈ a few days, L ≈ a week or more, including tests.
 | Phase | Scope | Size | Depends on |
 |---|---|---|---|
 | **H0** Read-only offline CLI (#755) | `bashcut --offline` for the pure read subset (§3.2), shared static read functions used by app and CLI, `"source": "saved-file"` | S | — |
-| **H1** `ProjectSession` + read/export handlers (#756) | `ProjectSession`, `SessionHost`, `CommandSpec.hosts`, registry checks, `host_unsupported`; project lock in storage, app and host; `bashcut-headless run`; read, review, jobs and export handlers moved; export policy (§5); `bashcut --offline` forwards to the host | L | H0 |
-| **H2** `bashcut-mcp --headless` (#757) | `bashcut-headless serve`, the MCP bridge spawning it, shutdown on stdin close or parent death; edit handlers and capability handlers (plugin service in the host) moved | M | H1 |
+| **H1** `ProjectSession` + read/export handlers (#756) | `BashCutSession` target, `ProjectSession`, `SessionHost`, app agent defaults (§3.5), `CommandSpec.hosts`, registry checks, `host_unsupported`; project lock in storage, app (with Open when it finishes) and host; `bashcut-headless run`; read, review, jobs and export handlers moved; export policy (§5); `bashcut --offline` forwards to the host | L | H0 |
+| **H2** `bashcut-mcp --headless` (#757) | `bashcut-headless serve`, the MCP bridge spawning it, shutdown on stdin close or parent death (exports finish and are recorded, other jobs cancel); edit handlers, capability handlers (plugin service in the host) and read-only knowledge/skills/library handlers moved | M | H1 |
 | **H3** Headless batch (#758) | `HeadlessBatchHost`, `bashcut-headless batch run`, `bashcut --offline batch …`, separate run store, `project.create` one-shot | M | H2 |
 
 ### 7.1 Handler migration order
@@ -265,10 +296,13 @@ extension and flip their specs to `.any`. Files are ordered by how little window
 6. **H2, capabilities:** the rest of `+Capabilities`, `+CapabilityTurns`, `+CapabilityReads`, `+MediaAnalysis`,
    `+MediaDescription`, `+MediaStills`, `+TimelineStills`, `+ColorMeasure`, `+MixMeasure`, `+BeatGrid`, `+Vision`,
    `+SpeechRate`, `+VoiceCheck`, `+VoiceTakes`, `+Proxies`.
+6b. **H2, knowledge reads:** the read handlers only of `+Knowledge`, `+Skills`, `+LibraryCommands`, `+LibraryItems`
+   and `+Library` (`knowledge.*` reads, `skills.list`/`get`, `library.list`/`get`/`stats`). Where a file mixes reads
+   and writes, the reads move to a `ProjectSession` extension and the writes stay in the `ProjectDocument` file.
 7. **H3:** `+Batch`, `+Packaging`, `BatchRunner` host split.
 8. **Stay app-side:** `+UIActions`, `+Dialogs`, `+Preview`, `+Selection`, `+StatusBar`, `+Terminals`,
    `+ChatAgents`, `+PluginViews`, `+PluginActions`, `+PluginHooks`, `+PluginRegistry`, `+PluginSkills`,
-   `+Library*`, `+Knowledge`, `+Skills`, `+AgentKit`, `+AppUpdates`, `+BatchWindow`, `+Checkpoint`,
+   the write handlers of `+Library*`, `+Knowledge` and `+Skills`, `+AgentKit`, `+AppUpdates`, `+BatchWindow`, `+Checkpoint`,
    `+ScopeGuard`, `+VoiceCloneAdd`, `+VoiceClones`, `+VoiceList`, `+Fonts`, `+DebugLog`, `+ToolList`, `+Tools`,
    `+ToolTargets`.
 
@@ -281,14 +315,14 @@ extension and flip their specs to `.any`. Files are ordered by how little window
 - Plugin discovery and plugin process launch from the host with the app's plugin folders **(to verify)**.
 - `flock` on APFS, on external HFS+/exFAT drives and on SMB shares **(to verify)**.
 
-## 9. Open questions for the owner
+## 9. Decisions
 
-1. Do knowledge, skills and library commands go headless (needs `BashCutAgent` in Services and a shared knowledge
-   store between app and host), or stay app-only?
-2. Should `ProjectSession` and the moved handlers get their own `BashCutSession` target instead of growing
-   `BashCutServices` (this spec keeps Services, as #753 asked)?
-3. Should headless read the app's agent settings (`allowAgentEdits`, `autoApprovePrivileged`) from the app's
-   defaults domain, or only its own flags and the policy file (this spec: only its own)?
-4. When an MCP client disconnects with an export running, cancel it (this spec) or let the host finish the job
-   first?
-5. Is "Open when it finishes" worth building for the app's locked-project alert, or is Cancel alone enough?
+Recorded from the owner after PR #754 (2026-12-09); they replace the open questions of the first draft.
+
+1. **Knowledge, skills and library are read-only headless.** Their reads move to the session in H2 (§3.1, §7.1 step
+   6b); every write stays in the app and fails headless with `host_unsupported`.
+2. **`ProjectSession` lives in a new `BashCutSession` target**, not in `BashCutServices` (§2.4).
+3. **An MCP disconnect does not cut a headless export short.** The export finishes, its file is kept and a job record
+   is written to the export history and run log; the host holds the lock until then (§3.3).
+4. **Headless reads the app's agent defaults** (§3.5), so edit permission and auto-approve match the app, and **the
+   app's locked-project alert offers Open when it finishes** (§4).
