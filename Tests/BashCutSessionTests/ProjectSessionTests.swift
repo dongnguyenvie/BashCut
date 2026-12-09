@@ -158,6 +158,53 @@ import Testing
         second.releaseLock()
     }
 
+    @Test("Edits answer headless with baseRev: dry run and fingerprint, apply, a stale base, edit commands, undo and redo")
+    func headlessEdits() async throws {
+        let file = try projectFile()
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let (session, host) = try await open(file)
+        defer { session.releaseLock(); withExtendedLifetime(host) {} }
+        session.registerCommands(on: session.registry)
+        let token = session.registry.issueToken(author: .claude)
+        func call(_ method: String, _ params: [String: JSONValue] = [:]) async -> RPCResponse {
+            await session.registry.handle(RPCRequest(method: method, params: params, token: token))
+        }
+        let media = Media(fields: [
+            "id": .string("m"), "path": .string("clip.mp4"), "fps": FrameRate().json, "frames": .integer(60),
+        ])
+        let clip = Item(id: "t1", media: "m", at: 0, duration: 30)
+        let insert: JSONValue = .array([
+            .object(["op": .string("addMedia"), "media": .object(media.fields)]),
+            .object(["op": .string("insert"), "track": .string("v1"), "item": .object(clip.fields)]),
+        ])
+        let base: JSONValue = .integer(session.project.revision)
+        let dry = await call("timeline.apply", ["label": .string("Title"), "ops": insert, "baseRev": base, "dryRun": .bool(true)])
+        let fingerprint = try #require(dry.result?.object["fingerprint"]?.string, "\(String(describing: dry.error))")
+        #expect(dry.result?.object["outsideScope"] == nil)
+        #expect(session.project.revision == 0)
+        let applied = await call("timeline.apply", [
+            "label": .string("Title"), "ops": insert, "baseRev": base, "expectFingerprint": .string(fingerprint),
+        ])
+        let revision = try #require(applied.result?.object["rev"]?.int, "\(String(describing: applied.error))")
+        #expect(revision == 1)
+        #expect(session.project.tracks.flatMap(\.items).contains { $0.id == "t1" })
+        #expect(session.dirty)
+        let layers = session.project.tracks.count
+
+        let stale = await call("layers.add", ["kind": .string("video"), "baseRev": base])
+        #expect(stale.error?.category == .staleRevision)
+        let layer = await call("layers.add", ["kind": .string("video"), "baseRev": .integer(revision)])
+        #expect(layer.result?.object["rev"] == .integer(2), "\(String(describing: layer.error))")
+        // Headless has no selection: a command that falls back to it needs its item named.
+        #expect(await call("clip.volume", ["db": .number(-6), "baseRev": .integer(2)]).error?.category == .invalidArguments)
+        #expect(await call("timeline.undo", ["baseRev": .integer(2)]).result?.object["rev"] == .integer(3))
+        #expect(session.project.tracks.count == layers)
+        let redo = await call("timeline.redo", ["baseRev": .integer(3)])
+        #expect(redo.result?.object["rev"] == .integer(4), "\(String(describing: redo.error))")
+        let changes = await call("timeline.changes", ["limit": .integer(10)])
+        #expect(changes.result?.object["edits"]?.array.isEmpty == false)
+    }
+
     @Test("Agent edits follow the app's setting: on, they commit and save; off, they fail with permission")
     func agentEditSetting() async throws {
         let file = try projectFile()

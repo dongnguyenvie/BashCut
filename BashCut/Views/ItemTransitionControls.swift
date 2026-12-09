@@ -1,4 +1,5 @@
 import BashCutProject
+import BashCutSession
 import SwiftUI
 
 /// Inspector › Video/Text › In and Out: a transition kind as the item's own entrance and exit (`enter`, `exit`),
@@ -20,7 +21,7 @@ struct ItemTransitionControls: View {
         let current = ItemTransition(json: item[field])
         Picker(title, selection: Binding(
             get: { current?.kind ?? "none" },
-            set: { kind in run { try document.setItemTransition(field, kind: kind == "none" ? nil : kind, items: [item.id]) } })
+            set: { kind in run { try document.session.setItemTransition(field, kind: kind == "none" ? nil : kind, items: [item.id]) } })
         ) {
             Text("None").tag("none")
             ForEach(TransitionMotion.groups, id: \.name) { group in
@@ -38,11 +39,11 @@ struct ItemTransitionControls: View {
                 "Duration: \(current.duration) frames",
                 value: Binding(
                     get: { current.duration },
-                    set: { frames in run { try document.setItemTransition(field, kind: current.kind, frames: frames, items: [item.id]) } }),
+                    set: { frames in run { try document.session.setItemTransition(field, kind: current.kind, frames: frames, items: [item.id]) } }),
                 in: 1...max(1, item.duration))
             Picker("Easing", selection: Binding(
                 get: { current.easing },
-                set: { easing in run { try document.setItemTransition(field, kind: current.kind, easing: easing, items: [item.id]) } })
+                set: { easing in run { try document.session.setItemTransition(field, kind: current.kind, easing: easing, items: [item.id]) } })
             ) {
                 ForEach(TransitionLibraryView.easings(with: current.easing), id: \.self) {
                     Text(TransitionLibraryView.easingTitle($0)).tag($0)

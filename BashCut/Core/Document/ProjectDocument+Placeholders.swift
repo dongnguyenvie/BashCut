@@ -10,16 +10,13 @@ extension ProjectDocument {
     /// Speech rate used to size a voiceover placeholder before its take exists.
     static let placeholderWordsPerSecond = 2.6
 
-    /// Tracks a capability job's placeholder, when the command knows where its result lands; Retry runs `work` again.
+    /// Tracks a capability job's placeholder, when the command knows where its result lands; Retry runs `retry`.
     func trackPlaceholder(
-        _ job: String, method: String, author: Author, arguments: CommandArguments?,
-        work: @escaping @MainActor (ProjectDocument) async throws -> JSONValue
+        _ job: String, method: String, arguments: CommandArguments?,
+        retry: @escaping @MainActor () async throws -> String?
     ) {
         guard let arguments, let target = placeholderTarget(method, arguments) else { return }
-        activity.placeholders.track(job, target) { [weak self] in
-            guard let self else { return nil }
-            return try await startCapabilityJob(method, author: author, work: work).object["job"]?.string
-        }
+        activity.placeholders.track(job, target, retry: retry)
     }
 
     /// Where `method` puts its result, from its arguments and the edit as it is.

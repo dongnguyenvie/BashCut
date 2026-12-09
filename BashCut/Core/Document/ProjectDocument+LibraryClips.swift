@@ -3,6 +3,7 @@ import BashCutAutomation
 import BashCutEditor
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import Foundation
 
 /// Clip items (P2-H5): footage in the library, such as a generated B-roll shot. Placing one copies its file into the
@@ -90,11 +91,11 @@ extension ProjectDocument {
         do {
             var planner = LayerPlanner(project)
             if isNew { try planner.add([.addMedia(media)]) }
-            let target = try placement.trackID ?? defaultTrackID(forKind: kind)
+            let target = try placement.trackID ?? session.defaultTrackID(forKind: kind)
             try planner.placeMedia(
                 media, on: target, at: placement.frame ?? project.insertionFrame(trackID: target, playhead: playhead),
                 duration: duration, itemID: itemID)
-            let revision = try commitPlan(
+            let revision = try session.commitPlan(
                 planner, label: String(localized: "Add clip"), author: placement.author,
                 baseRevision: placement.baseRevision)
             trackID = project.tracks.first { $0.items.contains { $0.id == itemID } }?.id ?? target

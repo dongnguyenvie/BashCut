@@ -2,6 +2,7 @@ import BashCutAutomation
 import BashCutEngine
 import BashCutPlugins
 import BashCutProject
+import BashCutSession
 import Foundation
 import ImageIO
 
@@ -244,7 +245,7 @@ extension ProjectDocument {
             }
         } catch { throw RPCFailure.from(error, fallbackCode: -32602) }
         guard !added.isEmpty else { return .object(["rev": .integer(project.revision), "added": .array([])]) }
-        let revision = try commitPlan(
+        let revision = try session.commitPlan(
             planner, label: String(localized: "Add disclosure labels"), author: author, baseRevision: nil)
         return .object(["rev": .integer(revision), "added": .array(added), "text": .string(label)])
     }

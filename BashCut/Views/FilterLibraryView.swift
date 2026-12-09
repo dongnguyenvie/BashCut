@@ -1,4 +1,5 @@
 import BashCutProject
+import BashCutSession
 import SwiftUI
 
 /// The Filters panel: library looks (filter stacks, #79) in the shared library UI, plus the project's 3D LUTs.
@@ -13,7 +14,7 @@ struct FilterLibraryView: View {
                 Text("Looks").font(.headline)
                 Spacer()
                 Button("Add adjustment", systemImage: "camera.filters") {
-                    do { try document.addAdjustment() } catch { document.message = error.localizedDescription }
+                    do { try document.session.addAdjustment() } catch { document.message = error.localizedDescription }
                 }.disabled(document.fileURL == nil)
             }
             Text(

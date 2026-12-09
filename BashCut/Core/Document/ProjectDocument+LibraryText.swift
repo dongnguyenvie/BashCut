@@ -1,30 +1,13 @@
 import BashCutAutomation
 import BashCutEngine
 import BashCutProject
+import BashCutSession
 import Foundation
 
 /// Text from the library: text presets with their stored style and animation (#380), and emoji stickers.
 extension ProjectDocument {
-    /// A text preset item's preset, text, style and animation. A preset that carries its font file (saved from a
-    /// project font) brings the font into this project first, so it draws the same here as where it was saved.
-    func textPreset(_ item: LibraryItem) throws -> LibraryTextPreset {
-        let preset: LibraryTextPreset
-        do { preset = try LibraryTextPreset(params: item.params, label: item.reference) } catch {
-            throw RPCFailure.from(error, fallbackCode: -32602)
-        }
-        if let name = preset.textStyle["font"]?.string, let file = libraryCatalog.fileURL(of: item),
-            let root = fileURL?.deletingLastPathComponent(), ProjectFonts.file(named: name, projectRoot: root) == nil
-        {
-            do {
-                if try !ProjectFonts.adopt(file, name: name, projectRoot: root).isEmpty {
-                    ProjectFontCatalog.shared.activate(projectRoot: root)
-                    DebugLog.write(.project, "font added from text preset \(item.reference): \(name)")
-                    rebuild()
-                }
-            } catch { throw RPCFailure(-32603, "Could not add the font \(name) of \(item.reference): \(error.localizedDescription)") }
-        }
-        return preset
-    }
+    /// A text preset item's preset, text, style and animation, bringing a carried font into the project.
+    func textPreset(_ item: LibraryItem) throws -> LibraryTextPreset { try session.textPreset(item) }
 
     /// The project font file a text preset's `textStyle.font` names, saved with the preset so it travels to other
     /// projects (This Mac library) and packs; nil for other kinds and installed fonts.
@@ -63,7 +46,7 @@ extension ProjectDocument {
         var planner = LayerPlanner(project)
         // Without --track a preset is a title: it goes on the titles layer, never among the captions.
         let track = try planner.place(item, on: placement.trackID ?? planner.titleTrack())
-        let revision = try commitPlan(planner, label: label, author: placement.author, baseRevision: placement.baseRevision)
+        let revision = try session.commitPlan(planner, label: label, author: placement.author, baseRevision: placement.baseRevision)
         selectedTrackID = track
         selectedID = item.id
         return (revision, item.id)

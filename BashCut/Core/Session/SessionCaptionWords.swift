@@ -4,11 +4,11 @@ import Foundation
 
 /// Word-by-word captions (Inspector › Text › Word by word, Auto Captions, `captions words`): one undoable edit sets
 /// `wordStyle` (and optionally the highlight colour) on one text item or on every caption.
-extension ProjectDocument {
+extension ProjectSession {
     /// Sets the word style — a style name, or `{spoken, upcoming, past}` states; nil: words shown all at once — on
     /// `ids`, or on every caption when `ids` is nil.
     @discardableResult
-    func setWordStyle(
+    public func setWordStyle(
         _ style: JSONValue?, items ids: [String]? = nil, highlight: String? = nil, author: Author = .user,
         baseRevision: Int? = nil
     ) throws -> (revision: Int, items: [String]) {
@@ -44,18 +44,18 @@ extension ProjectDocument {
         return (revision, targets.map(\.id))
     }
 
-    func registerCaptionWordCommands() {
-        handleAuthored("captions.words") { document, arguments, author in
+    func registerCaptionWordCommands(_ commands: inout SessionCommands) {
+        commands.handleAuthored("captions.words") { session, arguments, author in
             let style = try arguments.string("style")
             let ids: [String]?
             if arguments.bool("all") {
                 ids = nil
-            } else if let id = arguments.optionalString("item") ?? document.selectedID {
+            } else if let id = arguments.optionalString("item") ?? session.selectedID {
                 ids = [id]
             } else {
                 throw RPCFailure(-32602, "Give an item, select a caption, or pass all")
             }
-            let result = try document.setWordStyle(
+            let result = try session.setWordStyle(
                 style == "none" ? nil : .string(style), items: ids, highlight: arguments.optionalString("color"), author: author,
                 baseRevision: try arguments.int("baseRev"))
             return .object(["rev": .integer(result.revision), "items": .array(result.items.map(JSONValue.string))])

@@ -1,5 +1,6 @@
 import BashCutAutomation
 import BashCutProject
+import BashCutSession
 import SwiftUI
 
 /// Inspector › Speed › Curve and Reverse: CapCut-style ramp presets with a preview of the curve, and playing the
@@ -9,7 +10,7 @@ struct SpeedCurveControls: View {
     let item: Item
     @AppStorage("speedChangesLength") private var changesLength = true
 
-    private var selection: String { document.speedCurvePreset(of: item) ?? "none" }
+    private var selection: String { document.session.speedCurvePreset(of: item) ?? "none" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -28,7 +29,7 @@ struct SpeedCurveControls: View {
             Divider()
             let reversed = item.fields["reversed"] != nil
             Button {
-                do { _ = try document.reverseClip(item.id) } catch { document.message = error.localizedDescription }
+                do { _ = try document.session.reverseClip(item.id) } catch { document.message = error.localizedDescription }
             } label: {
                 Label(reversed ? "Play Forward" : "Reverse", systemImage: reversed ? "forward" : "backward")
             }
@@ -41,7 +42,7 @@ struct SpeedCurveControls: View {
     private func apply(_ preset: String) {
         guard preset != selection, preset != "custom" else { return }
         do {
-            try document.setClipSpeedCurve(
+            try document.session.setClipSpeedCurve(
                 preset == "none" ? nil : SpeedCurve.preset(preset), item: item.id, keepDuration: !changesLength)
         } catch { document.message = error.localizedDescription }
     }

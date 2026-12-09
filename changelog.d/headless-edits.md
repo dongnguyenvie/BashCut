@@ -1,0 +1,1 @@
+- **Edits without the app.** A headless BashCut session now runs timeline edits (`timeline apply` with its dry run, cut range, undo, redo) and the layer, speed, volume, ramp, reverse, freeze, motion, caption, batch-fix, adjustment, text line, backdrop and transition commands, checked against `baseRev`; commands that use the selected clip need the item named there. (#757)

@@ -1,4 +1,5 @@
 import BashCutProject
+import BashCutSession
 import SwiftUI
 
 /// Inspector › Video › Backdrop (P3-J7): what fills the frame around a fitted picture — a blurred copy of itself or
@@ -68,7 +69,7 @@ struct BackdropControls: View {
     }
 
     private func apply(_ value: [String: JSONValue]?, coalesce: Bool = false) {
-        do { try document.setBackdrop(value, items: itemIDs, coalesce: coalesce) } catch {
+        do { try document.session.setBackdrop(value, items: itemIDs, coalesce: coalesce) } catch {
             document.message = error.localizedDescription
         }
     }

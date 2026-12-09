@@ -336,6 +336,18 @@ bashcut --offline --project ~/Movies/BashCut/Trip timeline get --format text
   `"overwrite": true` in the policy. The result's `policy` says which allowed it (`flag`, `project` or
   `app-settings`). Headless exports run no plugin export steps and cannot normalize loudness yet. Example:
   `bashcut --offline --project ~/Movies/BashCut/Demo --allow export.start export start --preset quick-draft --name draft --wait`.
+- **Headless edits:** `timeline apply` (with `--dry-run` and its fingerprint), `timeline cut-range`, undo, redo and the
+  layer, clip (speed, volume, ramp, reverse, freeze, motion, keyframe, backdrop, transition), caption word, text
+  line, adjustment and batch-fix commands run headless and check `--base-rev` the same way. There is no selection
+  or playhead: name the item (`--item`) where the app would use the selected clip, and give `--at-frame` where it
+  would use the playhead.
+- **Headless capability jobs:** `captions generate`, `media transcribe`, `audio measure`, `audio mix-measure`,
+  `media sync` and `beats detect` run headless with the plugins the app trusts (the app's plugin folders, the
+  project's `.bashcut/plugins` and Trust plugins automatically), as jobs with `--request-id` and `--dry-run`. With
+  no provider they fail with `capability_missing` before a job starts. Plugin hooks do not run headless.
+- **Headless knowledge reads:** `knowledge get`, `lessons`, `prefs`, `facts`, `claims`, `proposals`, `history`
+  and `verdicts`, and `library list`, `get` and `stats`, answer headless from the project's and your library's
+  folders. Knowledge and library changes, and `skills list`/`get`, still need the app.
 - **App-only commands** fail with `host_unsupported`; open the project in BashCut and run them there. More commands
   move to the headless host as #756 lands.
 - Media paths outside the project folder resolve against the app's agent workspace setting, read from its defaults.

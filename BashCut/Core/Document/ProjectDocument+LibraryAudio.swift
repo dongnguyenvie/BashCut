@@ -4,6 +4,7 @@ import BashCutEditor
 import BashCutEngine
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import Foundation
 
 /// Plays library sounds in the Audio panel (#78), one at a time. `library preview` drives the same player.
@@ -48,48 +49,13 @@ final class LibraryAudioPreview {
 extension ProjectDocument {
     // MARK: Project media
 
-    /// Project media for the sound file of the library item `source` (an audio item, or a preset with its own
-    /// sound). A file from outside the project is copied into `folder` (`sfx` or `music`) first, named by its content
-    /// so the same sound is copied once, and a file already in use reuses its media.
+    /// Project media for the sound file of the library item `source`, copied into `folder` when outside the project.
     func librarySoundMedia(_ source: LibraryItem, folder: String = "sfx") async throws -> Media {
-        let catalog = libraryCatalog
-        guard let root = fileURL?.deletingLastPathComponent() else {
-            throw RPCFailure(-32602, "Save the project before adding a sound from the library")
-        }
-        guard let file = catalog.fileURL(of: source) else { throw RPCFailure(-32602, "\(source.reference) has no file") }
-        let digest = source.scope.isWritable ? source["fileSHA256"]?.string : nil
-        let url = try await LibraryWorker.shared.run {
-            try LibraryAudio.projectCopy(of: file, root: root, folder: folder, sha256: digest)
-        }
-        let seconds = try await Self.soundSeconds(url, label: source.reference)
-        let frames = Int((seconds * project.fps.value).rounded(.down))
-        guard frames > 0 else { throw RPCFailure(-32602, "\(source.reference) is too short") }
-        var fields: [String: JSONValue] = [
-            "id": .string(UUID().uuidString), "path": .string(Self.relativePath(url, root: root)),
-            "kind": .string("audio"), "fps": project.fps.json, "frames": .integer(frames), "hasAudio": .bool(true),
-        ]
-        if source.kind == .audio { fields[TransitionPreset.soundLibraryField] = .string(source.reference) }
-        fields.merge(LibraryEdit.rights(source)) { _, rights in rights }
-        fields.merge(LibraryEdit.label(source)) { _, label in label }
-        let media = Media(fields: fields)
-        return project.existingMedia(like: media) ?? media
+        try await session.librarySoundMedia(source, folder: folder)
     }
 
-    /// The length of a sound file in seconds; throws when it has no sound.
     nonisolated static func soundSeconds(_ url: URL, label: String) async throws -> Double {
-        let asset = AVURLAsset(url: url)
-        let duration: CMTime
-        let tracks: [AVAssetTrack]
-        do {
-            duration = try await asset.load(.duration)
-            tracks = try await asset.loadTracks(withMediaType: .audio)
-        } catch {
-            throw RPCFailure(-32602, "\(label) is not a sound file BashCut can read")
-        }
-        guard !tracks.isEmpty, duration.seconds.isFinite, duration.seconds > 0 else {
-            throw RPCFailure(-32602, "\(label) is too short or has no sound")
-        }
-        return duration.seconds
+        try await ProjectSession.soundSeconds(url, label: label)
     }
 
     private func libraryAudio(_ item: LibraryItem) throws -> LibraryAudio {
@@ -128,7 +94,7 @@ extension ProjectDocument {
                 sound, role: role, loopable: audio.loopable == true, at: placement.frame ?? playhead,
                 duration: placement.duration, trackID: placement.trackID)
         } catch { throw RPCFailure.from(error, fallbackCode: -32602) }
-        let revision = try commitPlan(
+        let revision = try session.commitPlan(
             placed.planner, label: item.name, author: placement.author, baseRevision: placement.baseRevision)
         selectedTrackID = placed.trackID
         selectedID = placed.itemIDs.first
@@ -179,7 +145,7 @@ extension ProjectDocument {
             }
             measured.lufs = loudness.measurement.integratedLUFS
             measured.truePeak = loudness.measurement.truePeakDbTP
-            if let curve = Self.curve(loudness.measurement) {
+            if let curve = ProjectSession.loudnessCurve(loudness.measurement) {
                 measured.landmarks = MixMeasure.landmarks(curve)
                 if measured.landmarks == nil { notes["landmarks"] = .string("The sound never passes −70 LUFS") }
             } else {

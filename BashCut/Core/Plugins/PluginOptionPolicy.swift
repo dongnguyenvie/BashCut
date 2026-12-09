@@ -46,4 +46,33 @@ public enum PluginOptionPolicy {
         let body = fields.map { "\($0.utf8.count):\($0)" }.joined()
         return SHA256.hash(data: Data(body.utf8)).map { String(format: "%02x", $0) }.joined()
     }
+
+    /// Option values for a plugin: project values over user values over defaults. Secrets are only included when
+    /// `revealSecrets` is set (requests to the plugin); otherwise each shows as `{"set": true|false}`.
+    public static func values(
+        _ plugin: InstalledPlugin, trust: PluginTrustStore, secrets: PluginSecretStore,
+        projectValues: [String: JSONValue], projectRoot: URL?, revealSecrets: Bool = false
+    ) -> [String: JSONValue] {
+        let options = plugin.manifest.options ?? []
+        let user = trust.userOptions(plugin)
+        var values: [String: JSONValue] = [:]
+        for option in options {
+            if option.type == .secret {
+                let identity = try? trust.credentialIdentity(for: plugin)
+                let secret = identity.map {
+                    secrets.read(plugin: $0, option: option.id, binding: secretBinding(options: options, userValues: user))
+                } ?? ""
+                values[option.id] = revealSecrets ? .string(secret) : .object(["set": .bool(!secret.isEmpty)])
+                continue
+            }
+            let stored = scope(of: option, in: options) == .project ? projectValues[option.id] : user[option.id]
+            var value = stored.flatMap { try? option.check($0) } ?? option.fallback
+            // File options in a project are stored relative to it; plugins always get absolute paths.
+            if option.type == .file, let path = value.string, !path.isEmpty, !path.hasPrefix("/"), let projectRoot {
+                value = .string(projectRoot.appendingPathComponent(path).standardizedFileURL.path)
+            }
+            values[option.id] = value
+        }
+        return values
+    }
 }

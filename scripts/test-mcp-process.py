@@ -332,7 +332,10 @@ class HeadlessSession:
         self.process = subprocess.Popen(
             [str(MCP_EXECUTABLE), '--headless', str(self.project), *extra],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            # Foundation finds Application Support from the account, not HOME: the app-store plugin channel keeps the
+            # user's installed plugins (and their ML tools) out of the test.
             env={'HOME': directory, 'TMPDIR': directory + '/', 'BASHCUT_DEFAULTS_DOMAIN': 'app.bashcut.process-test',
+                 'BASHCUT_PLUGIN_CHANNEL': 'app-store',
                  'BASHCUT_DEBUG_LOG': '1', 'BASHCUT_DEBUG_LOG_PATH': str(Path(directory) / 'debug.log')})
         self.selector = selectors.DefaultSelector()
         self.selector.register(self.process.stdout, selectors.EVENT_READ)
@@ -426,7 +429,7 @@ class HeadlessMCPProcessTests(unittest.TestCase):
         self.assertFalse(failed, started)
         return started
 
-    def test_lists_reads_and_exports_without_the_app(self):
+    def test_lists_reads_edits_and_exports_without_the_app(self):
         with tempfile.TemporaryDirectory(prefix='bc-headless-', dir='/tmp') as directory:
             session = HeadlessSession(self, directory, '--allow', 'export.start')
             try:
@@ -434,6 +437,8 @@ class HeadlessMCPProcessTests(unittest.TestCase):
                 tools = [tool['name'] for tool in session.request('tools/list', {})['tools']]
                 self.assertIn('bashcut_timeline_get', tools)
                 self.assertIn('bashcut_export_start', tools)
+                for tool in ['bashcut_timeline_cut-range', 'bashcut_captions_generate', 'bashcut_knowledge_get']:
+                    self.assertIn(tool, tools)
                 self.assertNotIn('bashcut_preview_seek', tools)
                 failed, context = session.call('bashcut_context_get')
                 self.assertFalse(failed, context)
@@ -441,11 +446,23 @@ class HeadlessMCPProcessTests(unittest.TestCase):
                 failed, timeline = session.call('bashcut_timeline_get')
                 self.assertFalse(failed, timeline)
                 self.assertIn('clip', json.dumps(timeline))
+                rev = context['rev']
+                failed, cut = session.call('bashcut_timeline_cut-range', {'from': 0, 'to': 10, 'baseRev': rev})
+                self.assertFalse(failed, cut)
+                self.assertEqual((cut['rev'], cut['duration']), (rev + 1, 20))
+                failed, stale = session.call('bashcut_timeline_cut-range', {'from': 0, 'to': 5, 'baseRev': rev})
+                self.assertTrue(failed, stale)
+                self.assertEqual(stale['error']['data']['category'], 'stale_revision')
+                failed, captions = session.call('bashcut_captions_generate', {'media': 'm'})
+                self.assertTrue(failed, captions)
+                self.assertEqual(captions['error']['data']['category'], 'capability_missing')
                 self.start_export(session)
                 pid = session.host_pid()
                 session.process.stdin.close()
                 self.assertEqual(session.process.wait(timeout=WAIT), 0)
                 self.assertShutDownCleanly(session, pid)
+                saved = json.loads(session.project.read_text())
+                self.assertEqual(saved['rev'], rev + 1)
             finally:
                 session.close()
 

@@ -4,6 +4,7 @@ import BashCutEditor
 import BashCutEngine
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import CoreMedia
 import Foundation
 
@@ -139,7 +140,7 @@ extension ProjectDocument {
                 position: placement.position, size: placement.size, trackID: placement.trackID)
         } catch { throw RPCFailure.from(error, fallbackCode: -32602) }
         let isNew = !project.media.contains { $0.id == media.id }
-        let revision = try commitPlan(
+        let revision = try session.commitPlan(
             placed.planner, label: String(localized: "Add sticker"), author: placement.author,
             baseRevision: placement.baseRevision)
         if isNew { emitMediaImported([media.id], author: placement.author) }

@@ -2,6 +2,7 @@ import AppKit
 import BashCutAutomation
 import BashCutProject
 import BashCutServices
+import BashCutSession
 
 /// Pointer and keyboard handling: scrubbing the playhead, moving and trimming clips, hover feedback,
 /// the clip context menu and timeline keys. Drags update overlays only; the edit is committed on release.
@@ -310,7 +311,7 @@ extension TimelineCanvas {
                     .first { frame < $0.at + $0.duration / 2 }?.id
                 document.apply(.reorder(item: drag.item.id, before: before), label: "Reorder clip")
             } else {
-                do { try document.moveItem(drag.item.id, to: destination.id, at: frame) } catch {
+                do { try document.session.moveItem(drag.item.id, to: destination.id, at: frame) } catch {
                     document.message = error.localizedDescription
                 }
             }
@@ -383,7 +384,7 @@ extension TimelineCanvas {
 
     func deleteGap(_ gap: (trackID: String, range: Range<Int>)) {
         do {
-            try document.closeGap(at: gap.range.lowerBound, trackID: gap.trackID)
+            try document.session.closeGap(at: gap.range.lowerBound, trackID: gap.trackID)
             selectedGap = nil
         } catch { document.message = error.localizedDescription }
     }

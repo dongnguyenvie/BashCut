@@ -3,6 +3,7 @@ import BashCutAutomation
 import BashCutEngine
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import Foundation
 
 /// How applying an effect preset ended: committed, or waiting for a reversed copy to render in a job.
@@ -38,7 +39,7 @@ extension ProjectDocument {
         application.sounds = try await effectSounds(item, steps: steps)
         do {
             let plan = try effectPlan(recipe, to: itemID, &application)
-            let revision = try commitPlan(plan.planner, label: item.name, author: author, baseRevision: baseRevision)
+            let revision = try session.commitPlan(plan.planner, label: item.name, author: author, baseRevision: baseRevision)
             recordLibraryUse(item)
             selectedID = plan.itemID
             return .applied(revision: revision, itemID: plan.itemID)
@@ -104,14 +105,14 @@ extension ProjectDocument {
             while true {
                 do {
                     let plan = try self.effectPlan(recipe, to: itemID, &application)
-                    let revision = try self.commitPlan(plan.planner, label: item.name, author: author, baseRevision: nil)
+                    let revision = try self.session.commitPlan(plan.planner, label: item.name, author: author, baseRevision: nil)
                     self.recordLibraryUse(item)
                     return .object([
                         "rev": .integer(revision), "item": .string(plan.itemID), "library": .string(item.reference),
                     ])
                 } catch let need as EffectReverseNeeded {
                     guard application.reversed[need.path] == nil else { throw need }
-                    application.reversed[need.path] = try await self.renderReversedCopy(need, reporter: reporter)
+                    application.reversed[need.path] = try await self.session.renderReversedCopy(need, reporter: reporter)
                     try self.ensureSession(session)
                 }
             }

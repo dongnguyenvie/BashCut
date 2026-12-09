@@ -1,6 +1,7 @@
 import BashCutAutomation
 import BashCutEngine
 import BashCutProject
+import BashCutSession
 import Foundation
 
 /// Filter stacks (#79): a look library item is a grade plus, optionally, its own .cube LUT. Placing it adds an
@@ -16,14 +17,14 @@ extension ProjectDocument {
             throw RPCFailure(-32602, "Layer \(trackID) is not an adjustment layer")
         }
         let lut = try await filterStackLUT(item, stack)
-        let range = defaultAdjustmentRange
+        let range = session.defaultAdjustmentRange
         let adjustment = Item.adjustment(
             at: placement.frame ?? range.lowerBound, duration: placement.duration ?? range.count)
         let planner: LayerPlanner
         do {
             planner = try project.filterStackPlacePlan(stack, lut: lut, item: adjustment, on: placement.trackID)
         } catch { throw RPCFailure.from(error, fallbackCode: -32602) }
-        let revision = try commitPlan(
+        let revision = try session.commitPlan(
             planner, label: item.name, author: placement.author, baseRevision: placement.baseRevision)
         selectedID = adjustment.id
         selectedTrackID = project.tracks.first { $0.items.contains { $0.id == adjustment.id } }?.id
@@ -38,7 +39,7 @@ extension ProjectDocument {
         do { planner = try project.filterStackApplyPlan(stack, lut: lut, to: itemID) } catch {
             throw RPCFailure.from(error, fallbackCode: -32602)
         }
-        return try commitPlan(planner, label: item.name, author: author, baseRevision: baseRevision)
+        return try session.commitPlan(planner, label: item.name, author: author, baseRevision: baseRevision)
     }
 
     private func filterStack(_ item: LibraryItem) throws -> FilterStack {

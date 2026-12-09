@@ -31,8 +31,8 @@ extension ProjectDocument {
             // Bounded so `plan.apply` answers inside the socket's 30 s even when a render stalls; it then applies
             // with the fallback level instead of failing without a word.
             let (voice, bed) = try await PlanMusicBed.within(seconds) { [self, bedAlone] in
-                let voice = try await measureRendered(stemProject(.speech, of: built), provider: nil).integratedLUFS
-                let bed = try await measureRendered(stemProject(.music, of: bedAlone), provider: nil).integratedLUFS
+                let voice = try await session.measureRendered(session.stemProject(.speech, of: built), provider: nil).integratedLUFS
+                let bed = try await session.measureRendered(session.stemProject(.music, of: bedAlone), provider: nil).integratedLUFS
                 return (voice, bed)
             }
             let result = PlanMusicBed.measured(voiceLUFS: voice, musicLUFS: bed, underVoiceDb: under, report: report)

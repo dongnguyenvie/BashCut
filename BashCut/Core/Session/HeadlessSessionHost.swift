@@ -1,5 +1,6 @@
 import BashCutAutomation
 import BashCutEngine
+import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
 import BashCutServices
@@ -13,12 +14,19 @@ import Foundation
     public let sessionSettings: SessionSettings
     public var capabilities: CapabilityService?
     public var viewState: SessionViewState? { nil }
+    public var pluginLibrary: (items: [LibraryItem], roots: [String: URL]) { ([], [:]) }
+
+    public func select(_ ids: [String], track: String?) {}
+    public func libraryDidChange() {}
+    public func projectFontAdded(root: URL) {}
     /// The flags and project folder privileged requests are decided by; nil refuses all but the app's auto-approve.
     public let policy: HeadlessPolicy?
     /// Where approvals and refusals are audited.
     public weak var registry: CommandRegistry?
     /// What `notify` received, newest last.
     public private(set) var messages: [String] = []
+    /// The capabilities being called now.
+    public private(set) var calling: Set<String> = []
 
     public init(
         settings: SessionSettings, policy: HeadlessPolicy? = nil, registry: CommandRegistry? = nil,
@@ -30,10 +38,50 @@ import Foundation
         self.capabilities = plugins
     }
 
+    /// The plugins a headless host runs: the app's plugin folders and trust store, so a plugin approved in the app
+    /// runs here too, and its Trust plugins automatically setting. Plugin hooks never run headless.
+    public static func pluginService(settings: SessionSettings) -> CapabilityService {
+        let trust = PluginTrustStore.standard
+        var service = CapabilityService(trust: trust)
+        service.preparesPluginFolders = true
+        if settings.trustsPluginsAutomatically { trust.automaticTrustRoot = service.roots.user }
+        return service
+    }
+
+    /// Sends `session`'s plugin options (project over user over defaults, with the user's secrets) with each request.
+    public func sendPluginOptions(of session: ProjectSession) {
+        capabilities?.optionValues = { [weak session] plugin in
+            await session?.pluginOptionValues(plugin, revealSecrets: true) ?? [:]
+        }
+    }
+
+    public func runningCapability<T>(_ capability: String, _ body: () async throws -> T) async throws -> T {
+        guard calling.insert(capability).inserted else { throw PluginError.invalid("\(capability) is already running") }
+        defer { calling.remove(capability) }
+        return try await body()
+    }
+
+    public func isCapabilityBusy(_ capability: String) -> Bool { calling.contains(capability) }
+
+    /// No timeline to show a placeholder on.
+    public func capabilityJobStarted(
+        _ job: String, method: String, author: Author, arguments: CommandArguments?,
+        retry: @escaping @MainActor () async throws -> String?
+    ) {}
+
+    /// Plugin hooks run only in the app (spec 15 §8).
+    public func pluginEvent(_ event: PluginEvent, _ payload: [String: JSONValue]) {}
+
     public func prepareEdit(_ edit: SessionEdit) throws -> PreparedEdit {
         try ensureAgentsCanEdit(edit.author)
         return PreparedEdit(edit.operation)
     }
+
+    /// Nothing runs beside agent requests headless, so the host is never busy.
+    public func ensureEditable(author: Author) throws {}
+
+    /// No attached scope headless.
+    public func agentScopePreview(_ operation: EditOperation, author: Author) -> JSONValue? { nil }
 
     public func prepareStep(undo: Bool, author: Author) throws -> Any? {
         try ensureAgentsCanEdit(author)
@@ -98,14 +146,14 @@ import Foundation
 
     public func reviewSheets(to folder: URL) async -> [String] { [] }
 
-    /// No plugins headless yet: a normalized export needs the app's `audio.loudness` provider.
+    /// A normalized export measures through the app's loudness pass, which does not run headless yet.
     public func checkExportable(normalizeAudio: Bool) throws {
         if normalizeAudio {
             throw ProjectError.invalid("normalizeAudio needs an audio.loudness plugin, which only the app runs for now")
         }
     }
 
-    /// No plugins headless yet, so no export steps (spec 15 §8).
+    /// Plugin export steps run only in the app (spec 15 §8).
     public func exportSteps(for presets: [ExportPreset]) -> [ExportStepRun] { [] }
 
     public func startExportSteps(

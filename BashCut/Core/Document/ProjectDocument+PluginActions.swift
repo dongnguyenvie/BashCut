@@ -126,30 +126,10 @@ extension ProjectDocument {
     /// Option values for a plugin: project values over user values over defaults. Secrets are only included when
     /// `revealSecrets` is set (requests to the plugin); otherwise each shows as `{"set": true|false}`.
     func pluginOptionValues(_ plugin: InstalledPlugin, revealSecrets: Bool = false) -> [String: JSONValue] {
-        let options = plugin.manifest.options ?? []
-        let user = plugins.trust.userOptions(plugin)
-        let projectValues = project["pluginOptions"]?.object[plugin.id]?.object ?? [:]
-        var values: [String: JSONValue] = [:]
-        let root = fileURL?.deletingLastPathComponent()
-        for option in options {
-            if option.type == .secret {
-                let identity = try? plugins.trust.credentialIdentity(for: plugin)
-                let secret = identity.map {
-                    plugins.secrets.read(plugin: $0, option: option.id,
-                                         binding: PluginOptionPolicy.secretBinding(options: options, userValues: user))
-                } ?? ""
-                values[option.id] = revealSecrets ? .string(secret) : .object(["set": .bool(!secret.isEmpty)])
-                continue
-            }
-            let stored = PluginOptionPolicy.scope(of: option, in: options) == .project ? projectValues[option.id] : user[option.id]
-            var value = stored.flatMap { try? option.check($0) } ?? option.fallback
-            // File options in a project are stored relative to it; plugins always get absolute paths.
-            if option.type == .file, let path = value.string, !path.isEmpty, !path.hasPrefix("/"), let root {
-                value = .string(root.appendingPathComponent(path).standardizedFileURL.path)
-            }
-            values[option.id] = value
-        }
-        return values
+        PluginOptionPolicy.values(
+            plugin, trust: plugins.trust, secrets: plugins.secrets,
+            projectValues: project["pluginOptions"]?.object[plugin.id]?.object ?? [:],
+            projectRoot: fileURL?.deletingLastPathComponent(), revealSecrets: revealSecrets)
     }
 
     /// `ownPlugin`: the plugin sets its own option over the host channel (#411; never a secret).

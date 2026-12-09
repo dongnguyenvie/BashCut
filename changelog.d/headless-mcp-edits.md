@@ -1,0 +1,1 @@
+- **Headless MCP edits.** `bashcut-mcp --headless` now edits with `baseRev`, runs plugin jobs and reads knowledge without the app, and refuses a stale revision with `stale_revision`. (#757)

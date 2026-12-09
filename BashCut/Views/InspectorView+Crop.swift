@@ -1,4 +1,5 @@
 import BashCutProject
+import BashCutSession
 import SwiftUI
 
 extension InspectorView {
@@ -14,7 +15,7 @@ extension InspectorView {
                 document: document, item: item, title: "Keyframe crop at playhead",
                 help: "Keys the crop sides and corner radius here; then change them at another frame"
             ) {
-                do { try document.keyframeAll(properties: ItemMotion.cropProperties.keys.sorted()) } catch {
+                do { try document.session.keyframeAll(properties: ItemMotion.cropProperties.keys.sorted()) } catch {
                     document.message = error.localizedDescription
                 }
             }

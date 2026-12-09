@@ -2,6 +2,7 @@ import BashCutAutomation
 import BashCutEngine
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import SwiftUI
 
 struct InspectorView: View {
@@ -154,7 +155,7 @@ struct InspectorView: View {
             document: document, item: item, title: "Keyframe volume at playhead",
             help: "Keys the volume here; then change it at another frame to fade between keys"
         ) {
-            do { try document.setKeyframe("volume", value: nil) } catch { document.message = error.localizedDescription }
+            do { try document.session.setKeyframe("volume", value: nil) } catch { document.message = error.localizedDescription }
         }
         Toggle(
             "Mute",
@@ -252,7 +253,7 @@ struct InspectorView: View {
                     get: { document.selected?.wordStyle ?? "none" },
                     set: { value in
                         guard let id = document.selectedID, value != "custom" else { return }
-                        do { try document.setWordStyle(value == "none" ? nil : .string(value), items: [id]) } catch {
+                        do { try document.session.setWordStyle(value == "none" ? nil : .string(value), items: [id]) } catch {
                             document.message = error.localizedDescription
                         }
                     })
@@ -265,7 +266,7 @@ struct InspectorView: View {
             }
             if let style = item["wordStyle"], item.wordStyle != nil {
                 Button("Use on all captions") {
-                    do { try document.setWordStyle(style) } catch { document.message = error.localizedDescription }
+                    do { try document.session.setWordStyle(style) } catch { document.message = error.localizedDescription }
                 }
                 Text(item["words"] == nil ? "Timing estimated from word length" : "Timing from speech")
                     .foregroundStyle(.secondary)
@@ -297,7 +298,7 @@ struct InspectorView: View {
         let binding = Binding<Double>(
             get: {
                 if let animatable, isAnimated(), let item = document.selected {
-                    return document.motionValue(animatable, item: item)
+                    return document.session.motionValue(animatable, item: item)
                 }
                 let value = group.map { document.selected?[$0]?.object[key] } ?? document.selected?[key]
                 return value?.double ?? defaultValue
@@ -306,7 +307,7 @@ struct InspectorView: View {
                 guard $0.isFinite else { return }
                 let bounded = min(range.upperBound, max(range.lowerBound, $0))
                 if let animatable, isAnimated() {
-                    do { try document.setKeyframe(animatable, value: bounded, coalesce: true) } catch {
+                    do { try document.session.setKeyframe(animatable, value: bounded, coalesce: true) } catch {
                         document.message = error.localizedDescription
                     }
                     return

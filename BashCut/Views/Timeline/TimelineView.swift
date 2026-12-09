@@ -1,6 +1,7 @@
 import AppKit
 import BashCutAutomation
 import BashCutServices
+import BashCutSession
 import SwiftUI
 
 /// Hosts the timeline canvas in a scroll view with the layer header pinned to the left edge. SwiftUI calls
@@ -41,7 +42,7 @@ struct TimelineView: NSViewRepresentable {
             return menu
         }
         container.header.onRename = { [document] id, name in
-            do { try document.renameLayer(id, to: name) } catch { document.message = error.localizedDescription }
+            do { try document.session.renameLayer(id, to: name) } catch { document.message = error.localizedDescription }
         }
         container.canvas.work.menuFor = { [document] id in TimelineWorkOverlay.menu(document, id: id) }
         container.onUserScroll = { [document] in document.activity.userScrolled() }
@@ -54,9 +55,9 @@ struct TimelineView: NSViewRepresentable {
             guard let track = document.project.tracks.first(where: { $0.id == id }) else { return }
             do {
                 switch kind {
-                case .hidden: try document.setLayerSwitches(id, hidden: !track.isHidden)
-                case .muted: try document.setLayerSwitches(id, muted: !track.isMuted)
-                case .locked: try document.setLayerSwitches(id, locked: !track.isLocked)
+                case .hidden: try document.session.setLayerSwitches(id, hidden: !track.isHidden)
+                case .muted: try document.session.setLayerSwitches(id, muted: !track.isMuted)
+                case .locked: try document.session.setLayerSwitches(id, locked: !track.isLocked)
                 }
             } catch { document.message = error.localizedDescription }
         }

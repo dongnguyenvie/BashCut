@@ -72,10 +72,13 @@ enum BashCutHeadless {
         let policy = HeadlessPolicy(
             projectRoot: options.project.deletingLastPathComponent(), allowed: options.allow,
             allowsOverwrite: options.allowOverwrite)
-        let host = HeadlessSessionHost(settings: settings, policy: policy, registry: registry)
+        let host = HeadlessSessionHost(
+            settings: settings, policy: policy, registry: registry,
+            plugins: HeadlessSessionHost.pluginService(settings: settings))
         let session = try await ProjectSession.open(
             options.project, host: host, engine: AVFoundationRenderEngine(), registry: registry,
             holder: ProjectLockHolder(host: .headless, socket: socket))
+        host.sendPluginOptions(of: session)
         session.registerCommands(on: registry)
         return (session, host)
     }
