@@ -67,13 +67,18 @@ struct PluginTerminalTests {
 
     @Test("A missing CLI is reported by name")
     func missing() throws {
+        // The search path always includes Homebrew and user bin folders, so use a name no machine has installed.
+        let missing = "bashcut-test-no-such-cli-\(UUID().uuidString)"
         let scratch = try Scratch()
         defer { try? FileManager.default.removeItem(at: scratch.root) }
-        let provider = PluginTerminalProvider(plugin: scratch.plugin, launch: try scratch.launch(["executable": .string("gemini")]))
+        let provider = PluginTerminalProvider(plugin: scratch.plugin, launch: try scratch.launch(["executable": .string(missing)]))
         let context = AgentSessionContext(
             project: nil, token: "", socket: "/tmp/bashcut.sock", toolsDirectory: scratch.root.path, prompt: "")
-        #expect(throws: AgentLaunchError.self) {
-            try AgentLaunch.make(provider: provider, workspace: scratch.root, context: context, environment: ["PATH": ""])
+        do {
+            _ = try AgentLaunch.make(provider: provider, workspace: scratch.root, context: context, environment: ["PATH": ""])
+            Issue.record("Expected a missing CLI to be refused")
+        } catch let error as AgentLaunchError {
+            #expect(error.errorDescription?.contains(missing) == true)
         }
     }
 
