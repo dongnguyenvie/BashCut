@@ -280,37 +280,7 @@ extension ProjectDocument {
 
     func registerCapabilityCommands() {
         handle("plugins.list") { document, arguments, _ in try await document.pluginsList(arguments) }
-        handle("jobs.status") { document, arguments, _ in
-            if let id = arguments.optionalString("job") {
-                guard let job = document.jobs.job(id) else { throw RPCFailure(-32602, "Unknown job") }
-                return job.json
-            }
-            return .array(document.jobs.jobs.map(\.json))
-        }
         handle("capabilities.get") { document, arguments, _ in try await document.capabilitiesJSON(arguments) }
-        handle("jobs.wait") { document, arguments, _ in
-            let ids = try arguments.string("job").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-            let asked = try arguments.int("timeout")
-            let seconds = min(asked, JobWaitDefaults.maximum)
-            let result: JSONValue
-            if ids.count != 1 {
-                result = try await document.waitForJobs(ids, seconds: seconds)
-            } else {
-                result = arguments.bool("done")
-                    ? try await document.waitForJobDone(ids[0], seconds: seconds)
-                    : try await document.waitForJob(ids[0], seconds: seconds)
-            }
-            guard asked > seconds, case .object(var object) = result else { return result }
-            object["waitedAtMost"] = .integer(seconds)
-            return .object(object)
-        }
-        handleAuthored("jobs.cancel") { document, arguments, _ in
-            guard document.jobs.cancel(try arguments.string("job")) else {
-                throw RPCFailure(-32602, "job must name a queued or running job")
-            }
-            return .bool(true)
-        }
         handleAuthored("captions.generate") { document, arguments, author in
             let media = try arguments.string("media")
             let replace = arguments.bool("replace")

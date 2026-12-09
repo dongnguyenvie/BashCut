@@ -74,6 +74,7 @@ extension ProjectDocument: SessionHost {
     func approve(_ request: ApprovalRequest, action: @escaping @MainActor () throws -> Void) throws -> ApprovalOutcome {
         let queued = try queuePrivilegedApproval(
             method: request.method, author: request.author, arguments: request.arguments, action: action)
+        if !queued.autoApproved { message = String(localized: "Waiting for approval: \(request.method)") }
         return ApprovalOutcome(id: queued.id, autoApproved: queued.autoApproved)
     }
 

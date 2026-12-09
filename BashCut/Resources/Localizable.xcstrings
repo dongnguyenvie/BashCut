@@ -827,7 +827,6 @@
     "Use a file name without slashes or colons": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Use a file name without slashes or colons" } }, "vi": { "stringUnit": { "state": "translated", "value": "Tên tệp không được chứa dấu gạch chéo hoặc dấu hai chấm" } } } },
     "Use on all captions": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Use on all captions" } }, "vi": { "stringUnit": { "state": "translated", "value": "Dùng cho mọi phụ đề" } } } },
     "Voiceover inserted": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Voiceover inserted" } }, "vi": { "stringUnit": { "state": "translated", "value": "Đã chèn giọng đọc" } } } },
-    "Waiting for approval: export.start": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Waiting for approval: export.start" } }, "vi": { "stringUnit": { "state": "translated", "value": "Đang chờ phê duyệt: export.start" } } } },
     "What should the agent do?": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "What should the agent do?" } }, "vi": { "stringUnit": { "state": "translated", "value": "Bạn muốn trợ lý làm gì?" } } } },
     "Word by word": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Word by word" } }, "vi": { "stringUnit": { "state": "translated", "value": "Từng chữ" } } } },
     "Workspace": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Workspace" } }, "vi": { "stringUnit": { "state": "translated", "value": "Workspace" } } } },
@@ -2611,12 +2610,6 @@
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "OTIO exported" } },
         "vi": { "stringUnit": { "state": "translated", "value": "Đã xuất OTIO" } }
-      }
-    },
-    "Waiting for approval: export.otio": {
-      "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Waiting for approval: export.otio" } },
-        "vi": { "stringUnit": { "state": "translated", "value": "Đang chờ phê duyệt: export.otio" } }
       }
     },
     "Import from edl.json…": {
@@ -7754,7 +7747,9 @@
     "%lld beats · %@ BPM": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%lld beats · %@ BPM" } }, "vi": { "stringUnit": { "state": "translated", "value": "%lld nhịp · %@ BPM" } } } },
     "%@ LUFS": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%@ LUFS" } }, "vi": { "stringUnit": { "state": "translated", "value": "%@ LUFS" } } } },
     "%@ LUFS · %@ dBTP": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "%@ LUFS · %@ dBTP" } }, "vi": { "stringUnit": { "state": "translated", "value": "%1$@ LUFS · %2$@ dBTP" } } } },
-    "Review checks the timeline, text placement, the hook and sound. Loudness comes from the last normalized export of this revision.": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review checks the timeline, text placement, the hook and sound. Loudness comes from the last normalized export of this revision." } }, "vi": { "stringUnit": { "state": "translated", "value": "Duyệt kiểm tra dòng thời gian, vị trí chữ, đoạn mở đầu và âm thanh. Độ lớn âm thanh lấy từ lần xuất chuẩn hoá gần nhất của bản chỉnh sửa này." } } } }
+    "Review checks the timeline, text placement, the hook and sound. Loudness comes from the last normalized export of this revision.": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Review checks the timeline, text placement, the hook and sound. Loudness comes from the last normalized export of this revision." } }, "vi": { "stringUnit": { "state": "translated", "value": "Duyệt kiểm tra dòng thời gian, vị trí chữ, đoạn mở đầu và âm thanh. Độ lớn âm thanh lấy từ lần xuất chuẩn hoá gần nhất của bản chỉnh sửa này." } } } },
+    "Allow headless exports for this project": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Allow headless exports for this project" } }, "vi": { "stringUnit": { "state": "translated", "value": "Cho phép xuất không giao diện cho dự án này" } } } },
+    "Lets bashcut-headless export this project without asking, into its folder only.": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Lets bashcut-headless export this project without asking, into its folder only." } }, "vi": { "stringUnit": { "state": "translated", "value": "Cho phép bashcut-headless xuất dự án này mà không cần hỏi, chỉ vào thư mục của dự án." } } } }
   },
   "version": "1.0"
 }

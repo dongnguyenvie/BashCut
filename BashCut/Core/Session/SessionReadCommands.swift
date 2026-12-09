@@ -18,6 +18,7 @@ extension ProjectSession {
         registerProjectReads(&commands)
         registerMediaInventoryReads(&commands)
         registerReviewCommands(&commands)
+        registerExportCommands(&commands)
     }
 
     /// `context.get`: where the project stands. The host adds what only it knows (playhead, selection, agent scope);

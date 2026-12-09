@@ -69,11 +69,17 @@ public struct ApprovalRequest: Sendable {
     public let author: Author
     /// Shown to the user in the app's approval sheet; values longer than 1000 characters are cut there.
     public let arguments: [String: String]
+    /// The files the action writes, which a headless policy confines to its output folders.
+    public let outputs: [URL]
+    /// Whether the action replaces earlier files (`export.start --overwrite`).
+    public let overwrites: Bool
 
-    public init(method: String, author: Author, arguments: [String: String]) {
+    public init(method: String, author: Author, arguments: [String: String], outputs: [URL] = [], overwrites: Bool = false) {
         self.method = method
         self.author = author
         self.arguments = arguments
+        self.outputs = outputs
+        self.overwrites = overwrites
     }
 }
 
@@ -92,10 +98,12 @@ public struct ApprovalOutcome: Sendable {
     }
 
     public func json(output: URL) -> JSONValue {
-        .object([
+        var fields: [String: JSONValue] = [
             "approval": .string(autoApproved ? "approved" : "pending"), "requestId": .string(id.uuidString),
             "output": .string(output.path),
-        ])
+        ]
+        fields["policy"] = policy.map(JSONValue.string)
+        return .object(fields)
     }
 }
 
@@ -132,4 +140,20 @@ public struct ApprovalOutcome: Sendable {
     func reviewWindow(frame: Int, span: Int, step: Int) async -> String?
     /// Contact sheets at every cut and title copied into a review packet folder; the names written.
     func reviewSheets(to folder: URL) async -> [String]
+    /// Refuses an export the host cannot start now: the app while its preview rebuilds the cache or its build holds
+    /// video this Mac cannot decode; `normalizeAudio` needs an `audio.loudness` provider.
+    func checkExportable(normalizeAudio: Bool) throws
+    /// The plugin export steps (#634) a final export of `presets` runs first; none headless.
+    func exportSteps(for presets: [ExportPreset]) -> [ExportStepRun]
+    /// Runs `steps` as one job, then `export` on the project they left; returns the job ID.
+    func startExportSteps(
+        _ steps: [ExportStepRun], name: String, author: Author,
+        then export: @escaping @MainActor @Sendable () throws -> JSONValue
+    ) throws -> String
+    /// An export entered the queue (`queued` behind a running one): the app's status bar, toast and plugin event.
+    func exportQueued(_ request: ExportRequest, job: String, queued: Bool, author: Author)
+    /// An export ended, after the session recorded a finished one: the app's toast, report sheet and plugin events.
+    func exportFinished(_ request: ExportRequest, result: Result<ExportOutcome, any Error>, author: Author)
+    /// A command saved the project (`export.start --wait --save`).
+    func sessionDidSave(_ url: URL, revision: Int)
 }

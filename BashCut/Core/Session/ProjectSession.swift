@@ -26,6 +26,10 @@ public final class ProjectSession {
     @ObservationIgnored public private(set) var lock: ProjectLock?
     /// Called when a preview proxy was written, so the app's preview picks it up.
     @ObservationIgnored public var onProxyFinished: (@MainActor (URL) -> Void)?
+    /// Called when a delivered file's QC was measured, for the app's run panel.
+    @ObservationIgnored public var onDeliveredQC: (@MainActor () -> Void)?
+    /// Changes when another project replaces this one, so late callbacks of the old one's jobs are dropped.
+    @ObservationIgnored public private(set) var generation = UUID()
 
     // Review state: what the last exports and measurements found, for `review.*`.
     /// The loudness the last normalized export measured (#431); also in the cache (`ReviewMeasurementStore`).
@@ -74,6 +78,7 @@ public final class ProjectSession {
     public func reset(_ project: Project, url: URL?, lock newLock: ProjectLock?) {
         if lock !== newLock { lock?.release() }
         lock = newLock
+        generation = UUID()
         reviewTranscripts = [:]
         reviewRounds = []
         deliveredQC = []

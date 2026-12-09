@@ -55,11 +55,7 @@ extension ProjectDocument {
 
     /// A workflow guard's failure (spec 13 §7) as an error with its category and the command that fixes it.
     static func guardFailure(_ failure: WorkflowChecklist.GuardFailure) -> RPCFailure {
-        var data = failure.details
-        data["remediation"] = .object(["command": .string(failure.command)])
-        return RPCFailure(
-            -32003, failure.message,
-            category: RPCErrorCategory(rawValue: failure.category) ?? .auditMissing, data: data)
+        ProjectSession.guardFailure(failure)
     }
 
     /// Before G2, and before the rough cut when G2 is skipped: agents need the recipe read and a strategy audit. The
@@ -76,11 +72,7 @@ extension ProjectDocument {
     /// then a passing draft audit of this timeline or the user's G5 approval. `graphics: false` leaves the drafts to
     /// plugin export steps that run first; the guard runs again after them.
     func checkExportGuards(preset: ExportPreset, author: Author, graphics: Bool = true) throws {
-        guard author != .user, preset != .quickDraft else { return }
-        if graphics, let failure = WorkflowChecklist.graphicsDraftGuard(project) { throw Self.guardFailure(failure) }
-        if let log = runLog, let failure = WorkflowChecklist.draftGuard(project, entries: log.entries()) {
-            throw Self.guardFailure(failure)
-        }
+        try session.checkExportGuards(preset: preset, author: author, graphics: graphics)
     }
 
     func registerWorkflowCommands() {
