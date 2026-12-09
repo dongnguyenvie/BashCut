@@ -18,9 +18,9 @@ public enum RenderDrift {
         guard !tracks.isEmpty else { return nil }
         // AVAsset is safe to use from any thread, and an audio mix is not changed after it is built; the reader only
         // reads them on the blocking-work queue.
-        let shared = BlockingIO.Unchecked((asset, mix, tracks))
+        nonisolated(unsafe) let shared = (asset, mix, tracks)
         return try await BlockingIO.run { cancellation throws -> [Float]? in
-            let (asset, mix, tracks) = shared.value
+            let (asset, mix, tracks) = shared
             let reader = try AVAssetReader(asset: asset)
             if let range { reader.timeRange = range }
             let output = AVAssetReaderAudioMixOutput(audioTracks: tracks, audioSettings: [
