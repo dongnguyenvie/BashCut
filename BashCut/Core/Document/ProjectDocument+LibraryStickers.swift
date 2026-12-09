@@ -48,7 +48,7 @@ extension ProjectDocument {
         }
         guard let track else { throw RPCFailure(-32602, "\(label) has no picture") }
         let descriptions = (try? await track.load(.formatDescriptions)) ?? []
-        guard descriptions.contains(where: hasAlpha) else {
+        guard descriptions.contains(where: ProjectSession.hasAlpha) else {
             throw RPCFailure(
                 -32602,
                 "\(label) has no alpha channel; a video sticker must be HEVC with alpha or ProRes 4444 with alpha, "
@@ -56,20 +56,6 @@ extension ProjectDocument {
         }
         let size = try await track.load(.naturalSize).applying(try await track.load(.preferredTransform))
         return (Int(abs(size.width).rounded()), Int(abs(size.height).rounded()))
-    }
-
-    nonisolated static func hasAlpha(_ description: CMFormatDescription) -> Bool {
-        if let flag = CMFormatDescriptionGetExtension(
-            description, extensionKey: kCMFormatDescriptionExtension_ContainsAlphaChannel) as? Bool, flag
-        {
-            return true
-        }
-        let codec = CMFormatDescriptionGetMediaSubType(description)
-        guard codec == kCMVideoCodecType_AppleProRes4444 || codec == kCMVideoCodecType_AppleProRes4444XQ else {
-            return false
-        }
-        let depth = CMFormatDescriptionGetExtension(description, extensionKey: kCMFormatDescriptionExtension_Depth) as? Int
-        return depth == 32
     }
 
     // MARK: Placing

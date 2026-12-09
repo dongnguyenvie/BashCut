@@ -19,8 +19,9 @@ public struct BatchRunStore: Sendable {
     }
 
     /// The saved runs, oldest first; none when the file is missing, unreadable or from a newer BashCut. A run that
-    /// was not finished when it was saved comes back interrupted.
-    public func load(now: Date = Date()) -> [BatchRunStatus] {
+    /// was not finished when it was saved comes back interrupted, unless `markingInterrupted` is false (another
+    /// process still runs it).
+    public func load(now: Date = Date(), markingInterrupted: Bool = true) -> [BatchRunStatus] {
         guard let data = try? Data(contentsOf: file) else { return [] }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -29,7 +30,7 @@ public struct BatchRunStore: Sendable {
         }
         return contents.runs.map { run in
             var run = run
-            if !run.state.isFinished { run.markInterrupted(at: now) }
+            if markingInterrupted, !run.state.isFinished { run.markInterrupted(at: now) }
             return run
         }
     }

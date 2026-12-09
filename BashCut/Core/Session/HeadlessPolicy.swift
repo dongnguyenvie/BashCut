@@ -5,8 +5,9 @@ import Foundation
 /// (`--allow`, `--allow-overwrite`), the project's `.bashcut/headless-policy.json` and the app's auto-approve
 /// setting. All are written by the user; no command writes them. The default is refuse.
 public struct HeadlessPolicy: Sendable, Equatable {
-    /// The methods a flag or policy file may allow; `batch.run` and `batch.retry` join in H3.
-    public static let allowable: Set<String> = ["export.start", "export.otio"]
+    /// The methods a flag or policy file may allow. Approving `batch.run` or `batch.retry` covers the batch's export
+    /// steps (#758).
+    public static let allowable: Set<String> = ["export.start", "export.otio", "batch.run", "batch.retry"]
 
     /// `.bashcut/headless-policy.json`: plain JSON the app's Export settings switch writes, or the user by hand.
     public struct File: Codable, Sendable, Equatable {

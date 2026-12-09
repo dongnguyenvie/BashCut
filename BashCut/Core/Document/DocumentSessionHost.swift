@@ -55,11 +55,18 @@ extension ProjectDocument: SessionHost {
 
     func pluginEvent(_ event: PluginEvent, _ payload: [String: JSONValue]) { emitPluginEvent(event, payload) }
 
+    func importedMediaProxies(_ mediaIDs: [String], author: Author) async -> [JSONValue] {
+        do { return try await requestProxies(mediaIDs: mediaIDs, author: author) } catch {
+            DebugLog.error(.storage, "proxy not queued", error: error)
+            return []
+        }
+    }
+
     func prepareEdit(_ edit: SessionEdit) throws -> PreparedEdit {
         let scope = try checkAgentScope(
             edit.operation, label: edit.label, author: edit.author, baseRevision: edit.baseRevision,
             coalescingKey: edit.coalescingKey)
-        let (operation, canvas) = withFirstClipCanvas(edit.operation, label: edit.label, author: edit.author)
+        let (operation, canvas) = edit.withFirstClipCanvas()
         try ensureEditable(author: edit.author)
         return PreparedEdit(operation, context: EditContext(scope: scope, canvas: canvas))
     }

@@ -8,7 +8,8 @@ import os
 
 /// `bashcut-headless` (spec 15 §3.4): hosts one `ProjectSession` without the app. `run` answers one command and
 /// exits; `bashcut --offline` forwards every session command but its own pure reads here. `serve` answers requests
-/// on a socket until it is told to stop; `bashcut-mcp --headless` starts it.
+/// on a socket until it is told to stop; `bashcut-mcp --headless` starts it. `batch` runs and reads batches with no
+/// app (#758) and `create` makes a project folder, neither with `--project`.
 @main
 @MainActor
 enum BashCutHeadless {
@@ -17,19 +18,28 @@ enum BashCutHeadless {
         [--allow-overwrite] [--no-edits] METHOD [PARAMS-JSON]
                bashcut-headless serve --project PATH --socket PATH [--author AUTHOR] [--allow METHODS] \
         [--allow-overwrite] [--no-edits]
+               bashcut-headless batch [--format json|text] [--author AUTHOR] [--allow batch.run,batch.retry] \
+        [--allow-overwrite] [--no-edits] run|retry|status|cancel|presets [PIPELINE.json | PARAMS-JSON]
+               bashcut-headless create PARAMS-JSON
         """
 
     static func main() async {
         defer { DebugLog.flush() }
         let arguments = Array(CommandLine.arguments.dropFirst())
-        guard let mode = arguments.first, ["run", "serve"].contains(mode) else {
+        guard let mode = arguments.first, HeadlessOptions.Mode(rawValue: mode) != nil else {
             FileHandle.standardError.write(Data((usage + "\n").utf8))
             exit(64)
         }
         let status: Int32
         do {
-            let options = try HeadlessOptions(Array(arguments.dropFirst()), serve: mode == "serve")
-            status = mode == "serve" ? await serve(options) : await run(options)
+            let parsed = HeadlessOptions.Mode(rawValue: mode) ?? .run
+            let options = try HeadlessOptions(Array(arguments.dropFirst()), mode: parsed)
+            switch parsed {
+            case .run: status = await run(options)
+            case .serve: status = await serve(options)
+            case .batch: status = await batch(options)
+            case .create: status = await create(options)
+            }
         } catch {
             status = report(RPCFailure.from(error, fallbackCode: -32602))
         }
@@ -100,9 +110,14 @@ enum BashCutHeadless {
     /// The headless audit log, next to the app's `audit.jsonl`. `HOME` decides the home folder, so a process test
     /// with its own `HOME` never writes the user's log.
     static var auditURL: URL {
+        applicationSupport.appendingPathComponent("BashCut/audit-headless.jsonl")
+    }
+
+    /// `~/Library/Application Support`, from `HOME` like `auditURL`.
+    static var applicationSupport: URL {
         let home = ProcessInfo.processInfo.environment["HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
             ?? FileManager.default.homeDirectoryForCurrentUser
-        return home.appendingPathComponent("Library/Application Support/BashCut/audit-headless.jsonl")
+        return home.appendingPathComponent("Library/Application Support", isDirectory: true)
     }
 
     static func report(_ failure: RPCFailure) -> Int32 {
@@ -118,7 +133,7 @@ enum BashCutHeadless {
         return failure.exitStatus
     }
 
-    private static func write(_ result: JSONValue, format: String) throws {
+    static func write(_ result: JSONValue, format: String) throws {
         if format == "text", let text = result.string {
             FileHandle.standardOutput.write(Data((text + "\n").utf8))
             return
@@ -132,8 +147,11 @@ enum BashCutHeadless {
     }
 }
 
-/// `run`'s and `serve`'s arguments.
+/// The arguments of each mode.
 struct HeadlessOptions {
+    enum Mode: String { case run, serve, batch, create }
+
+    /// `run` and `serve`: the project; the other modes take none.
     var project: URL
     /// `serve`: the socket to answer on.
     var socket: String?
@@ -147,7 +165,7 @@ struct HeadlessOptions {
     var method = ""
     var params: [String: JSONValue] = [:]
 
-    init(_ words: [String], serve: Bool = false) throws {
+    init(_ words: [String], mode: Mode = .run) throws {
         var project: String?
         var positional: [String] = []
         var index = 0
@@ -174,9 +192,15 @@ struct HeadlessOptions {
             }
             index += 1
         }
+        if mode == .batch || mode == .create {
+            guard project == nil else { throw RPCFailure(-32602, "\(mode.rawValue) takes no --project") }
+            self.project = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+            try parseProjectless(positional, mode: mode)
+            return
+        }
         guard let project else { throw RPCFailure(-32602, BashCutHeadless.usage) }
         self.project = try OfflineReads.projectFile(option: project)
-        if serve {
+        if mode == .serve {
             guard socket != nil, positional.isEmpty else { throw RPCFailure(-32602, BashCutHeadless.usage) }
             return
         }
@@ -184,12 +208,42 @@ struct HeadlessOptions {
             throw RPCFailure(-32602, BashCutHeadless.usage)
         }
         self.method = method
-        if positional.count == 2 {
-            guard case .object(let object) = try JSONDecoder().decode(JSONValue.self, from: Data(positional[1].utf8)) else {
-                throw RPCFailure(-32602, "PARAMS-JSON must be a JSON object")
-            }
-            params = object
+        if positional.count == 2 { params = try Self.object(positional[1]) }
+    }
+
+    /// `batch SUBCOMMAND [PIPELINE.json | PARAMS-JSON]` (`run`, or `batch.run`) and `create PARAMS-JSON`. A pipeline
+    /// file of `run` or `presets` becomes `pipeline`, with `base` its folder unless given.
+    private mutating func parseProjectless(_ positional: [String], mode: Mode) throws {
+        if mode == .create {
+            guard positional.count == 1 else { throw RPCFailure(-32602, BashCutHeadless.usage) }
+            method = "project.create"
+            params = try Self.object(positional[0])
+            return
         }
+        guard let name = positional.first, positional.count <= 2 else { throw RPCFailure(-32602, BashCutHeadless.usage) }
+        method = name.hasPrefix("batch.") ? name : "batch." + name
+        guard positional.count == 2 else { return }
+        let given = positional[1]
+        if given.trimmingCharacters(in: .whitespaces).hasPrefix("{") {
+            params = try Self.object(given)
+            return
+        }
+        guard method == "batch.run" || method == "batch.presets" else {
+            throw RPCFailure(-32602, "\(method) takes PARAMS-JSON, not a file")
+        }
+        let file = URL(fileURLWithPath: given).standardizedFileURL
+        let data: Data
+        do { data = try Data(contentsOf: file) } catch {
+            throw RPCFailure(-32602, "Cannot read pipeline \(file.path): \(error.localizedDescription)")
+        }
+        params = ["pipeline": try JSONDecoder().decode(JSONValue.self, from: data), "base": .string(file.deletingLastPathComponent().path)]
+    }
+
+    private static func object(_ text: String) throws -> [String: JSONValue] {
+        guard case .object(let object) = try JSONDecoder().decode(JSONValue.self, from: Data(text.utf8)) else {
+            throw RPCFailure(-32602, "PARAMS-JSON must be a JSON object")
+        }
+        return object
     }
 }
 

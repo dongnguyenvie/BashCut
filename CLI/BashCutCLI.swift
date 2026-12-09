@@ -86,13 +86,20 @@ import Foundation
         do {
             invocation = try CommandLineParser.parse(words)
             DebugLog.write(.cli, "offline call \(invocation.spec.name)")
+            let route = OfflineReads.route(invocation.spec.name, params: invocation.params)
+            if route == .projectless {
+                guard projectOption == nil else {
+                    throw RPCFailure(-32602, "\(invocation.spec.name) takes no --project: it runs without one")
+                }
+                throw ExitCode(try forwardToHeadless(invocation, file: nil, flags: headless))
+            }
             let file = try OfflineReads.projectFile(option: projectOption)
-            switch OfflineReads.route(invocation.spec.name, params: invocation.params) {
+            switch route {
             case .local:
                 result = try OfflineReads.run(invocation.spec.name, params: invocation.params, file: file)
             case .headless:
                 throw ExitCode(try forwardToHeadless(invocation, file: file, flags: headless))
-            case .app:
+            case .app, .projectless:
                 throw CommandRegistry.hostUnsupported(invocation.spec.name)
             }
         } catch let code as ExitCode {
@@ -158,9 +165,10 @@ import Foundation
         }
     }
 
-    /// Runs a session command in a one-shot `bashcut-headless run` next to this executable (spec 15 §3.2), which
-    /// prints the result itself, and returns its exit status.
-    private func forwardToHeadless(_ invocation: CommandLineParser.Invocation, file: URL, flags: [String]) throws -> Int32 {
+    /// Runs a session command in a one-shot `bashcut-headless run` next to this executable (spec 15 §3.2), or with no
+    /// `file` a batch command or project create in `bashcut-headless batch` / `create` (#758), which prints the result
+    /// itself, and returns its exit status.
+    private func forwardToHeadless(_ invocation: CommandLineParser.Invocation, file: URL?, flags: [String]) throws -> Int32 {
         let me = (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])).resolvingSymlinksInPath()
         let tool = me.deletingLastPathComponent().appendingPathComponent("bashcut-headless")
         guard FileManager.default.isExecutableFile(atPath: tool.path) else {
@@ -171,8 +179,14 @@ import Foundation
         let params = String(bytes: try encoder.encode(JSONValue.object(invocation.params)), encoding: .utf8) ?? "{}"
         let process = Process()
         process.executableURL = tool
-        process.arguments = ["run", "--project", file.path, "--format", invocation.format] + flags
-            + [invocation.spec.name, params]
+        let method = invocation.spec.name
+        if let file {
+            process.arguments = ["run", "--project", file.path, "--format", invocation.format] + flags + [method, params]
+        } else if method == "project.create" {
+            process.arguments = ["create", "--format", invocation.format, params]
+        } else {
+            process.arguments = ["batch", "--format", invocation.format] + flags + [method, params]
+        }
         try process.run()
         process.waitUntilExit()
         return process.terminationStatus
