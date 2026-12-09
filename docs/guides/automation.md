@@ -336,7 +336,7 @@ bashcut --offline --project ~/Movies/BashCut/Trip timeline get --format text
   `"overwrite": true` in the policy. The result's `policy` says which allowed it (`flag`, `project` or
   `app-settings`). Headless exports run no plugin export steps and cannot normalize loudness yet. Example:
   `bashcut --offline --project ~/Movies/BashCut/Demo --allow export.start export start --preset quick-draft --name draft --wait`.
-- **Headless edits:** `timeline apply` (with `--dry-run` and its fingerprint), `timeline cut-range`, undo, redo and the
+- **Headless edits:** `timeline apply` (with `--dry-run` and its fingerprint), `timeline cut-range`, `transcript cut`, undo, redo and the
   layer, clip (speed, volume, ramp, reverse, freeze, motion, keyframe, backdrop, transition), caption word, text
   line, adjustment and batch-fix commands run headless and check `--base-rev` the same way. There is no selection
   or playhead: name the item (`--item`) where the app would use the selected clip, and give `--at-frame` where it
