@@ -57,7 +57,7 @@ final class DocumentBatchHost: BatchHost {
         case .failed: document.message = String(localized: "Batch stopped: \(done) of \(total) items done")
         default: document.message = String(localized: "Batch finished: \(done) of \(total) items done")
         }
-        DebugLog.write("batch", "\(run.id) \(run.state.rawValue): \(run.count(.completed))/\(run.items.count) done, "
+        DebugLog.write(.batch, "\(run.id) \(run.state.rawValue): \(run.count(.completed))/\(run.items.count) done, "
                        + "\(run.count(.failed)) failed")
     }
 }

@@ -51,7 +51,7 @@ extension ProjectDocument {
             guard let kit = try installedAgentKit() else { return nil }
             return AgentKitLaunch(kit: kit, claudePlugin: try agentKitInstall.claudePlugin(for: kit))
         } catch {
-            DebugLog.write("agent-kit", "not loaded: \(error.localizedDescription)")
+            DebugLog.error(.agent, "agent kit not loaded", error: error)
             return nil
         }
     }
@@ -147,7 +147,7 @@ extension ProjectDocument {
             guard let kit else { throw AgentKitError("No agent kit found: choose a kit folder in Settings › Agents") }
             result = try await AgentKitSetup.install(agent, kit: kit, environment: environment)
         }
-        DebugLog.write("agent-kit", result)
+        DebugLog.write(.agent, result)
         return result
     }
 
@@ -193,7 +193,7 @@ extension ProjectDocument {
                 ? "The agent kit \(current?.version ?? "") is up to date" : "A chosen kit folder is not updated"
         }
         let installed = try await agentKitUpdater.install(release)
-        DebugLog.write("agent-kit", "downloaded \(installed.version)")
+        DebugLog.write(.agent, "downloaded \(installed.version)")
         var done = ["Agent kit \(installed.version) installed"]
         for (target, status) in await agentSetupStatuses().sorted(by: { $0.key.rawValue < $1.key.rawValue })
         where status.installed {

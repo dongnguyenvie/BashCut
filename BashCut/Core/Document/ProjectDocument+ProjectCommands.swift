@@ -18,7 +18,7 @@ extension ProjectDocument {
         reset(created.project, url: created.url)
         fileSync.accept(created.diskData)
         message = String(localized: "Project created")
-        DebugLog.write("project", "created \(created.url.path) layers: \(layoutSummary())")
+        DebugLog.write(.project, "created \(created.url.path) layers: \(layoutSummary())")
         emitPluginEvent(.projectCreated, ["path": .string(created.url.path), "name": .string(created.project.name)])
         return created.url
     }
@@ -31,7 +31,7 @@ extension ProjectDocument {
             try await saveNow()
         } else if arguments.bool("discardCurrent") {
             if let fileURL { try await storage.discardRecovery(at: fileURL) }
-            DebugLog.write("project", "discarded unsaved changes of \(fileURL?.path ?? "unsaved project")")
+            DebugLog.write(.project, "discarded unsaved changes of \(fileURL?.path ?? "unsaved project")")
         } else {
             throw RPCFailure(
                 -32602, "The open project \(fileURL?.deletingLastPathComponent().lastPathComponent ?? "") has unsaved "

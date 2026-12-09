@@ -35,7 +35,7 @@ extension ProjectDocument {
             try await Task.detached { try StorageUsage.clear(entry) }.value
         }
         if entry.kind == .proxies { rebuild() }
-        DebugLog.write("storage", "cleared \(entry.id) (\(entry.bytes) bytes)")
+        DebugLog.write(.storage, "cleared \(entry.id) (\(entry.bytes) bytes)")
     }
 
     static func storageJSON(_ entry: StorageEntry) -> JSONValue {

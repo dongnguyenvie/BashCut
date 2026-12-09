@@ -43,7 +43,7 @@ extension ProjectDocument {
         }
         let fonts = try ProjectFonts.importFont(from: source, projectRoot: root)
         ProjectFontCatalog.shared.activate(projectRoot: root)
-        DebugLog.write("project", "font added: \(fonts.map(\.postScriptName).joined(separator: ", "))")
+        DebugLog.write(.project, "font added: \(fonts.map(\.postScriptName).joined(separator: ", "))")
         rebuild()
         return fonts
     }

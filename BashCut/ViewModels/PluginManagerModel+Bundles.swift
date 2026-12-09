@@ -156,7 +156,7 @@ extension PluginManagerModel {
             for id in ids {
                 guard let plugin = plugin(id) else { continue }
                 let result = await checkHealthNow(plugin)
-                DebugLog.write("plugin", "after install \(id): " + result.dependencies
+                DebugLog.write(.plugins, "after install \(id): " + result.dependencies
                     .map { "\($0.id) \($0.state.rawValue) \($0.detail)" }.joined(separator: "; "))
                 guard needsSetup(plugin) else { continue }
                 missing.append(plugin.manifest.displayName)

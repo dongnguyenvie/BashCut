@@ -74,7 +74,7 @@ extension ProjectDocument {
             let job = proxies.request(
                 source: source, destination: destination, label: URL(fileURLWithPath: media.path).lastPathComponent,
                 author: author)
-            DebugLog.write("proxy", "\(media.id) queued (job \(job), force=\(force))")
+            DebugLog.write(.storage, "\(media.id) queued (job \(job), force=\(force))")
             result["status"] = .string("queued")
             result["job"] = .string(job)
         }
@@ -86,7 +86,7 @@ extension ProjectDocument {
         guard !mediaIDs.isEmpty else { return }
         Task { [weak self] in
             do { try await self?.requestProxies(mediaIDs: mediaIDs, author: author) } catch {
-                DebugLog.write("proxy", "not queued: \(error.localizedDescription)")
+                DebugLog.error(.storage, "proxy not queued", error: error)
             }
         }
     }

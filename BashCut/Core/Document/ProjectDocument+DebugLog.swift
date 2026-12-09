@@ -27,7 +27,7 @@ extension ProjectDocument {
         if let data, let raw = try? JSONDecoder().decode(Project.self, from: data), raw.tracks != project.tracks {
             line += " — REPAIRED by layer rules; on disk: \(layoutSummary(raw))"
         }
-        DebugLog.write("project", line)
-        for media in project.media { DebugLog.write("project", "media \(mediaSummary(media))") }
+        DebugLog.write(.project, line)
+        for media in project.media { DebugLog.write(.project, "media \(mediaSummary(media))") }
     }
 }

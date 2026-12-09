@@ -1,7 +1,6 @@
 import BashCutAutomation
 import BashCutProject
 import Foundation
-import OSLog
 
 /// The automation endpoint of the running app: the command registry with its session tokens and
 /// audit log, the Unix socket server the CLI and MCP bridge talk to, and the 0600 token file that
@@ -30,7 +29,7 @@ public final class AutomationController {
         registry = CommandRegistry { event in
             Task {
                 do { try await audit.append(event) } catch {
-                    Logger(subsystem: "app.bashcut", category: "automation").error("Audit write failed")
+                    DebugLog.error(.automation, "audit write failed", error: error)
                 }
             }
         }
@@ -52,7 +51,7 @@ public final class AutomationController {
     public func setExternalAgentAccess(_ enabled: Bool) {
         removeExternalAgentToken()
         guard enabled else {
-            DebugLog.write("access", "external agent access off; token file removed")
+            DebugLog.write(.automation, "external agent access off; token file removed")
             return
         }
         let token = registry.issueToken(author: .agent)
@@ -65,10 +64,10 @@ public final class AutomationController {
             else { throw CocoaError(.fileWriteUnknown) }
             _ = try manager.replaceItemAt(tokenFile, withItemAt: staging)
             externalAgentToken = token
-            DebugLog.write("access", "external agent token written to \(tokenFile.path)")
+            DebugLog.write(.automation, "external agent token written to \(tokenFile.path)")
         } catch {
             registry.revoke(token)
-            DebugLog.write("access", "external agent token FAILED: \(error.localizedDescription)")
+            DebugLog.error(.automation, "external agent token not written", error: error)
         }
     }
 

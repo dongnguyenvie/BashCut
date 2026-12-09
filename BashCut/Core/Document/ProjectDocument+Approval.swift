@@ -30,7 +30,7 @@ extension ProjectDocument {
     ) throws -> PrivilegedRequest {
         if settings.agentActionsAutoApproved {
             registry.recordApproval(method: method, author: author, approved: true, automatic: true)
-            DebugLog.write("approval", "auto-approved \(method) from \(author) \(arguments)")
+            DebugLog.write(.automation, "auto-approved \(method) from \(author) \(arguments)")
             try action()
             return PrivilegedRequest(id: UUID(), autoApproved: true)
         }

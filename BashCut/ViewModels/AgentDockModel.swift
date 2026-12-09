@@ -239,7 +239,7 @@ private final class AgentDockWindowDelegate: NSObject, NSWindowDelegate {
         let name = document.project.name
         sessionDiscoveryMessage = String(
             format: String(localized: "Terminals kept: they now work on %@ and read it before their next edit"), name)
-        DebugLog.write("agents", "kept \(sessions.count) terminal(s) across the switch to \(project.path)")
+        DebugLog.write(.agent, "kept \(sessions.count) terminal(s) across the switch to \(project.path)")
     }
 
     func projectChanged() {
@@ -342,7 +342,7 @@ extension AgentDockModel {
             // Closing or switching the project cancels this task; the scan stops with it.
             var found = await withTaskCancellationHandler { await scan.value } onCancel: { scan.cancel() }
             DebugLog.write(
-                "agents", "session scan read \(AgentSessionDiscovery.Cache.shared.reads - reads) file(s) in "
+                .agent, "session scan read \(AgentSessionDiscovery.Cache.shared.reads - reads) file(s) in "
                     + "\(Int(Date().timeIntervalSince(started) * 1000)) ms")
             for plugin in plugins {
                 if let id = await pluginSession(plugin, project: project, workspace: workspace, notBefore: nil) {

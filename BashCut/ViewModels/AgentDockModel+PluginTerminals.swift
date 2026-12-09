@@ -64,7 +64,7 @@ extension AgentDockModel {
         if let skills = launch.skillsFolder {
             try AgentKitInstall.syncSkills(of: kit, into: skills, plugins: document.agentPluginSkills())
         }
-        DebugLog.write("agents", "\(pluginID) terminal: \(launch.executable) with \(launch.arguments.count) argument(s)")
+        DebugLog.write(.agent, "\(pluginID) terminal: \(launch.executable) with \(launch.arguments.count) argument(s)")
         return try await start(
             PluginTerminalProvider(plugin: plugin, launch: launch), canEdit: canEdit, prompt: prompt,
             icon: plugin.manifest.terminal?.symbol ?? "terminal")
@@ -79,7 +79,7 @@ extension AgentDockModel {
             let result = try await document.plugins.service.terminal(params, using: try await resolveTerminal(plugin))
             return PluginTerminals.sessionID(from: result)
         } catch {
-            DebugLog.write("agents", "\(plugin.id) session lookup: \(error.localizedDescription)")
+            DebugLog.write(.agent, "\(plugin.id) session lookup: \(error.localizedDescription)")
             return nil
         }
     }

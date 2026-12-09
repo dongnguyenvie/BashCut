@@ -18,7 +18,7 @@ extension ProjectDocument {
             do {
                 if try !ProjectFonts.adopt(file, name: name, projectRoot: root).isEmpty {
                     ProjectFontCatalog.shared.activate(projectRoot: root)
-                    DebugLog.write("project", "font added from text preset \(item.reference): \(name)")
+                    DebugLog.write(.project, "font added from text preset \(item.reference): \(name)")
                     rebuild()
                 }
             } catch { throw RPCFailure(-32603, "Could not add the font \(name) of \(item.reference): \(error.localizedDescription)") }

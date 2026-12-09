@@ -348,7 +348,7 @@ enum PluginText {
     func log(_ plugin: String, _ event: String, _ outcome: PluginHookRun.Outcome, _ detail: String = "") {
         hookLog.append(PluginHookRun(date: Date(), pluginID: plugin, event: event, outcome: outcome, detail: detail))
         if hookLog.count > Self.hookLogLimit { hookLog.removeFirst(hookLog.count - Self.hookLogLimit) }
-        DebugLog.write("plugin", "hook \(event) → \(plugin): \(outcome.rawValue) \(detail)")
+        DebugLog.write(.plugins, "hook \(event) → \(plugin): \(outcome.rawValue) \(detail)")
     }
 
     func checkHealth(_ plugin: InstalledPlugin) {

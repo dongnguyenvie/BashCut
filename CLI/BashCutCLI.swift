@@ -42,10 +42,10 @@ import Foundation
         defer { DebugLog.flush() }
         let invocation: CommandLineParser.Invocation
         do { invocation = try CommandLineParser.parse(words) } catch {
-            DebugLog.write("cli", "command parsing failed")
+            DebugLog.error(.cli, "command parsing failed", error: error)
             throw report(RPCFailure.from(error, fallbackCode: -32602))
         }
-        DebugLog.write("cli", "call \(invocation.spec.name)")
+        DebugLog.write(.cli, "call \(invocation.spec.name)")
         let response: RPCResponse
         do {
             response = try UnixRPCClient.call(
@@ -53,7 +53,7 @@ import Foundation
                     method: invocation.spec.name, params: invocation.params,
                     token: AutomationPaths.sessionToken()))
         } catch {
-            DebugLog.write("cli", "\(invocation.spec.name) failed")
+            DebugLog.error(.cli, "command failed", item: invocation.spec.name, error: error)
             throw report(RPCFailure.from(error))
         }
         try write(response, format: invocation.format)
@@ -74,7 +74,7 @@ import Foundation
             guard let output = ClaudeHook.output(questions: questions, result: response.result ?? .null) else { return }
             FileHandle.standardOutput.write(output + Data([10]))
         } catch {
-            DebugLog.write("cli", "agent.ask hook fell back to the terminal")
+            DebugLog.write(.cli, "agent.ask hook fell back to the terminal")
         }
     }
 

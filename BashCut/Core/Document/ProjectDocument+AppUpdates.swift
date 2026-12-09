@@ -54,7 +54,7 @@ extension ProjectDocument {
                     pid: ProcessInfo.processInfo.processIdentifier,
                     defaultsDomain: Bundle.main.bundleIdentifier ?? "app.bashcut")
             } catch { return }
-            DebugLog.write("app", "update: quitting for brew upgrade")
+            DebugLog.write(.app, "update: quitting for brew upgrade")
             // AppKit refuses to quit while a sheet is up, Software Update included.
             ui.showUpdates = false
             try? await Task.sleep(for: .milliseconds(500))

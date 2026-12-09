@@ -286,7 +286,7 @@ enum ChatEntryKind: String, Codable { case user, assistant, tool, notice, error 
                 at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(Saved(conversation: conversation, entries: entries)).write(to: url, options: .atomic)
         } catch {
-            DebugLog.write("chat", "cannot save the \(pluginID) transcript: \(error.localizedDescription)")
+            DebugLog.error(.agent, "cannot save the chat transcript", item: pluginID, error: error)
         }
     }
 

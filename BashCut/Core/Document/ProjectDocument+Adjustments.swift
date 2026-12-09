@@ -66,7 +66,7 @@ extension ProjectDocument {
                 id: id, kind: .look, name: fields["title"]?.string ?? id, pack: "Project looks",
                 params: FilterStack(color: fields["color"]?.object ?? [:]).params)
             do { try catalog.add(item, into: .project) } catch {
-                DebugLog.write("library", "project look \(id) not copied: \(error.localizedDescription)")
+                DebugLog.write(.library, "project look \(id) not copied: \(error.localizedDescription)")
             }
         }
     }

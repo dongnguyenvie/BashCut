@@ -179,7 +179,7 @@ extension ProjectDocument {
                 try await LibraryWorker.shared.run { try catalog.recordUse(item) }
                 libraryRevision += 1  // Recent changes
             } catch {
-                DebugLog.write("library", "usage not saved: \(error)")
+                DebugLog.error(.library, "usage not saved", error: error)
             }
         }
     }

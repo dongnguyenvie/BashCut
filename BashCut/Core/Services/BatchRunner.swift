@@ -245,7 +245,7 @@ public final class BatchRunner {
         saveTask?.cancel()
         saveTask = nil
         guard let store else { return }
-        do { try store.save(runs) } catch { DebugLog.write("batch", "saving runs failed: \(error.localizedDescription)") }
+        do { try store.save(runs) } catch { DebugLog.write(.batch, "saving runs failed: \(error.localizedDescription)") }
     }
 
     /// Item changes after a quit marked the run interrupted are dropped: the stopping task must not undo that marking.

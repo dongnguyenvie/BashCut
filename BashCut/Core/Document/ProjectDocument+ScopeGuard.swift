@@ -85,7 +85,7 @@ extension ProjectDocument {
         let check = AgentScopeGuard.check(operation, scope: owner.scope, extra: owner.scopeExtra, in: project)
         guard !check.isInScope else { return AgentScopeDecision(owner: owner) }
         let outside = check.summary(in: project)
-        DebugLog.write("edit", "scope guard (\(mode.rawValue)) stopped an edit by \(author): \(check.items.count) "
+        DebugLog.write(.edit, "scope guard (\(mode.rawValue)) stopped an edit by \(author): \(check.items.count) "
             + "item(s) outside, project-wide: \(check.projectWide.joined(separator: ", "))")
         guard mode == .ask else {
             throw RPCFailure(
@@ -124,7 +124,7 @@ extension ProjectDocument {
         let check = AgentScopeGuard.check(from: project, to: target, scope: owner.scope, extra: owner.scopeExtra)
         guard !check.isInScope else { return AgentScopeDecision(owner: owner) }
         let step = undo ? "undo" : "redo"
-        DebugLog.write("edit", "scope guard stopped an \(step) by \(author): \(check.items.count) item(s) outside")
+        DebugLog.write(.edit, "scope guard stopped an \(step) by \(author): \(check.items.count) item(s) outside")
         throw RPCFailure(
             -32004, "Blocked: this \(step) changes \(check.summary(in: project)), outside the attached scope. Ask the "
                 + "user to \(step) it in BashCut, or to attach these items.", data: check.json)
@@ -179,7 +179,7 @@ extension ProjectDocument {
                 message = error.localizedDescription
             }
         }
-        DebugLog.write("edit", "held edit by \(hold.author) \(choice.rawValue): \(outcome["outcome"]?.string ?? "")")
+        DebugLog.write(.edit, "held edit by \(hold.author) \(choice.rawValue): \(outcome["outcome"]?.string ?? "")")
         owner?.scopeLast = .object(outcome)
     }
 
