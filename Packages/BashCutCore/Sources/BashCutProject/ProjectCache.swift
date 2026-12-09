@@ -109,8 +109,12 @@ public enum ProjectCache {
     /// The JSON record `<key>.json` of `kind`, or nil when it is missing or does not decode.
     public static func record<Record: Decodable>(_ type: Record.Type, _ kind: Kind, key: String, projectRoot: URL) -> Record? {
         let url = url(kind, projectRoot: projectRoot).appendingPathComponent(key + ".json")
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(type, from: data)
+        guard let data = FileManager.default.contents(atPath: url.path) else { return nil }
+        do {
+            return try JSONDecoder().decode(type, from: data)
+        } catch {
+            return nil
+        }
     }
 
     /// Writes `record` as `<key>.json` of `kind`.
