@@ -9,6 +9,15 @@ import Testing
 
 /// Source frames as pictures (P0-A5): exact frames by index, contact sheets and the filmstrip.
 struct MediaStillsTests {
+    @Test("A video length that is not a whole frame count keeps its last frame")
+    func frameCountRoundsInsteadOfTruncating() {
+        let ntsc = FrameRate(30_000, 1_001)
+        // 2 s at 29.97 fps is 59.94 frames: truncating drops the last one.
+        #expect(MediaStills.frameCount(seconds: 2, fps: ntsc) == 60)
+        #expect(MediaStills.frameCount(seconds: 10, fps: FrameRate(30, 1)) == 300)
+        #expect(MediaStills.frameCount(seconds: 0.001, fps: ntsc) == 1)
+    }
+
     /// Grey level at `x, y` (top-left origin) of `image`.
     func grey(_ image: CGImage, _ x: Int, _ y: Int) -> Int {
         var pixel: [UInt8] = [0, 0, 0, 0]

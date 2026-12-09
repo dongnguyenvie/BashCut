@@ -165,6 +165,24 @@ struct EffectRecipeTests {
         #expect(try Self.applied(both, to: project).item.motion?.keys["zoom"]?.first?.frame == 29)
     }
 
+    @Test("The clip reverse and the effect's reverse step share one consumed-frame count")
+    func reverseSharesConsumedFrames() throws {
+        let project = try Self.project()
+        let item = try #require(project.tracks.flatMap(\.items).first { $0.id == "c" })
+        let media = try #require(project.media.first)
+        let consumed = item.reverseSourceFrames(media: media, fps: project.fps)
+        #expect(consumed == 60)
+        var need: EffectReverseNeeded?
+        do { _ = try project.effectRecipePlan(try Self.recipe([["op": .string("reverse")]]), to: "c") }
+        catch let error as EffectReverseNeeded { need = error }
+        #expect(try #require(need).frames == consumed)
+        // A 24 fps source under a 30 fps project rounds the 2 s up to 48 frames; never below one frame.
+        let slow = Media(fields: ["id": .string("s"), "path": .string("s.mov"), "kind": .string("video"),
+                                  "fps": FrameRate(24, 1).json, "frames": .integer(600)])
+        #expect(item.reverseSourceFrames(media: slow, fps: project.fps) == 48)
+        #expect(Item(media: "s", at: 0, duration: 0).reverseSourceFrames(media: slow, fps: project.fps) == 1)
+    }
+
     @Test("Reverse asks for its copy, then points the clip at it; a reversed clip stays reversed")
     func reverse() throws {
         let project = try Self.project()

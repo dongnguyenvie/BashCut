@@ -103,7 +103,7 @@ extension ProjectDocument {
         guard let (duration, fps) = try await MediaStills.videoTiming(url) else {
             throw RPCFailure(-32602, "\(url.lastPathComponent) has no video track or no length")
         }
-        let last = max(0, Int(duration * fps.value) - 1)
+        let last = MediaStills.frameCount(seconds: duration, fps: fps) - 1
         var times = try Self.seconds(arguments.optionalString("at"))
         if times.isEmpty {
             let count = arguments.optionalInt("count") ?? 8

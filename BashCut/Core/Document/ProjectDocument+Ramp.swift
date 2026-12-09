@@ -64,8 +64,7 @@ extension ProjectDocument {
         guard media.kind != "audio", media.kind != "image" else {
             throw ProjectError.invalid("Reverse works on video clips")
         }
-        let consumed = max(1, Int((item.sourceSeconds(afterFrames: item.duration, fps: project.fps) * media.fps.value)
-            .rounded(.up)))
+        let consumed = item.reverseSourceFrames(media: media, fps: project.fps)
         if let original = item.fields["reversed"]?.object, let originalID = original["media"]?.string,
             let originalIn = original["in"]?.int, let frames = original["frames"]?.int,
             project.media.contains(where: { $0.id == originalID })
