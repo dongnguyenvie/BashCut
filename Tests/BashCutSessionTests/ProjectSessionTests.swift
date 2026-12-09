@@ -68,6 +68,33 @@ import Testing
         #expect(media.result == .array([]))
     }
 
+    @Test("Project-data reads answer headless: project data and credits, selects, variants, inventory, digest, history")
+    func headlessProjectReads() async throws {
+        let file = try projectFile()
+        let folder = file.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var project = try Project.decode(Data(contentsOf: file))
+        project["brief"] = .object(["goal": .string("Teaser")])
+        try project.data().write(to: file)
+        let (session, host) = try await open(file)
+        defer { session.releaseLock(); withExtendedLifetime(host) {} }
+        session.registerCommands(on: session.registry)
+        let token = session.registry.issueToken(author: .claude)
+        func call(_ method: String, _ params: [String: JSONValue] = [:]) async -> RPCResponse {
+            await session.registry.handle(RPCRequest(method: method, params: params, token: token))
+        }
+        #expect(await call("project.data", ["key": .string("brief")]).result?.object["goal"] == .string("Teaser"))
+        #expect(await call("project.credits").error == nil)
+        #expect(await call("selects.list").result?.object["selects"] == .array([]))
+        #expect(await call("variants.list", ["directory": .string(folder.path)]).result?.object["variants"] == .array([]))
+        let inventory = await call("media.inventory").result?.object
+        #expect(inventory?["totals"]?.object["media"] == .integer(0))
+        let digest = await call("media.digest", ["as": .string("json")]).result?.object
+        #expect(digest?["media"] == .array([]))
+        #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("analysis/digest.json").path))
+        #expect(await call("export.history").result?.object["count"] == .integer(0))
+    }
+
     @Test("A second host on a locked project fails with file_conflict; closing the first frees it")
     func secondHostConflicts() async throws {
         let file = try projectFile()

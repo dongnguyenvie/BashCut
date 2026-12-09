@@ -6,17 +6,6 @@ import Foundation
 /// MCP and the Media panel, and placed on Main as one undoable edit.
 extension ProjectDocument {
     func registerSelectsCommands() {
-        handle("selects.list") { document, arguments, _ in
-            let status = arguments.optionalString("status")
-            let selects = document.project.selects.filter { status == nil || $0.status == status }
-            let all = document.project.selects
-            return .object([
-                "selects": .array(selects.map(\.json)),
-                "counts": .object(Dictionary(all.map { ($0.status, JSONValue.integer(1)) }) { old, _ in
-                    .integer((old.int ?? 0) + 1)
-                }),
-            ])
-        }
         handleAuthored("selects.set") { document, arguments, author in
             guard case .array(let list)? = arguments["value"], !list.isEmpty else {
                 throw RPCFailure(-32602, "Give a list of selects")

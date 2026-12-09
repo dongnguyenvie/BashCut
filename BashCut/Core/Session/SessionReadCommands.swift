@@ -15,6 +15,8 @@ extension ProjectSession {
         commands.handle("schema.get") { _, _, _ in ProjectReads.schema }
         commands.handle("media.list") { session, arguments, _ in await session.mediaList(analysis: arguments.bool("analysis")) }
         registerTranscriptReads(&commands)
+        registerProjectReads(&commands)
+        registerMediaInventoryReads(&commands)
     }
 
     /// `context.get`: where the project stands. The host adds what only it knows (playhead, selection, agent scope);

@@ -36,8 +36,6 @@ extension ProjectDocument {
         registerSourceTranscriptCommands()
         registerMediaDescriptionCommands()
         registerMediaStillsCommands()
-        registerMediaInventoryCommands()
-        registerMediaDigestCommands()
         registerReviewTimingCommands()
         registerTimelineStillsCommands()
         registerColorMeasureCommands()
