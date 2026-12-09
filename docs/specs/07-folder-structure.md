@@ -62,6 +62,15 @@ bash-cut/
 │
 ├── CLI/BashCutCLI.swift           # executable `bashcut` (swift-argument-parser)
 ├── MCPBridge/BashCutMCP.swift     # executable `bashcut-mcp` (MCP Swift SDK, stdio)
+├── Plugins/                       # core plugins, built with the app and copied into Contents/Resources/Plugins/
+│   ├── audio-analysis/            # bashcut.audio-analysis (plugin.json; loudness, beats, sync, energy)
+│   │   └── Sources/
+│   │       ├── Analysis/          # library BashCutAudioAnalysis
+│   │       └── Provider/          # executable `bashcut-audio-analysis`
+│   └── vision/                    # bashcut.vision (plugin.json; Apple Vision faces, text, cutout)
+│       └── Sources/
+│           ├── Analysis/          # library BashCutVisionAnalysis
+│           └── Provider/          # executable `bashcut-vision`
 ├── Tools/Bench/main.swift         # executable `bashcut-bench`: engine benchmark on real footage
 ├── Tools/Fixtures/main.swift      # executable `bashcut-fixtures`: writes the synthetic sample movie
 │
@@ -80,10 +89,11 @@ bash-cut/
 │           ├── BashCutImportTests/   BashCutInterchangeTests/
 │           └── BashCutProjectFixtures/  # shared projects and the apply→undo→redo helper
 │
-├── Tests/                         # one test target per app library
+├── Tests/                         # one test target per app library and core plugin
 │   ├── BashCutEngineTests/        # includes __Snapshots__/ golden frames
 │   ├── BashCutStorageTests/  BashCutAutomationTests/  BashCutAgentTests/
 │   ├── BashCutPluginsTests/  BashCutDocumentTests/
+│   ├── BashCutAudioAnalysisTests/  BashCutVisionAnalysisTests/
 │   └── BashCutTestSupport/        # shared fixtures: generated media, scratch folders, synthetic audio
 │
 ├── Fixtures/
@@ -108,7 +118,7 @@ bash-cut/
 └── docs/
     ├── README.md                  # documentation index
     ├── guides/                    # automation.md (CLI/MCP commands), plugins.md (plugin API)
-    ├── reference/                 # project-format.md (schema), third-party.md (dependencies, licenses)
+    ├── reference/                 # commands.md, project-format.md, project.schema.json, third-party.md
     ├── status/                    # implementation.md, mockup-parity.md
     └── specs/                     # these documents, 00–10
 ```
@@ -143,10 +153,15 @@ package's library products. `scripts/verify.sh xcode [build|test]` regenerates t
 | `BashCutDocument` | library | `BashCut/Core/Services` | Controllers, job center, export and proxy queues |
 | `BashCutCLI` | executable (`bashcut`) | `CLI/` | Embedded in the app bundle |
 | `BashCutMCP` | executable (`bashcut-mcp`) | `MCPBridge/` | Embedded in the app bundle |
+| `BashCutAudioAnalysis` | library | `Plugins/audio-analysis/Sources/Analysis` | Core plugin audio analysis (loudness, beats, sync, energy) |
+| `bashcut-audio-analysis` | executable | `Plugins/audio-analysis/Sources/Provider` | Core plugin provider; copied into `Contents/Resources/Plugins/bashcut.audio-analysis/bin/` |
+| `BashCutVisionAnalysis` | library | `Plugins/vision/Sources/Analysis` | Core plugin Vision analysis (faces, text, cutout) |
+| `bashcut-vision` | executable | `Plugins/vision/Sources/Provider` | Core plugin provider; copied into `Contents/Resources/Plugins/bashcut.vision/bin/` |
 | `bashcut-bench` | executable | `Tools/Bench` | Not part of the app |
 | `bashcut-fixtures` | executable | `Tools/Fixtures` | Not part of the app; `Fixtures/make-media.sh` runs it |
 | `BashCutTestSupport` | library | `Tests/BashCutTestSupport` | Test-only fixtures |
 | `BashCut<Module>Tests` | test | `Tests/` | One per app library |
+| `BashCutAudioAnalysisTests`, `BashCutVisionAnalysisTests` | test | `Tests/` | Core plugin tests |
 | `BashCutProject`, `BashCutPlugin`, `BashCutImport`, `BashCutInterchange` | library | `Packages/BashCutCore/Sources` | Core package products |
 | `BashCutProjectFixtures` | library | `Packages/BashCutCore/Tests` | Test-only fixtures |
 | `BashCut<Module>Tests` (core) | test | `Packages/BashCutCore/Tests` | One per core module |
@@ -155,9 +170,11 @@ In `project.yml`:
 
 | Xcode target | Type | Notes |
 |---|---|---|
-| `BashCut` | application | macOS 14.0+, bundle ID `app.bashcut`; embeds `bashcut` and `bashcut-mcp` in `Contents/MacOS` |
+| `BashCut` | application | macOS 14.0+, bundle ID `app.bashcut`; embeds `bashcut` and `bashcut-mcp` in `Contents/MacOS` and core plugins in `Contents/Resources/Plugins` |
 | `BashCutCLI` | tool | Product name `bashcut` |
 | `BashCutMCP` | tool | Product name `bashcut-mcp` |
+| `AudioAnalysisProvider` | tool | Product name `bashcut-audio-analysis`; copied into `Contents/Resources/Plugins/bashcut.audio-analysis/bin/` |
+| `VisionProvider` | tool | Product name `bashcut-vision`; copied into `Contents/Resources/Plugins/bashcut.vision/bin/` |
 | `BashCutTests` | unit-test bundle | Compiles every `Tests/*Tests` folder into one bundle; SwiftPM runs them as per-module targets |
 
 ## Plugin bundle and catalog layout

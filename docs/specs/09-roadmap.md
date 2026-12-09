@@ -10,7 +10,7 @@ the timeline are the hardest parts, so they come first and are measured early. C
 |---|---|---|
 | M0 | Skeleton and engine spike | Done; accepted on real DJI footage (2026-10-02) |
 | M1 | Core editor | Features in place; hand-rebuild acceptance and accessibility QA pending |
-| M2 | Agent dock and automation | Mostly done (46 CLI/MCP commands, Claude/Codex/Shell); full real-agent acceptance pending |
+| M2 | Agent dock and automation | Mostly done (249 CLI/MCP commands, Claude/Codex/Shell); full real-agent acceptance pending |
 | M3 | Text, captions, export | Mostly done (export queue E-1 done); first vlog made entirely in the app not yet recorded |
 | M4 | Audio and voice | Partial: ducking, loudness, voice takes, beats, framing done; music library and voice cloning open |
 | M5 | Color, transitions, review | Mostly done; measured review checks and automated fixes open |
