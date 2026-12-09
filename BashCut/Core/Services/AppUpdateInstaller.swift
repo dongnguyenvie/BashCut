@@ -120,27 +120,18 @@ public struct AppUpdateInstaller: Sendable {
 
     /// Runs `brew` with no input (it can never wait on a prompt) for at most ten minutes.
     public static let brew: Runner = { brew, arguments in
-        await Task.detached {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: brew)
-            process.arguments = arguments
-            var environment = ProcessInfo.processInfo.environment
-            environment["PATH"] = "\(URL(fileURLWithPath: brew).deletingLastPathComponent().path):/usr/bin:/bin:/usr/sbin:/sbin"
-            environment["HOMEBREW_NO_ENV_HINTS"] = "1"
-            if arguments.first != "update" { environment["HOMEBREW_NO_AUTO_UPDATE"] = "1" }
-            process.environment = environment
-            process.standardInput = FileHandle.nullDevice
-            let output = Pipe()
-            process.standardOutput = output
-            process.standardError = output
-            do { try process.run() } catch { return Output(status: -1, text: error.localizedDescription) }
-            let timeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
-            DispatchQueue.global().asyncAfter(deadline: .now() + 600, execute: timeout)
-            // Read before waiting, so a large output cannot fill the pipe and block the process.
-            let data = output.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            timeout.cancel()
-            return Output(status: process.terminationStatus, text: String(bytes: data, encoding: .utf8) ?? "")
-        }.value
+        var environment = ProcessInfo.processInfo.environment
+        environment["PATH"] = "\(URL(fileURLWithPath: brew).deletingLastPathComponent().path):/usr/bin:/bin:/usr/sbin:/sbin"
+        environment["HOMEBREW_NO_ENV_HINTS"] = "1"
+        if arguments.first != "update" { environment["HOMEBREW_NO_AUTO_UPDATE"] = "1" }
+        let result: ToolRunResult
+        do {
+            result = try await ToolRunner.run(
+                brew, arguments, environment: environment, timeout: 600, mergesError: true)
+        } catch {
+            return Output(status: -1, text: error.localizedDescription)
+        }
+        guard result.ending == .exited else { return Output(status: -1, text: result.failureDetail()) }
+        return Output(status: result.status, text: result.outputText)
     }
 }

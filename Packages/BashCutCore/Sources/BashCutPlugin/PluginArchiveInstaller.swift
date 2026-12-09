@@ -1,3 +1,4 @@
+import BashCutProject
 import CryptoKit
 import Foundation
 
@@ -169,18 +170,11 @@ public struct PluginArchiveInstaller: Sendable {
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
+    /// Blocks the calling thread (callers run off the main actor) for at most ten minutes.
     static func run(_ executable: String, _ arguments: [String]) throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = arguments
-        let errors = Pipe()
-        process.standardError = errors
-        process.standardOutput = FileHandle.nullDevice
-        try process.run()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
-            let detail = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            throw PluginError.invalid("Cannot unpack the plugin archive: \(detail.trimmingCharacters(in: .whitespacesAndNewlines))")
+        let result = try ToolRunner.runBlocking(executable, arguments, timeout: 600)
+        guard result.succeeded else {
+            throw PluginError.invalid("Cannot unpack the plugin archive: \(result.failureDetail())")
         }
     }
 }

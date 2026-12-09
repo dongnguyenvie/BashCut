@@ -1,4 +1,5 @@
 import BashCutPlugin
+import BashCutProject
 import Foundation
 
 /// `releases.json` on bashcut-agent-kit's main branch: signed kit archives BashCut can install between app releases.
@@ -143,7 +144,7 @@ public struct AgentKitUpdater: Sendable {
         let staging = releasesFolder.appendingPathComponent(".download-\(UUID().uuidString)", isDirectory: true)
         try manager.createDirectory(at: staging, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         defer { try? manager.removeItem(at: staging) }
-        let folder = try Self.unpack(archive, into: staging)
+        let folder = try await Self.unpack(archive, into: staging)
         guard let kit = AgentKit(root: folder, source: .downloaded), kit.version == release.version else {
             throw AgentKitError("The archive does not hold agent kit \(release.version)")
         }
@@ -202,9 +203,9 @@ public struct AgentKitUpdater: Sendable {
     }
 
     /// The single kit folder inside `archive`, unpacked under `staging` with no link leaving it.
-    private static func unpack(_ archive: URL, into staging: URL) throws -> URL {
+    private static func unpack(_ archive: URL, into staging: URL) async throws -> URL {
         let unpacked = staging.appendingPathComponent("unpacked", isDirectory: true)
-        try run("/usr/bin/ditto", ["-x", "-k", archive.path, unpacked.path])
+        try await run("/usr/bin/ditto", ["-x", "-k", archive.path, unpacked.path])
         let items = try FileManager.default.contentsOfDirectory(at: unpacked, includingPropertiesForKeys: [.isDirectoryKey])
             .filter { !$0.lastPathComponent.hasPrefix(".") && $0.lastPathComponent != "__MACOSX" }
         guard items.count == 1, let folder = items.first,
@@ -218,22 +219,15 @@ public struct AgentKitUpdater: Sendable {
                 throw AgentKitError("The kit archive links outside its folder: \(item.lastPathComponent)")
             }
         }
-        try? run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", folder.path])
+        try? await run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", folder.path])
         return folder
     }
 
-    private static func run(_ executable: String, _ arguments: [String]) throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = arguments
-        let errors = Pipe()
-        process.standardError = errors
-        process.standardOutput = FileHandle.nullDevice
-        try process.run()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
-            let detail = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            throw AgentKitError("Cannot unpack the kit archive: \(detail.trimmingCharacters(in: .whitespacesAndNewlines))")
+    /// Ten minutes covers a large kit on a slow disk; a stuck tool fails instead of hanging the install.
+    private static func run(_ executable: String, _ arguments: [String]) async throws {
+        let result = try await ToolRunner.run(executable, arguments, timeout: 600)
+        guard result.succeeded else {
+            throw AgentKitError("Cannot unpack the kit archive: \(result.failureDetail())")
         }
     }
 }
