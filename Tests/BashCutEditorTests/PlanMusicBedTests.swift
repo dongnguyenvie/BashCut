@@ -82,7 +82,7 @@ struct PlanMusicBedTests {
         #expect(try await PlanMusicBed.within(5) { 7 } == 7)
         await #expect(throws: PlanMusicBed.Timeout.self) {
             try await PlanMusicBed.within(0.05) {
-                try await Task.sleep(for: .seconds(30))
+                try await Task.sleep(for: .seconds(2))
                 return 1
             }
         }
