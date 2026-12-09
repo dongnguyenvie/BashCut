@@ -149,6 +149,8 @@ import Foundation
 
     public func reviewSheets(to folder: URL) async -> [String] { [] }
 
+    public func reframePreview(item: String, frames: [Int]) async -> JSONValue? { nil }
+
     /// A normalized export measures through the app's loudness pass, which does not run headless yet.
     public func checkExportable(normalizeAudio: Bool) throws {
         if normalizeAudio {

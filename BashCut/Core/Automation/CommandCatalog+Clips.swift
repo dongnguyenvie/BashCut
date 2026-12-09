@@ -291,11 +291,15 @@ extension CommandCatalog {
             + "When fewer than minSubjectShare of the clip's pictures have a subject, or the framing keeps less than "
             + "gate of the subject in view on average, it fits the whole picture instead (fallback fit) or changes "
             + "nothing (fallback refuse); never a blind centre crop. The defaults are starting points, not verdicts: "
-            + "set them from the skill's ranges. One undo step (fill, transform, zoom/pan/tilt keys; other keys stay). "
+            + "set them from the skill's ranges. subjectBySpeaker frames whoever speaks: speakers maps each speaker "
+            + "to a box (A=left,B=right, a position from the left or an x share), turns come from spans or the "
+            + "speaker labels of heard transcript words; it cuts (hold keys) at each speaker change unless the "
+            + "framing before or the turn after would be shorter than minHold, and mode is not used. One undo step "
+            + "(fill, transform, zoom/pan/tilt keys; other keys stay). "
             + "Returns rev, applied (reframe or fit), reason, coverage {samples, subjectSamples, subjectShare, mean, "
-            + "min} (share of the subject box in view), segments [{frame (from the item's start), pan, tilt}], "
-            + "measured (whether boxes were measured now) and preview {path, rows} (source next to the edit at each "
-            + "framing and the least covered picture). A job.",
+            + "min} (share of the subject box in view), segments [{frame (from the item's start), pan, tilt, speaker "
+            + "(subjectBySpeaker)}], measured (whether boxes were measured now) and preview {path, rows} (source next "
+            + "to the edit at each framing and the least covered picture; null headless). A job.",
         parameters: [
             CommandParameter("item", .string, "Video or image item ID; the selection by default", cli: .positional),
             CommandParameter("mode", .string, "locked (default), cut or follow",
@@ -322,6 +326,14 @@ extension CommandCatalog {
             CommandParameter("step", .number, "Source seconds between pictures when measuring (default 0.5)",
                              range: 0.04...60, cli: .option("step")),
             CommandParameter("measure", .boolean, "Measure the boxes again even when stored", cli: .flag("measure")),
+            CommandParameter("subjectBySpeaker", .boolean, "Cut to whoever speaks (needs speakers)",
+                             cli: .flag("subject-by-speaker")),
+            CommandParameter("speakers", .string, "subjectBySpeaker: speaker=subject, comma separated; subject is "
+                             + "left, right, a position from the left (1, 2…) or an x share (0.7)", cli: .option("speakers")),
+            CommandParameter("spans", .string, "subjectBySpeaker: turns as speaker:from-to in timeline frames, comma "
+                             + "separated; the speaker labels of heard transcript words by default", cli: .option("spans")),
+            CommandParameter("speakerMedia", .string, "subjectBySpeaker: read speaker labels from this media's "
+                             + "transcript only", cli: .option("speaker-media")),
             provider,
             baseRevision,
         ],
