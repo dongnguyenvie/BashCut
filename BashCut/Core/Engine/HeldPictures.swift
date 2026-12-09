@@ -67,7 +67,11 @@ enum HeldPictures {
                 guard overlap.duration > .zero, let url = segment.sourceURL else { continue }
                 let key = "\(url.path)#\(segment.sourceTrackID)"
                 if tracks[key] == nil {
-                    tracks[key] = .some(try? await AVURLAsset(url: url).loadTrack(withTrackID: segment.sourceTrackID))
+                    do {
+                        tracks[key] = .some(try await AVURLAsset(url: url).loadTrack(withTrackID: segment.sourceTrackID))
+                    } catch {
+                        tracks[key] = .some(nil)  // unreadable source: no samples, remembered for this check
+                    }
                 }
                 guard case .some(.some(let source)) = tracks[key] else { continue }
                 // Target time back to source time through the segment's mapping (speed changes scale it).
@@ -87,9 +91,10 @@ enum HeldPictures {
 
         /// Whether `track` has a sample presented after `lower` and at or before `upper`.
         private static func sample(in track: AVAssetTrack, after lower: CMTime, through upper: CMTime) async -> Bool {
-            guard upper > lower, (try? await track.load(.canProvideSampleCursors)) == true,
-                let cursor = track.makeSampleCursor(presentationTimeStamp: lower)
-            else { return false }
+            guard upper > lower else { return false }
+            let canCursor: Bool
+            do { canCursor = try await track.load(.canProvideSampleCursors) } catch { return false }
+            guard canCursor, let cursor = track.makeSampleCursor(presentationTimeStamp: lower) else { return false }
             // The cursor lands on the sample nearest `lower`, either side: step back to one at or before it, then
             // forward to the first one after it.
             var steps = 0
