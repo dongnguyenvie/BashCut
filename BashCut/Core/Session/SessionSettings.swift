@@ -16,23 +16,27 @@ public struct SessionSettings: Sendable, Equatable {
     public var projectsFolder: URL?
     /// Settings › Workflow sets the strategy gate to skip: a rough cut is logged without a strategy audit.
     public var strategyGateSkipped: Bool
+    /// Settings › Plugins › Trust plugins automatically: plugins in the user plugin folder run after they change.
+    public var trustsPluginsAutomatically: Bool
 
     public init(
         agentsCanEdit: Bool, agentActionsAutoApproved: Bool, workspace: URL? = nil, projectsFolder: URL? = nil,
-        strategyGateSkipped: Bool = false
+        strategyGateSkipped: Bool = false, trustsPluginsAutomatically: Bool = false
     ) {
         self.agentsCanEdit = agentsCanEdit
         self.agentActionsAutoApproved = agentActionsAutoApproved
         self.workspace = workspace
         self.projectsFolder = projectsFolder
         self.strategyGateSkipped = strategyGateSkipped
+        self.trustsPluginsAutomatically = trustsPluginsAutomatically
     }
 
     @MainActor public init(_ settings: SettingsModel) {
         self.init(
             agentsCanEdit: settings.agentsCanEdit, agentActionsAutoApproved: settings.agentActionsAutoApproved,
             workspace: settings.workspace, projectsFolder: settings.projectsFolder,
-            strategyGateSkipped: settings.gateMode(.strategy) == .skip)
+            strategyGateSkipped: settings.gateMode(.strategy) == .skip,
+            trustsPluginsAutomatically: settings.trustPluginsAutomatically)
     }
 
     /// The app's settings as its defaults hold them, for a headless host; the defaults are only read. Without the

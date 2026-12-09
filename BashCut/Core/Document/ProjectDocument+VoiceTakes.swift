@@ -3,6 +3,7 @@ import BashCutAutomation
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
+import BashCutSession
 import BashCutStorage
 import Foundation
 
@@ -69,7 +70,7 @@ extension ProjectDocument {
                 mediaURL: take.asset.url, bands: false, curve: true,
                 preferredProvider: project.preferredProvider(for: "audio.loudness"),
                 projectRoot: fileURL?.deletingLastPathComponent())
-        }), let curve = Self.curve(measured.measurement), let marks = MixMeasure.landmarks(curve)
+        }), let curve = ProjectSession.loudnessCurve(measured.measurement), let marks = MixMeasure.landmarks(curve)
         else { return TakeFacts(units: units, leading: nil, trailing: nil, pauses: []) }
         let onset = marks["onset"] ?? 0, tail = min(take.durationSeconds, marks["tail"] ?? take.durationSeconds)
         let pauses = (MixMeasure.silences(curve).array).filter { pause in

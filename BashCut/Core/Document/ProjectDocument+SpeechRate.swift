@@ -1,5 +1,6 @@
 import BashCutAutomation
 import BashCutProject
+import BashCutSession
 import BashCutStorage
 import Foundation
 
@@ -11,7 +12,7 @@ extension ProjectDocument {
             let words = await document.syncWords()
             var levels: MixMeasure.Curve?
             if arguments.bool("levels") {
-                levels = Self.curve(try await document.measureRendered(document.project, provider: nil))
+                levels = ProjectSession.loudnessCurve(try await document.session.measureRendered(document.project, provider: nil))
             }
             var result = NarrationWindows.json(
                 document.project, words: words.source == "none" ? [] : words.words,

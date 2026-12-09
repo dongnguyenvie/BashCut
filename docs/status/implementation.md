@@ -411,6 +411,16 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
   (`pluginLibrary`, `select`, `libraryDidChange`, `projectFontAdded`). Headless there is no selection or playhead,
   so a command that falls back to the selected clip needs its item named. `clip.reframe`, `project.*` edits, plan
   cuts, images and `media.import` follow. Verified by `ProjectSessionTests.headlessEdits`.
+- Headless capability jobs (#757, H2, capability step): `captions.generate`, `media.transcribe`, `audio.measure`
+  (media and `--timeline`), `audio.mix-measure`, `media.sync` and `beats.detect` moved into `ProjectSession`
+  (`SessionCapabilities`, `SessionMixMeasure`) with the job plumbing: `startCapabilityJob` (`requestId` reuse,
+  `dryRun`, `capability_missing` before a job starts), one turn per capability and source transcripts. The
+  host runs each call (`runningCapability`, `isCapabilityBusy`), shows the app's placeholder
+  (`capabilityJobStarted`) and tells plugin hooks (`pluginEvent`, nothing headless). `bashcut-headless` builds a
+  `CapabilityService` on the app's plugin folders and trust store (`HeadlessSessionHost.pluginService`, honoring
+  Trust plugins automatically) and sends the project's plugin options (`PluginOptionPolicy.values`, shared with
+  the app). Verified by `HeadlessCapabilityTests` (no provider → `capability_missing`; a shell provider plugin
+  runs the job, `requestId` reuses it, `dryRun` starts none).
 - Batch-fix actions (#598, P2-C3): `captions replace`, `captions style` and `music replace` (core
   `CaptionReplace`, `captionStyleOperations`, `musicReplacePlan`), each one undoable edit and a valid batch step;
   brand kits (`library apply`) and re-export (the `export` step) already were. Core `BatchStepCatalog` lists the

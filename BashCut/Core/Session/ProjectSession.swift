@@ -30,6 +30,8 @@ public final class ProjectSession {
     @ObservationIgnored public var onDeliveredQC: (@MainActor () -> Void)?
     /// Changes when another project replaces this one, so late callbacks of the old one's jobs are dropped.
     @ObservationIgnored public private(set) var generation = UUID()
+    /// The running or queued job of each capability, so calls of one capability run one at a time (#507).
+    @ObservationIgnored public var capabilityTurns: [String: Task<Void, Never>] = [:]
 
     // Review state: what the last exports and measurements found, for `review.*`.
     /// The loudness the last normalized export measured (#431); also in the cache (`ReviewMeasurementStore`).
@@ -262,6 +264,7 @@ public final class ProjectSession {
         var commands = SessionCommands(session: self, registry: registry)
         registerReadCommands(&commands)
         registerEditCommands(&commands)
+        registerCapabilityCommands(&commands)
         assert(
             commands.methods == CommandCatalog.sessionCommands,
             "session handlers and CommandCatalog.sessionCommands differ: "

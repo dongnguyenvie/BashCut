@@ -1,5 +1,6 @@
 import BashCutAutomation
 import BashCutEngine
+import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
 import BashCutServices
@@ -38,6 +39,21 @@ extension ProjectDocument: SessionHost {
         ProjectFontCatalog.shared.activate(projectRoot: root)
         rebuild()
     }
+
+    func runningCapability<T>(_ capability: String, _ body: () async throws -> T) async throws -> T {
+        try await plugins.running(capability, body)
+    }
+
+    func isCapabilityBusy(_ capability: String) -> Bool { plugins.calling.contains(capability) }
+
+    func capabilityJobStarted(
+        _ job: String, method: String, author: Author, arguments: CommandArguments?,
+        retry: @escaping @MainActor () async throws -> String?
+    ) {
+        trackPlaceholder(job, method: method, arguments: arguments, retry: retry)
+    }
+
+    func pluginEvent(_ event: PluginEvent, _ payload: [String: JSONValue]) { emitPluginEvent(event, payload) }
 
     func prepareEdit(_ edit: SessionEdit) throws -> PreparedEdit {
         let scope = try checkAgentScope(

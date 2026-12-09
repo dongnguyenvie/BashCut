@@ -40,7 +40,9 @@ enum BashCutHeadless {
         let policy = HeadlessPolicy(
             projectRoot: options.project.deletingLastPathComponent(), allowed: options.allow,
             allowsOverwrite: options.allowOverwrite)
-        let host = HeadlessSessionHost(settings: settings, policy: policy, registry: registry)
+        let host = HeadlessSessionHost(
+            settings: settings, policy: policy, registry: registry,
+            plugins: HeadlessSessionHost.pluginService(settings: settings))
         let session: ProjectSession
         do {
             session = try await ProjectSession.open(
@@ -48,6 +50,7 @@ enum BashCutHeadless {
         } catch {
             return report(RPCFailure.from(error, fallbackCode: -32602))
         }
+        host.sendPluginOptions(of: session)
         session.registerCommands(on: registry)
         let token = registry.issueToken(author: options.author)
         DebugLog.write(.automation, "headless run \(options.method)")

@@ -145,7 +145,7 @@ extension ProjectDocument {
             }
             measured.lufs = loudness.measurement.integratedLUFS
             measured.truePeak = loudness.measurement.truePeakDbTP
-            if let curve = Self.curve(loudness.measurement) {
+            if let curve = ProjectSession.loudnessCurve(loudness.measurement) {
                 measured.landmarks = MixMeasure.landmarks(curve)
                 if measured.landmarks == nil { notes["landmarks"] = .string("The sound never passes −70 LUFS") }
             } else {

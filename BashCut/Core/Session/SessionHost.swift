@@ -1,5 +1,6 @@
 import BashCutAutomation
 import BashCutEngine
+import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
 import BashCutServices
@@ -113,7 +114,7 @@ public struct ApprovalOutcome: Sendable {
     var kind: SessionHostKind { get }
     /// The agent switches and default folders: both hosts read the app's defaults.
     var sessionSettings: SessionSettings { get }
-    /// Capability providers; nil until a phase wires them headless.
+    /// Capability providers: the app's plugin manager, or the app's plugin folders and trust store headless.
     var capabilities: CapabilityService? { get }
     /// Playhead and selection; nil headless.
     var viewState: SessionViewState? { get }
@@ -125,6 +126,16 @@ public struct ApprovalOutcome: Sendable {
     func libraryDidChange()
     /// A text preset brought its font into the project at `root`: the app activates it and rebuilds the preview.
     func projectFontAdded(root: URL)
+    /// Runs one call of `capability`, refusing a second call of it while one runs (the app shows it running).
+    func runningCapability<T>(_ capability: String, _ body: () async throws -> T) async throws -> T
+    /// Whether a call of `capability` runs now, so a capability job waits its turn.
+    func isCapabilityBusy(_ capability: String) -> Bool
+    /// A capability job started: the app shows a placeholder where its result lands and runs `retry` from it.
+    func capabilityJobStarted(
+        _ job: String, method: String, author: Author, arguments: CommandArguments?,
+        retry: @escaping @MainActor () async throws -> String?)
+    /// Tells subscribed plugins about `event` (#140); nothing headless, where plugin hooks do not run.
+    func pluginEvent(_ event: PluginEvent, _ payload: [String: JSONValue])
     /// Checks an edit before it is applied (scope guard, busy editor, agent edit switch) and may change it.
     func prepareEdit(_ edit: SessionEdit) throws -> PreparedEdit
     /// Refuses an agent's edit or dry run while the host is busy (the app mid-gesture or in a long operation).

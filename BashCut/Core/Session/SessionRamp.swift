@@ -107,11 +107,6 @@ extension ProjectSession {
             })
     }
 
-    /// Throws when the project was reverted or reopened since `generation`, so a job's late edit is dropped.
-    private func ensureGeneration(_ generation: UUID) throws {
-        guard generation == self.generation else { throw CancellationError() }
-    }
-
     func registerRampCommands(_ commands: inout SessionCommands) {
         commands.handleAuthored("clip.speed-curve") { session, arguments, author in
             let id = arguments.optionalString("item") ?? session.selectedID

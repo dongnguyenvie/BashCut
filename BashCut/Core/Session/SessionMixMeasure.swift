@@ -1,6 +1,7 @@
 import BashCutAutomation
 import BashCutEngine
 import BashCutPlugin
+import BashCutPlugins
 import BashCutProject
 import BashCutServices
 import Foundation
@@ -8,7 +9,7 @@ import Foundation
 /// The timeline's sound measured without exporting (#471, P0-B9): `audio.measure --timeline` renders the mix to a
 /// scratch file and measures it with its loudness over time and silent stretches; `audio.mix-measure` renders one
 /// stem per role (speech, music, sound effects) and reads them against each other.
-extension ProjectDocument {
+public extension ProjectSession {
     /// The roles a stem keeps. Speech is the dialogue and voiceover layers and the sound of video clips.
     enum Stem: String, CaseIterable {
         case speech, music, effects
@@ -50,16 +51,17 @@ extension ProjectDocument {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appendingPathComponent(UUID().uuidString).appendingPathExtension("caf")
         defer { try? FileManager.default.removeItem(at: file) }
-        let snapshot = try await engine.build(project, root: root, workspace: settings.workspace, purpose: .export)
+        let snapshot = try await engine.build(project, root: root, workspace: workspace, purpose: .export)
         _ = try await engine.exportAudio(snapshot, to: file, progress: progress)
-        return try await plugins.running("audio.loudness") {
-            try await plugins.service.analyzeLoudness(
-                mediaURL: file, bands: false, curve: true,
-                preferredProvider: provider ?? project.preferredProvider(for: "audio.loudness"), projectRoot: root)
+        let service = try capabilityService()
+        let preferred = provider ?? project.preferredProvider(for: "audio.loudness")
+        return try await runningCapability("audio.loudness") {
+            try await service.analyzeLoudness(
+                mediaURL: file, bands: false, curve: true, preferredProvider: preferred, projectRoot: root)
         }.measurement
     }
 
-    static func curve(_ measurement: LoudnessMeasurement) -> MixMeasure.Curve? {
+    static func loudnessCurve(_ measurement: LoudnessMeasurement) -> MixMeasure.Curve? {
         measurement.curve.map { MixMeasure.Curve(step: $0.step, momentary: $0.momentary, peakDb: $0.peakDb) }
     }
 
@@ -72,7 +74,7 @@ extension ProjectDocument {
         guard case .object(var fields) = measured.json else { return measured.json }
         fields["timeline"] = .bool(true)
         fields["revision"] = .integer(project.revision)
-        if let curve = Self.curve(measured) { fields["silences"] = MixMeasure.silences(curve) }
+        if let curve = Self.loudnessCurve(measured) { fields["silences"] = MixMeasure.silences(curve) }
         return .object(fields)
     }
 
@@ -96,7 +98,7 @@ extension ProjectDocument {
                         detail: String(format: "Rendering the %@ stem at %.1f of %.1f s", name, done * seconds, seconds))
                 }
             }
-            let curve = Self.curve(measured)
+            let curve = Self.loudnessCurve(measured)
             if let reason = MixMeasure.unreadable(stem: name, curve: curve, shouldSound: audible(stem)) {
                 throw RPCFailure(-32603, reason)
             }

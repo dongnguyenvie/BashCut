@@ -22,7 +22,6 @@ extension ProjectDocument {
         registerImportCommands()
         registerProxyCommands()
         registerMediaAnalysisCommands()
-        registerSourceTranscriptCommands()
         registerMediaDescriptionCommands()
         registerMediaStillsCommands()
         registerReviewTimingCommands()

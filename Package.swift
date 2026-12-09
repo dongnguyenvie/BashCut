@@ -109,7 +109,8 @@ let package = Package(
         .testTarget(name: "BashCutEditorTests", dependencies: ["BashCutEditor", "BashCutAutomation", "BashCutEngine",
             "BashCutTestSupport", .product(name: "BashCutProject", package: "BashCutCore")]),
         .testTarget(name: "BashCutSessionTests", dependencies: ["BashCutSession", "BashCutServices", "BashCutStorage",
-            "BashCutAutomation", "BashCutEngine", "BashCutTestSupport", .product(name: "BashCutProject", package: "BashCutCore")]),
+            "BashCutAutomation", "BashCutEngine", "BashCutPlugins", "BashCutTestSupport",
+            .product(name: "BashCutPlugin", package: "BashCutCore"), .product(name: "BashCutProject", package: "BashCutCore")]),
     ]
 )
 
