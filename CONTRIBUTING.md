@@ -82,7 +82,9 @@ Rules that every change keeps:
 - Edits go through `EditOperation` and `Project.applying`; a new operation case also gets a codec sample in
   `EditOperationCodecTests.samples` and a round trip in `UndoRedoRoundTripTests` (a test fails until it has).
 - Every UI action and dialog is reachable from the CLI/MCP (see "Add a command" below).
-- English code and docs; user-facing strings go in `Localizable.xcstrings` and both `Localizable.strings`.
+- English code and docs; user-facing strings go in `BashCut/Resources/Localizable.xcstrings` with English and
+  Vietnamese (`scripts/check-string-catalog.py` fails on a missing `vi` string or mismatched `%@`/`%lld`
+  arguments; `scripts/verify.sh test` and CI run it). Info.plist strings go in both `InfoPlist.strings`.
 - Conventional Commits; record a meaningful change as a fragment, `changelog.d/<short-slug>.md`, holding its one
   CHANGELOG bullet (`- **Headline.** Details`, continuation lines indented two spaces). Do not edit `CHANGELOG.md`
   itself: every branch editing its top conflicted with every other. `scripts/changelog.py check` validates the

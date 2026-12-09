@@ -58,7 +58,7 @@ bash-cut/
 │   ├── Views/                     # SwiftUI/AppKit views, one file per screen or panel
 │   └── Resources/
 │       ├── Localizable.xcstrings  # English (development language) + Vietnamese
-│       └── en.lproj/  vi.lproj/   # InfoPlist.strings, Localizable.strings
+│       └── en.lproj/  vi.lproj/   # InfoPlist.strings
 │
 ├── CLI/BashCutCLI.swift           # executable `bashcut` (swift-argument-parser)
 ├── MCPBridge/BashCutMCP.swift     # executable `bashcut-mcp` (MCP Swift SDK, stdio)
