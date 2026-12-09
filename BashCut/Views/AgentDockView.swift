@@ -245,7 +245,7 @@ private struct BriefBar: View {
                 Image(systemName: "square.and.pencil").font(.system(size: 12)).foregroundStyle(.cyan)
                 Text(placeholder).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 4)
-                Text("⌘K").font(.caption.monospaced()).foregroundStyle(.secondary)
+                Text(verbatim: "⌘K").font(.caption.monospaced()).foregroundStyle(.secondary)
                     .padding(.horizontal, 5).padding(.vertical, 1)
                     .background(RoundedRectangle(cornerRadius: 4).fill(Color.white.opacity(0.08)))
             }

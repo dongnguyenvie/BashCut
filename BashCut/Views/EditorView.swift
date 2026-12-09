@@ -212,10 +212,10 @@ struct EditorView: View {
                 Spacer()
                 Button("Done") { document.ui.showReview = false }
             }
-            Text(
-                "Review checks the timeline, text placement, the hook and sound. Loudness comes from the last normalized "
-                    + "export of this revision."
-            ).font(.caption).foregroundStyle(.secondary)
+            Text("""
+                Review checks the timeline, text placement, the hook and sound. Loudness comes from the last normalized \
+                export of this revision.
+                """).font(.caption).foregroundStyle(.secondary)
             let issues = document.reviewIssues()
             if issues.isEmpty { Label("No timeline issues found", systemImage: "checkmark.circle") }
             ScrollView {

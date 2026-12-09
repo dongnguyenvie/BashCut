@@ -173,7 +173,7 @@ extension EditorView {
             if compact {
                 Section {
                     PluginActionStrip(document: document, placement: "toolbar", compact: true)
-                    Button(plugins > 0 ? String(format: String(localized: "Plugins (%d)…"), plugins) : String(localized: "Plugins…")) {
+                    Button(plugins > 0 ? String(localized: "Plugins (\(plugins))…") : String(localized: "Plugins…")) {
                         if document.plugins.proposals.isEmpty { document.run(.showPlugins) } else { document.ui.showPluginProposals = true }
                     }
                     Button("Review…") { document.run(.showReview) }.disabled(!document.canPerform(.showReview))

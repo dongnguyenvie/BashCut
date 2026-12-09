@@ -114,7 +114,7 @@ struct VoiceToolCard: View {
         HStack(spacing: 8) {
             Button { play(take) } label: { Image(systemName: "play.fill") }
                 .buttonStyle(.borderless).accessibilityLabel("Preview take")
-            Text("Take \(index + 1)" + (take.id == bestTakeID ? " ★" : ""))
+            Text("Take \(index + 1)") + Text(verbatim: take.id == bestTakeID ? " ★" : "")
             Spacer()
             Text(score(take)).font(.system(size: 10, design: .monospaced)).foregroundStyle(.secondary)
             Button(take.id == selectedTake ? "Selected" : "Use") { selectedTake = take.id }
