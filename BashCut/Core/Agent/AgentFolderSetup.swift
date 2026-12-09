@@ -17,7 +17,7 @@ public enum AgentFolderSetup {
 
         public init(directory: URL) { self.directory = directory }
 
-        static let usage = "bashcut agent init [--claude] [--codex] [--copy] [--check] [--kit PATH] [DIR]"
+        public static let usage = "bashcut agent init [--claude] [--codex] [--copy] [--check] [--kit PATH] [DIR]"
 
         private static func value(_ arguments: [String], _ index: inout Int) throws -> String {
             guard index < arguments.count else { throw AgentKitError("--kit needs a folder") }
