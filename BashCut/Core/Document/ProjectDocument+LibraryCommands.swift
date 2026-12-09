@@ -32,7 +32,8 @@ extension ProjectDocument {
         let selection = try selectionParams(
             kind, itemID: arguments.optionalString("item"), mediaID: arguments.optionalString("media"))
         changes["params"] = .object(selection.params)
-        let preview = kind == .effectPreset ? await effectPreview(itemID: arguments.optionalString("item")) : nil
+        let drawn = kind == .effectPreset ? await effectPreview(itemID: arguments.optionalString("item")) : nil
+        let preview = drawn?.url
         let trimmed = try await trimmedSelectionFile(selection.params, file: selection.file)
         var waiting = false
         // A save waiting for approval copies the trimmed file later; the system's temporary folder cleans it.
@@ -42,7 +43,10 @@ extension ProjectDocument {
             scope: LibraryScope(rawValue: try arguments.string("scope")) ?? .project, changes: changes,
             file: trimmed ?? selection.file, preview: preview, author: author, method: "library.save-selection")
         waiting = saved.object["approval"] != nil
-        return saved
+        // The preview was drawn without a layer: say so, so the saved preview is not taken for the preset's look.
+        guard let warnings = drawn?.warnings, !warnings.isEmpty, case .object(var result) = saved else { return saved }
+        result["warnings"] = .array(warnings.map(JSONValue.string))
+        return .object(result)
     }
 
     func updateLibraryItemCommand(_ arguments: CommandArguments, author: Author) async throws -> JSONValue {

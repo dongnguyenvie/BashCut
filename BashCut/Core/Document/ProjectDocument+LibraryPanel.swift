@@ -185,7 +185,7 @@ extension ProjectDocument {
                     request.audio.map { $0.params(merging: selection.params) }
                         ?? request.sticker.map { $0.params(merging: selection.params) }
                         ?? request.textPreset.map { $0.params(merging: selection.params) } ?? selection.params)
-                let preview = kind == .effectPreset ? await document.effectPreview(itemID: nil) : nil
+                let preview = kind == .effectPreset ? await document.effectPreview(itemID: nil)?.url : nil
                 let trimmed = try await document.trimmedSelectionFile(selection.params, file: selection.file)
                 defer { Self.removeTrimmedSelection(trimmed) }
                 return try await document.addLibraryItem(

@@ -59,13 +59,20 @@ extension ProjectDocument {
         }
         let flat = Array(Set(frames.joined())).sorted()
         var pictures = ColorPictures(graded: graded, compare: compare)
-        if graded { pictures.composed = try await timelineImages(flat, maximumSide: 640) }
+        var warnings: [String] = []
+        if graded {
+            let drawn = try await timelineFrames(flat, maximumSide: 640)
+            pictures.composed = drawn.images
+            warnings = drawn.warnings
+        }
         if compare {
             guard let root = fileURL?.deletingLastPathComponent() else { throw RPCFailure(-32602, "Open a saved project first") }
             var bare = project.withoutColorEffects()
             bare.revision = 0
             let snapshot = try await engine.build(bare, root: root, workspace: settings.workspace, purpose: .preview)
-            pictures.ungraded = try await images(of: snapshot, frames: flat, maximumSide: 640)
+            let plain = try await drawnFrames(of: snapshot, frames: flat, maximumSide: 640)
+            pictures.ungraded = plain.images
+            warnings = Array(Set(warnings + plain.warnings)).sorted()
         }
         await pictures.measure()
         var rows: [JSONValue] = [], measured: [(id: String, stats: ColorMeasure.Stats)] = []
@@ -77,6 +84,8 @@ extension ProjectDocument {
         var result: [String: JSONValue] = [
             "revision": .integer(project.revision), "measured": .string(graded ? "graded" : "source"), "items": .array(rows),
         ]
+        // Frames measured while a layer was drawn without its picture: the numbers are not the clip's.
+        if !warnings.isEmpty { result["warnings"] = .array(warnings.map(JSONValue.string)) }
         if arguments.optionalString("by") == "clip", let median = ColorMeasure.median(measured.map(\.stats)) {
             result["median"] = median.json
             result["byClip"] = .array(measured.map { entry in
