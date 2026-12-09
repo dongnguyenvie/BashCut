@@ -243,7 +243,7 @@ struct WindowDragArea: NSViewRepresentable {
         override func mouseDown(with event: NSEvent) {
             guard let window else { return }
             if event.clickCount == 2 {
-                switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+                switch SettingsModel.titleBarDoubleClickAction {
                 case "Minimize": window.performMiniaturize(nil)
                 case "None": break
                 default: window.performZoom(nil)

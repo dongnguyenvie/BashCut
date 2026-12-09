@@ -1,4 +1,5 @@
 import BashCutAgent
+import BashCutDocument
 import BashCutPlugin
 import Foundation
 import Observation
@@ -97,7 +98,7 @@ import Observation
         memo = store.memo(.project)
         userMemo = store.memo(.user)
         legacy = store.legacyMemo()
-        if !visiting { lastVisit = UserDefaults.standard.object(forKey: visitKey) as? Date }
+        if !visiting { lastVisit = SettingsModel.lastVisit(visitKey) }
         loadEntries()
         loadSkills()
     }

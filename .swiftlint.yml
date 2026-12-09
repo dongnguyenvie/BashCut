@@ -31,3 +31,26 @@ line_length: 150
 function_body_length: 100
 type_body_length: 350
 file_length: 500
+
+# Architecture rules from AGENTS.md / docs/specs/08-conventions.md. Count ratchets are in scripts/ratchet.py.
+custom_rules:
+  engine_no_ui_imports:
+    name: "No UI frameworks in the engine"
+    message: "BashCut/Core/Engine renders off the UI actor: use CoreGraphics/ImageIO/AVFoundation, not AppKit or SwiftUI."
+    regex: '^\s*(@\w+\s+)*import\s+(AppKit|SwiftUI)\b'
+    included: 'BashCut/Core/Engine/'
+    severity: error
+  ui_edits_through_document:
+    name: "Edit the project through the document"
+    message: "Views and view models change the project with the document's commit methods (EditOperation), not by assigning history or applying operations themselves."
+    regex: '\.history\s*=[^=]|\bproject\.applying\('
+    included: 'BashCut/(Views|ViewModels)/'
+    severity: error
+  user_defaults_only_in_settings:
+    name: "UserDefaults.standard only in SettingsModel"
+    message: "Read and write preferences through SettingsModel (add an accessor in SettingsModel+Preferences.swift)."
+    regex: 'UserDefaults\.standard'
+    included: 'BashCut/'
+    excluded: 'SettingsModel(\+Preferences)?\.swift'
+    match_kinds: identifier
+    severity: error

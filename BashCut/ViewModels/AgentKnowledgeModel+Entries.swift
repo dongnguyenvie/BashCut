@@ -148,7 +148,7 @@ extension AgentKnowledgeModel {
 
     /// Starts a visit: entries changed since the previous one closed are marked new.
     func beginVisit() {
-        lastVisit = UserDefaults.standard.object(forKey: visitKey) as? Date
+        lastVisit = SettingsModel.lastVisit(visitKey)
         changedHere = []
         visiting = true
     }
@@ -157,7 +157,7 @@ extension AgentKnowledgeModel {
     /// new next time.
     func endVisit() {
         let now = Date()
-        UserDefaults.standard.set(now, forKey: visitKey)
+        SettingsModel.setLastVisit(now, for: visitKey)
         lastVisit = now
         visiting = false
     }

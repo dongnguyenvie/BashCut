@@ -52,3 +52,5 @@ jobs:
         run: python3 scripts/check-string-catalog.py
       - name: Check changelog fragments
         run: python3 scripts/changelog.py check
+      - name: Check the count ratchets
+        run: python3 scripts/ratchet.py
