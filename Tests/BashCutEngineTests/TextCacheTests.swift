@@ -14,6 +14,11 @@ struct TextCacheTests {
 
     @Test("Timing, IDs and compositor transforms reuse the same caption raster")
     func nonDrawingEdits() throws {
+        // A private cache: parallel font tests clear the shared one and other renders evict from it (#731).
+        try TextRenderer.withPrivateCache { try checkNonDrawingEdits() }
+    }
+
+    private func checkNonDrawingEdits() throws {
         let original = caption()
         let image = try #require(TextRenderer.image(original, size: size, spoken: 1))
         var moved = original
@@ -31,6 +36,10 @@ struct TextCacheTests {
 
     @Test("All drawing inputs and render variants invalidate the caption raster")
     func drawingEdits() throws {
+        try TextRenderer.withPrivateCache { try checkDrawingEdits() }
+    }
+
+    private func checkDrawingEdits() throws {
         let original = caption()
         let image = try #require(TextRenderer.image(original, size: size, spoken: 0))
         for (key, value): (String, JSONValue) in [

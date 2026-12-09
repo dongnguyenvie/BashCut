@@ -57,10 +57,14 @@ struct CaptionRasterTests {
         let size = CGSize(width: 3840, height: 2160)
         var item = Item(id: "memory", at: 0, duration: 30)
         item["text"] = .string("Xin chào")
-        let raster = try #require(TextRenderer.raster(item, size: size))
+        // A private cache, so parallel font tests and renders cannot clear or evict the raster in between (#731).
+        let raster = try TextRenderer.withPrivateCache {
+            let raster = try #require(TextRenderer.raster(item, size: size))
+            #expect(TextRenderer.overlay(item, size: size) === raster.image)
+            #expect(TextRenderer.overlay(item, size: size) === raster.image)
+            return raster
+        }
         #expect(raster.bytes < Int(size.width * size.height * 4) / 10)
-        #expect(TextRenderer.overlay(item, size: size) === raster.image)
-        #expect(TextRenderer.overlay(item, size: size) === raster.image)
         TestMeasurement.report("CAPTION_RASTER 4K_bytes=\(raster.bytes) full_canvas_bytes=\(Int(size.width * size.height * 4))")
     }
 
