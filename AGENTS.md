@@ -8,4 +8,4 @@ Read docs/specs/README.md and docs/status/implementation.md. Develop only this r
 - English code/docs, localized English/Vietnamese UI. Do not translate user content.
 - Run scripts/verify.sh build and test. SwiftLint --strict is the lint authority; never report a missing tool as PASS.
 - Tests use generated media/temp folders, never real workspace files, agent CLIs, ML tools or network.
-- Record meaningful changes in CHANGELOG.md. Do not commit generated projects, build products, secrets or test media.
+- Record meaningful changes as a fragment, changelog.d/<short-slug>.md (one `- **…**` bullet); never edit CHANGELOG.md directly. Do not commit generated projects, build products, secrets or test media.

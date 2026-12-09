@@ -160,7 +160,9 @@ first errors on failure. A missing tool is a failure, never a pass. Raw `xcodebu
 - [Conventional Commits](https://www.conventionalcommits.org/), subject at most 72 characters, scope naming the
   area, for example `engine`, `timeline`, `media`, `text`, `audio`, `voice`, `color`, `agent`, `automation`,
   `plugins`, `document`, `storage`, `review`, `export`, `interchange`, `import`, `ui`, `deps`, `build`, `docs`.
-- Every meaningful change adds a line under `[Unreleased]` in [CHANGELOG.md](../../CHANGELOG.md).
+- Every meaningful change adds a fragment, `changelog.d/<short-slug>.md`, holding its one bullet; a release folds
+  the fragments under `[Unreleased]` in [CHANGELOG.md](../../CHANGELOG.md) with `scripts/changelog.py release`.
+  Branches never edit `CHANGELOG.md` directly.
 - Never commit `BashCut.xcodeproj`, `Configs/Secrets.xcconfig`, `.env` files, `build/`, `.build/`, generated test
   media or secrets.
 

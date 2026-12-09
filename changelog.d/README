@@ -1,0 +1,9 @@
+Changelog fragments: one file per change, instead of editing CHANGELOG.md (parallel branches never conflict).
+
+Name it <short-slug>.md (lowercase letters, digits, dashes) and write the single bullet it adds to CHANGELOG.md:
+
+    - **What changed, as the user sees it.** Why, and what to do differently. Wrap long text onto lines
+      indented by two spaces; no second bullet, no blank lines.
+
+scripts/changelog.py check validates them (CI and scripts/verify.sh test). Before a release,
+scripts/changelog.py release VERSION moves them to the top of [Unreleased] in CHANGELOG.md and deletes them.

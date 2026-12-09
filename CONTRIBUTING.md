@@ -52,6 +52,16 @@ scripts/build-release.sh         # Developer ID: notarized zip + dmg (--pkg for 
 scripts/create-dmg.sh <app>      # one step of build-release.sh, runnable alone (also create-pkg.sh)
 ```
 
+Before tagging a version, fold the changelog fragments into `CHANGELOG.md` and commit the result, so the tag
+points at a changelog that lists the release:
+
+```bash
+scripts/changelog.py release 0.0.26   # moves changelog.d/*.md to the top of [Unreleased], deletes them
+git add CHANGELOG.md changelog.d && git commit -m "chore: changelog for 0.0.26"
+```
+
+`scripts/build-release.sh` warns while fragments are still waiting.
+
 Shared shell helpers live in `scripts/lib/` (sourced, never run); `scripts/ci/test-script-lib.sh` tests them under
 the system bash 3.2 and runs in `scripts/verify.sh test`.
 
@@ -73,7 +83,10 @@ Rules that every change keeps:
   `EditOperationCodecTests.samples` and a round trip in `UndoRedoRoundTripTests` (a test fails until it has).
 - Every UI action and dialog is reachable from the CLI/MCP (see "Add a command" below).
 - English code and docs; user-facing strings go in `Localizable.xcstrings` and both `Localizable.strings`.
-- Conventional Commits; record meaningful changes in `CHANGELOG.md`.
+- Conventional Commits; record a meaningful change as a fragment, `changelog.d/<short-slug>.md`, holding its one
+  CHANGELOG bullet (`- **Headline.** Details`, continuation lines indented two spaces). Do not edit `CHANGELOG.md`
+  itself: every branch editing its top conflicted with every other. `scripts/changelog.py check` validates the
+  fragments (CI and `scripts/verify.sh test` run it).
 
 ## Add an agent provider (terminal program)
 

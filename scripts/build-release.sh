@@ -54,6 +54,12 @@ echo "  Signing:   ${identity% (*}"
 echo "  Notarize:  $($notarize && echo yes || echo no)"
 echo "  Packages:  zip, dmg$($make_pkg && echo ", pkg" || true)"
 echo "  Output:    $output"
+# Fragments still in changelog.d/ belong in CHANGELOG.md before the release is tagged (CONTRIBUTING.md › Releases).
+pending=(changelog.d/*.md)
+if [[ -e "${pending[0]}" ]]; then
+    echo "warning: ${#pending[@]} changelog fragment(s) not folded in; run scripts/changelog.py release $version" \
+        "and commit before tagging" >&2
+fi
 if $dry_run; then
     echo "Dry run: nothing was built."
     exit 0
