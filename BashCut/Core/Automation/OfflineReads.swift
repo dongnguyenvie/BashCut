@@ -38,11 +38,19 @@ public enum OfflineReads {
         case local
         /// In a one-shot `bashcut-headless run`, which opens a project session (spec 15 §3.2, H1+).
         case headless
+        /// In `bashcut-headless batch` or `create`, with no project (#758): batches and new project folders.
+        case projectless
         /// Nowhere without the app.
         case app
     }
 
+    /// The commands `bashcut --offline` answers without a project (#758).
+    public static let projectlessMethods: Set<String> = [
+        "batch.run", "batch.retry", "batch.status", "batch.cancel", "batch.presets", "project.create",
+    ]
+
     public static func route(_ method: String, params: [String: JSONValue]) -> Route {
+        if projectlessMethods.contains(method) { return .projectless }
         let analysis = method == "media.list" && CommandArguments(params).bool("analysis")
         if ProjectReads.offlineMethods.contains(method), !analysis { return .local }
         return CommandCatalog.sessionCommands.contains(method) ? .headless : .app

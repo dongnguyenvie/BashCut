@@ -206,12 +206,7 @@ extension ProjectDocument {
         ])
     }
 
-    func emitMediaImported(_ mediaIDs: [String], author: Author) {
-        emitPluginEvent(.mediaImported, [
-            "author": .string(author.rawValue),
-            "media": .array(project.media.filter { mediaIDs.contains($0.id) }.map { .object($0.fields) }),
-        ])
-    }
+    func emitMediaImported(_ mediaIDs: [String], author: Author) { session.emitMediaImported(mediaIDs, author: author) }
 
     /// Payload fields for an edit event.
     func editEventPayload(label: String, author: Author, before: Project) -> [String: JSONValue] {

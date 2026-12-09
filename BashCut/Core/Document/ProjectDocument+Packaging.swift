@@ -5,30 +5,14 @@ import BashCutProject
 import CoreGraphics
 import Foundation
 
-/// Covers and chapters per output (P1-F3): files in the project's `render` folder.
+/// Covers per output (P1-F3): stills in the project's `render` folder. Chapters are a session command
+/// (`ProjectSession.chaptersCommand`).
 extension ProjectDocument {
     func registerPackagingCommands() {
         handle("export.cover") { document, arguments, _ in try await document.exportCover(arguments) }
-        handle("export.chapters") { document, arguments, _ in
-            let id = arguments.optionalString("platform") ?? "youtube"
-            guard let platform = OutputPlatform.named(id) else { throw RPCFailure(-32602, "Unknown platform \(id)") }
-            var result = OutputPackaging.chapters(document.project, platform: platform).object
-            if arguments.bool("write") {
-                let folder = try document.renderFolder()
-                let url = folder.appendingPathComponent("chapters-\(platform.id).txt")
-                try (result["text"]?.string ?? "").write(to: url, atomically: true, encoding: .utf8)
-                result["path"] = .string(url.path)
-            }
-            return .object(result)
-        }
     }
 
-    func renderFolder() throws -> URL {
-        guard let root = fileURL?.deletingLastPathComponent() else { throw RPCFailure(-32602, "Save the project first") }
-        let folder = root.appendingPathComponent("render", isDirectory: true)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        return folder
-    }
+    func renderFolder() throws -> URL { try session.renderFolder() }
 
     /// One still of the composed frame per aspect, cropped from the centre: the asked aspect, else each output's
     /// cover aspect (the platform's `cover.aspect`, else its shape).

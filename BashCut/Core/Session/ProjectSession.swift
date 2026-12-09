@@ -123,7 +123,7 @@ public final class ProjectSession {
     ) throws -> (revision: Int, changed: Bool) {
         let edit = SessionEdit(
             operation: operation, label: label, author: author, baseRevision: baseRevision,
-            coalescingKey: coalescingKey, note: note)
+            coalescingKey: coalescingKey, note: note, project: project)
         let prepared = try host?.prepareEdit(edit) ?? PreparedEdit(operation)
         let before = project
         let changed: Bool
@@ -267,6 +267,9 @@ public final class ProjectSession {
         registerCapabilityCommands(&commands)
         registerKnowledgeCommands(&commands)
         registerLibraryReadCommands(&commands)
+        registerImportCommands(&commands)
+        registerFormatCommands(&commands)
+        registerPackagingCommands(&commands)
         assert(
             commands.methods == CommandCatalog.sessionCommands,
             "session handlers and CommandCatalog.sessionCommands differ: "

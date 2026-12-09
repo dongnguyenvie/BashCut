@@ -355,8 +355,19 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
   steps over files, folders and projects, one project per input; the app-wide `BatchRunner` opens each item in the
   editor, runs every step through the CLI's handlers as a job and records per-item, per-step state. Verified by
   `BatchRunnerTests` (import, test-provider captions, export over 3 generated clips → 3 projects, 3 files) and live
-  in a dev copy with the Whisper plugin. Items run one at a time; the Vietsub preset (P2-C4) is next. No headless
-  runs.
+  in a dev copy with the Whisper plugin. Items run one at a time; the Vietsub preset (P2-C4) is next. Headless
+  runs are #758 (below).
+- Headless batch (#758, H3): `bashcut-headless batch run|retry|status|cancel|presets` and `bashcut --offline batch
+  …` run `BatchRunner` with no app through `HeadlessBatchHost`, which opens one `ProjectSession` per item (its lock;
+  a project held elsewhere fails the item with `file_conflict`), runs the steps through a headless registry, saves and
+  closes it. `batch.run`/`batch.retry` need approval (`--allow`, the pipeline folder's policy or auto-approve), which
+  covers the export steps; `HeadlessBatch.check` refuses plugin actions, `template.brand` and app-only steps first.
+  Runs go to `Batch/Runs-headless` (`HeadlessBatchRuns`: one file per run, a `.lock` while a process runs it, a
+  `.cancel` file for cross-process cancel), never the app's batch window. `project.create` is a one-shot
+  (`bashcut-headless create`). `media.import`, `project.format` and `export.chapters` moved into `ProjectSession`
+  (`SessionImport`, `SessionProjectFormat`, `SessionPackaging`), and the app and headless create projects through
+  `ProjectSession.createProject`. Verified by `HeadlessBatchTests` (denied without approval; a run over generated
+  clips with an app-locked project item; checks; create).
 - Offline reads (#755, headless H0): `bashcut --offline [--project PATH] <group> <command>` answers `project get`,
   `timeline get`, `timeline changes`, `schema get`, `media list`, `captions find` and `transcript words` from the
   saved project file (else `BASHCUT_PROJECT`, else `project.bashcut.json` in the working directory), its undo journal

@@ -58,7 +58,7 @@ extension ProjectDocument {
         let leave = try BatchEdit.leave(arguments, dirty: dirty)
         let warnings = await BatchPreflight.check(pipeline, items: items, document: self).map(\.message)
         let id = batches.add(pipeline, items: items, awaitingApproval: !settings.agentActionsAutoApproved)
-        var approvalArguments = BatchEdit.approvalArguments(pipeline, items: items, exports: Self.batchExports(pipeline))
+        var approvalArguments = BatchEdit.approvalArguments(pipeline, items: items, exports: ProjectSession.batchExports(pipeline))
         if !warnings.isEmpty { approvalArguments["warnings"] = warnings.joined(separator: " · ") }
         let approval: PrivilegedRequest
         do {
@@ -116,11 +116,6 @@ extension ProjectDocument {
         ])
     }
 
-    /// The presets each item of `pipeline` exports.
-    static func batchExports(_ pipeline: BatchPipeline) -> [String] {
-        pipeline.steps.filter { $0.action == BatchRunner.exportAction }.flatMap { BatchRunner.presets($0, pipeline) }
-    }
-
     /// A run whose approval prompt is gone without starting was refused.
     func markDeniedBatches() {
         for (id, approval) in batches.approvals where privilegedApproval?.id != approval {
@@ -130,15 +125,10 @@ extension ProjectDocument {
 
     private func batchStatus(_ arguments: CommandArguments) async throws -> JSONValue {
         markDeniedBatches()
-        if arguments.bool("all"), arguments.optionalString("batch") == nil {
-            return .object(["batches": .array(batches.runs.reversed().map { $0.json(full: false) })])
-        }
-        guard let id = arguments.optionalString("batch") ?? batches.runs.last?.id else {
-            throw RPCFailure(-32602, "No batch has run in this session")
-        }
-        guard batches.run(id) != nil else { throw RPCFailure(-32602, "No batch \(id)") }
-        guard let seconds = arguments.optionalInt("wait"), seconds > 0 else {
-            return batches.run(id)?.json() ?? .null
+        let status = try ProjectSession.batchStatusJSON(arguments, runs: batches.runs)
+        // `all` lists every run (no `batch` field) and does not wait.
+        guard let seconds = arguments.optionalInt("wait"), seconds > 0, let id = status.object["batch"]?.string else {
+            return status
         }
         guard let waited = try await batches.wait(id, for: .seconds(seconds)) else { return .null }
         var result = waited.run.json().object
@@ -148,43 +138,15 @@ extension ProjectDocument {
     }
 
     private func batchPresetsCommand(_ arguments: CommandArguments) throws -> JSONValue {
-        let store = batchPresets
-        do {
-            if let name = arguments.optionalString("remove") {
-                return .object(["removed": .bool(try store.remove(name)), "name": .string(name)])
-            }
-            if let name = arguments.optionalString("get") { return try store.load(name).json }
-            if let given = arguments["pipeline"] {
-                let pipeline = try BatchEdit.presetToSave(given, arguments: arguments)
-                try BatchRunner.check(BatchEdit.presetCheckCopy(pipeline)) { [plugins] in plugins.action($0) != nil }
-                let url = try store.save(pipeline)
-                return .object(["saved": .string(pipeline.name ?? ""), "path": .string(url.path)])
-            }
-        } catch let error as ProjectError { throw RPCFailure(-32602, error.localizedDescription) }
-        return BatchEdit.presetsJSON(store.list(), folder: store.root)
+        try ProjectSession.batchPresetsCommand(arguments, store: batchPresets) { [plugins] pipeline in
+            try BatchRunner.check(pipeline) { plugins.action($0) != nil }
+        }
     }
 
-    /// One export of the open project for an approved batch. The graphics-draft guard applies; the draft-audit
-    /// guard does not, as the user approved the batch and each result is a project to open and fix (D4). `replacing`
-    /// writes over a file of that name, as `export start --overwrite` does.
+    /// One export of the open project for an approved batch (`ProjectSession.startBatchExport`).
     func startBatchExport(
         preset name: String, fileName: String, options: [String: JSONValue], author: Author, replacing: Bool = false
-    ) throws -> (job: String, file: URL)
-    {
-        let preset = try ProjectSession.exportPreset(name)
-        guard let root = fileURL?.deletingLastPathComponent() else { throw RPCFailure(-32602, "Save the project before exporting") }
-        guard project.duration > 0 else { throw RPCFailure(-32602, "The timeline is empty") }
-        if let failure = WorkflowChecklist.graphicsDraftGuard(project) { throw Self.guardFailure(failure) }
-        let directory = root.appendingPathComponent("render", isDirectory: true)
-        let includeSubRip = options["includeSRT"]?.bool ?? false
-        let available = ExportRequest.availableName(
-            fileName, preset: preset, directory: directory, includeSubRip: includeSubRip,
-            reserved: exports.queue.reservedOutputs, ignoringFiles: replacing)
-        let job = try startExportAuthorized(
-            name: available, preset: preset, directory: directory, includeSubRip: includeSubRip,
-            normalizeAudio: options["normalizeAudio"]?.bool ?? false, author: author,
-            videoBitRate: options["bitrate"]?.double.map { Int($0 * 1_000_000) },
-            withoutRoles: try ProjectSession.exportWithoutRoles(options["without"]?.string))
-        return (job, directory.appendingPathComponent(available).appendingPathExtension(preset.fileExtension))
+    ) throws -> (job: String, file: URL) {
+        try session.startBatchExport(preset: name, fileName: fileName, options: options, author: author, replacing: replacing)
     }
 }

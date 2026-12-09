@@ -5,7 +5,7 @@
 run`, `--offline` forwarding, `"openIn": "app"`, the project reads and the review reads exist (`plan.check` moves
 with `+PlanCut` in H2; headless review has no text contrast, proof windows or contact sheets, which need the app's
 still renderer), and so do jobs and export with the §5 approval policy (headless exports run no plugin export steps
-or loudness normalization until H2 wires plugins; §8). H2 (#757) exists: `bashcut-headless serve`, `bashcut-mcp --headless` and the shutdown rules, the edit handlers, capability jobs with a headless plugin service, and the knowledge and library reads; `skills.list`/`get`, `clip.reframe`, `project.*` edits, plan cuts, images and `media.import` still need the app. H3 is not built yet. [Implementation status](../status/implementation.md) and the [automation
+or loudness normalization until H2 wires plugins; §8). H2 (#757) exists: `bashcut-headless serve`, `bashcut-mcp --headless` and the shutdown rules, the edit handlers, capability jobs with a headless plugin service, and the knowledge and library reads; `skills.list`/`get`, `clip.reframe`, `project.*` edits, plan cuts, images and `media.import` still need the app. H3 (#758) exists: `bashcut-headless batch` (`HeadlessBatch`, `HeadlessBatchHost`) runs `batch.*` with one project session per item, a `Batch/Runs-headless` store and `batch.run`/`batch.retry` approval, `bashcut --offline batch …` and `project create` forward to it, and `media.import`, `project.format` and `export.chapters` moved into the session; plugin actions and `template.brand` steps still need the app. [Implementation status](../status/implementation.md) and the [automation
 guide](../guides/automation.md) describe what exists.
 
 ## 1. Problem
@@ -266,7 +266,7 @@ document between items. `HeadlessBatchHost` instead opens one `ProjectSession` p
 lock), runs the steps through that session's registry with a batch token, saves, closes it and moves on. Item
 projects are created with the same `ProjectCreation` code the app uses. The whole batch is approved by `--allow
 batch.run`, a policy or the app's auto-approve setting, which covers its export steps, as the app's single approval does today. Runs are stored
-in a separate `BatchRuns-headless` store so the app never shows another process's run as its own.
+in a separate `Batch/Runs-headless` store (one file per run, with a `.lock` while a process runs it and a `.cancel` file that `batch.cancel` writes from another process) so the app never shows another process's run as its own.
 
 ## 7. Phases
 
