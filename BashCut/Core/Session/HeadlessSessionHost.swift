@@ -72,9 +72,12 @@ import Foundation
     /// Plugin hooks run only in the app (spec 15 §8).
     public func pluginEvent(_ event: PluginEvent, _ payload: [String: JSONValue]) {}
 
+    /// Nothing is previewed headless, so imports queue no proxies.
+    public func importedMediaProxies(_ mediaIDs: [String], author: Author) async -> [JSONValue] { [] }
+
     public func prepareEdit(_ edit: SessionEdit) throws -> PreparedEdit {
         try ensureAgentsCanEdit(edit.author)
-        return PreparedEdit(edit.operation)
+        return PreparedEdit(edit.withFirstClipCanvas().0)
     }
 
     /// Nothing runs beside agent requests headless, so the host is never busy.

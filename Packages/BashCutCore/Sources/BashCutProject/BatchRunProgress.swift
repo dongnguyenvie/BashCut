@@ -48,6 +48,7 @@ public extension BatchRunStatus {
         for index in chosen {
             items[index].state = .waiting
             items[index].error = nil
+            items[index].errorCategory = nil
             items[index].currentStep = nil
             for step in items[index].steps.indices where items[index].steps[step].state != .completed {
                 items[index].steps[step].state = .waiting

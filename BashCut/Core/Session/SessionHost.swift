@@ -34,6 +34,20 @@ public struct SessionEdit {
     public let baseRevision: Int?
     public let coalescingKey: String?
     public let note: EditNote?
+    /// The project the edit applies to.
+    public let project: Project
+
+    /// The first picture clip on an empty timeline sets the canvas shape (`canvas auto`), in the same undo step as the
+    /// clip; the shape it set, or nil. Agents outside the app (`external`) never change the canvas this way.
+    public func withFirstClipCanvas() -> (EditOperation, ProjectSetup.Canvas?) {
+        guard author != .external, project.canvasFromFirstClip, !project.hasPictureClip,
+            let next = try? project.applying(operation).project,
+            let format = project.formatForFirstClip(in: next)
+        else { return (operation, nil) }
+        DebugLog.write(.edit, "first clip sets the canvas to \(format.canvas.rawValue) \(format.width)x\(format.height)")
+        let ops: [EditOperation] = [operation, .setFormat(width: format.width, height: format.height)]
+        return (.group(label: label, author: author, ops: ops), format.canvas)
+    }
 }
 
 /// What the host made of an edit: the operation to apply (the app may group it with a canvas change) and whatever
@@ -177,6 +191,9 @@ public struct ApprovalOutcome: Sendable {
     func exportQueued(_ request: ExportRequest, job: String, queued: Bool, author: Author)
     /// An export ended, after the session recorded a finished one: the app's toast, report sheet and plugin events.
     func exportFinished(_ request: ExportRequest, result: Result<ExportOutcome, any Error>, author: Author)
+    /// Queues preview proxies for media an import just added and returns one status per media (`converting` when
+    /// this Mac cannot decode it); none headless, where nothing is previewed.
+    func importedMediaProxies(_ mediaIDs: [String], author: Author) async -> [JSONValue]
     /// A command saved the project (`export.start --wait --save`).
     func sessionDidSave(_ url: URL, revision: Int)
 }

@@ -348,6 +348,21 @@ bashcut --offline --project ~/Movies/BashCut/Trip timeline get --format text
 - **Headless knowledge reads:** `knowledge get`, `lessons`, `prefs`, `facts`, `claims`, `proposals`, `history`
   and `verdicts`, and `library list`, `get` and `stats`, answer headless from the project's and your library's
   folders. Knowledge and library changes, and `skills list`/`get`, still need the app.
+- **Headless batch:** `batch run`, `retry`, `status`, `cancel` and `presets` run with the app closed and need no
+  project: `bashcut --offline --allow batch.run batch run pipeline.json` (relative paths resolve against the file's
+  folder). Each item opens its own project session (taking that project's lock, so a project open in the app or
+  another session fails that item with `file_conflict` and the batch goes on per `onFailure`), runs the steps
+  through the headless handlers, saves and releases the lock. `batch run` and `batch retry` need approval like a
+  headless export (`--allow batch.run` / `batch.retry`, the pipeline folder's `.bashcut/headless-policy.json`, or
+  auto-approve); approving the batch covers its export steps. Without it they fail with `permission` and nothing
+  runs. The command holds until the batch ends and exits 1 unless every item completed. Steps must be commands a
+  headless host runs (marked in the [command reference](../reference/commands.md)) or `export`; plugin actions,
+  `template.brand` and footage import on create are refused before anything starts. Runs are kept in
+  `~/Library/Application Support/BashCut/Batch/Runs-headless` (the last 10 finished), never in the app's batch
+  window; `batch status [--batch ID] [--wait S]` and `batch cancel` read them from another shell. Presets are the
+  same user store as the app's.
+- **`project create`** runs as a one-shot with the app closed: it makes the project folder (in `--directory` or the
+  app's projects folder) and prints `{project, rev}` without opening it.
 - **App-only commands** fail with `host_unsupported`; open the project in BashCut and run them there. More commands
   move to the headless host as #756 lands.
 - Media paths outside the project folder resolve against the app's agent workspace setting, read from its defaults.
@@ -1220,8 +1235,9 @@ bashcut batch run --preset "Captions draft" --inputs ~/Movies/shoot,~/Movies/old
   kept; a relative `projectsFolder` or kept input is saved absolute, resolved against the file's folder or `--base`,
   so the preset runs the same from the batch window); `--get N` returns one and `--remove N` deletes it.
   `batch run --preset N --inputs A,B` runs one on new inputs.
-- **The app must stay open.** Batches run inside the running BashCut, through the same command handlers as the CLI;
-  there are no headless runs without the app. `batch run`, `batch cancel` and `batch presets` are not held by the
+- **In the app or headless.** Batches sent to the app run inside the running BashCut, through the same command
+  handlers as the CLI. With the app closed, `bashcut --offline batch …` runs them headless (see
+  [Offline reads](#offline-reads)), in a separate run store the app does not show. In the app, `batch run`, `batch cancel` and `batch presets` are not held by the
   read-after-switch rule, so the agent that started a batch can still cancel it while its items open.
 - **The batch window** (File ▸ Batch…, `ui action open batch`, or a tool card's **Run on › Many projects /
   files…**, which adds that tool as the first step) builds, saves and runs the same pipeline: inputs, steps (＋ Add

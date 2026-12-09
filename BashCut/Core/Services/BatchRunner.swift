@@ -109,11 +109,10 @@ public final class BatchRunner {
 
     // MARK: Running
 
-    /// Adds a run of `items`, waiting for approval or ready to start, and returns its ID.
-    public func add(_ pipeline: BatchPipeline, items: [BatchItemSource], awaitingApproval: Bool) -> String {
-        let id = "batch-" + UUID().uuidString.prefix(8).lowercased()
-        runs.append(BatchRunStatus(id: id, pipeline: pipeline, items: items,
-                                   state: awaitingApproval ? .awaitingApproval : .waiting))
+    /// Adds a run of `items`, waiting for approval or ready to start, and returns its ID (`id`, else a new one).
+    public func add(_ pipeline: BatchPipeline, items: [BatchItemSource], awaitingApproval: Bool,
+                    id: String = BatchRunStatus.newID()) -> String {
+        runs.append(BatchRunStatus(id: id, pipeline: pipeline, items: items, state: awaitingApproval ? .awaitingApproval : .waiting))
         let finished = runs.filter(\.state.isFinished)
         if finished.count > Self.historyLimit {
             let dropped = Set(finished.prefix(finished.count - Self.historyLimit).map(\.id))
@@ -314,6 +313,7 @@ public final class BatchRunner {
             updateItem(id, item) { status in
                 status.state = Task.isCancelled ? .cancelled : .failed
                 status.error = BatchMessages.text(BatchMessages.openFailed, error.localizedDescription)
+                status.errorCategory = RPCFailure.from(error).category.rawValue
                 status.finishedAt = Date()
                 for step in status.steps.indices where !done.contains(step) { status.steps[step].state = .skipped }
             }

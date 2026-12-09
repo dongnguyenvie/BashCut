@@ -132,6 +132,8 @@ public struct BatchItemStatus: Sendable, Equatable, Codable {
     /// The step running now (0-based), or nil.
     public var currentStep: Int?
     public var error: String?
+    /// Why opening or creating the item's project failed (`file_conflict` when another session has it open).
+    public var errorCategory: String?
     /// When the item's last run started and ended, for the batch's time estimate.
     public var startedAt: Date?
     public var finishedAt: Date?
@@ -148,6 +150,7 @@ public struct BatchItemStatus: Sendable, Equatable, Codable {
             "name": .string(source.name), "input": .string(source.url.path), "kind": .string(source.kind.rawValue),
             "state": .string(state.rawValue), "project": project.map { .string($0.path) } ?? .null,
             "step": currentStep.map { .integer($0 + 1) } ?? .null, "error": error.map(JSONValue.string) ?? .null,
+            "errorCategory": errorCategory.map(JSONValue.string) ?? .null,
             "outputs": .array(outputs.map(JSONValue.string)), "steps": .array(steps.map(\.json)),
         ])
     }
@@ -166,6 +169,9 @@ public struct BatchRunStatus: Sendable, Equatable, Codable {
     /// Items run at once.
     public var concurrency: Int
     public var error: String?
+
+    /// A new run ID.
+    public static func newID() -> String { "batch-" + UUID().uuidString.prefix(8).lowercased() }
 
     public init(id: String, pipeline: BatchPipeline, items: [BatchItemSource], state: BatchState, createdAt: Date = Date()) {
         self.id = id

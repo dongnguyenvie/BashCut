@@ -397,19 +397,6 @@ extension ProjectDocument {
             operation, label: label, author: author, baseRevision: baseRevision, coalescingKey: coalescingKey, note: note)
     }
 
-    /// The first picture clip on an empty timeline sets the canvas shape, in the same undo step as the clip.
-    func withFirstClipCanvas(
-        _ operation: EditOperation, label: String, author: Author
-    ) -> (EditOperation, ProjectSetup.Canvas?) {
-        guard author != .external, project.canvasFromFirstClip, !project.hasPictureClip,
-            let next = try? project.applying(operation).project,
-            let format = project.formatForFirstClip(in: next)
-        else { return (operation, nil) }
-        DebugLog.write(.edit, "first clip sets the canvas to \(format.canvas.rawValue) \(format.width)x\(format.height)")
-        let ops: [EditOperation] = [operation, .setFormat(width: format.width, height: format.height)]
-        return (.group(label: label, author: author, ops: ops), format.canvas)
-    }
-
     func dryRunEdit(_ operation: EditOperation, author: Author, baseRevision: Int) throws -> JSONValue {
         try ensureEditable(author: author)
         return try session.dryRunEdit(operation, baseRevision: baseRevision)

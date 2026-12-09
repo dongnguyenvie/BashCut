@@ -19,7 +19,6 @@ extension ProjectDocument {
         registerCapabilityCommands()
         registerDialogCommands()
         registerDialogs()
-        registerImportCommands()
         registerProxyCommands()
         registerMediaAnalysisCommands()
         registerMediaDescriptionCommands()
