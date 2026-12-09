@@ -69,8 +69,8 @@ public struct ItemProperty: Sendable {
         + backdropProperties + pictureProperties
 }
 
-extension ColorGrade {
-    public static let summaries = [
+public extension ColorGrade {
+    static let summaries = [
         "exposure": "Exposure in stops (0 = unchanged)",
         "contrast": "Contrast multiplier (1 = unchanged)",
         "saturation": "Saturation multiplier (0 = black and white, 1 = unchanged)",

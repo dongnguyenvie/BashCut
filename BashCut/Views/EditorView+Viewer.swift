@@ -1,5 +1,5 @@
-import AVKit
 import AppKit
+import AVKit
 import BashCutAutomation
 import BashCutDocument
 import BashCutEngine

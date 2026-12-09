@@ -4,10 +4,10 @@ import Foundation
 
 /// Plugin views and composition (plugin API 8): `view.render`/`view.event` requests for a plugin's panel, and raw
 /// capability calls one plugin makes to another (`plugins.invoke`).
-extension CapabilityService {
+public extension CapabilityService {
     /// Sends a `view.render` or `view.event` request to a ready session plugin, with its option values and a host
     /// channel. The protocol is in docs/guides/plugins.md (Views).
-    public func view(
+    func view(
         _ method: String, params: [String: JSONValue], plugin: InstalledPlugin, host: PluginHostChannel
     ) async throws -> JSONValue {
         let state = availability(plugin)
@@ -24,7 +24,7 @@ extension CapabilityService {
     /// Runs `capability` on its resolved provider with `params` as given and returns the plugin's result unchanged.
     /// The request gets the provider's option values and a fresh `outputDirectory` under `outputRoot` for files; the
     /// callee gets no host channel, so invocations cannot loop.
-    public func invoke(
+    func invoke(
         _ capability: String, provider: String?, params: [String: JSONValue], projectRoot: URL?, outputRoot: URL,
         progress: PluginProgressHandler? = nil
     ) async throws -> JSONValue {

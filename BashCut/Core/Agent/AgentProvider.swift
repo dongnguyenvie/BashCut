@@ -1,5 +1,5 @@
-import BashCutProject
 import BashCutPlugin
+import BashCutProject
 import Foundation
 
 /// Stable provider identifier, used for preferences and per-project session bookmarks.
@@ -82,13 +82,13 @@ public protocol AgentProvider: Sendable {
     func commandLine(for request: AgentLaunchRequest) throws -> AgentCommandLine
 }
 
-extension AgentProvider {
-    public var isAgent: Bool { true }
-    public var environmentAllowlist: [String] { [] }
-    public var environment: [String: String] { [:] }
-    public var sessionFolder: String? { nil }
-    public var matchesWorkspaceSessions: Bool { false }
-    public var newlineAfterPaste: [UInt8]? { nil }
+public extension AgentProvider {
+    var isAgent: Bool { true }
+    var environmentAllowlist: [String] { [] }
+    var environment: [String: String] { [:] }
+    var sessionFolder: String? { nil }
+    var matchesWorkspaceSessions: Bool { false }
+    var newlineAfterPaste: [UInt8]? { nil }
 }
 
 public enum AgentProviders {

@@ -71,7 +71,7 @@ public enum AudioSync {
         return samples.withUnsafeBufferPointer { buffer in
             (0..<(samples.count / hop)).map { index in
                 var square: Float = 0
-                vDSP_measqv(buffer.baseAddress! + index * hop, 1, &square, vDSP_Length(hop))
+                if let base = buffer.baseAddress { vDSP_measqv(base + index * hop, 1, &square, vDSP_Length(hop)) }
                 // Samples are ±1 floats; scale to 16-bit units so quiet rooms keep their shape above the +1 floor.
                 return log(Double(square).squareRoot() * 32_768 + 1)
             }
@@ -117,7 +117,8 @@ public enum AudioSync {
         var product = 0.0
         a.values.withUnsafeBufferPointer { left in
             b.values.withUnsafeBufferPointer { right in
-                vDSP_dotprD(left.baseAddress! + start, 1, right.baseAddress! + start + lag, 1, &product, vDSP_Length(count))
+                guard let leftBase = left.baseAddress, let rightBase = right.baseAddress else { return }
+                vDSP_dotprD(leftBase + start, 1, rightBase + start + lag, 1, &product, vDSP_Length(count))
             }
         }
         let n = Double(count)

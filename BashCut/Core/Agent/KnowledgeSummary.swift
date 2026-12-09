@@ -140,10 +140,10 @@ public struct KnowledgeSummary: Sendable, Equatable {
     }
 }
 
-extension AgentKnowledgeStore {
+public extension AgentKnowledgeStore {
     /// The summary of both scopes. A file that cannot be read is reported in `errors` and skipped, so the rest of
     /// the knowledge still reaches the agent.
-    public func summary() -> KnowledgeSummary {
+    func summary() -> KnowledgeSummary {
         var summary = KnowledgeSummary()
         let scopes: [KnowledgeScope] = project == nil ? [.user] : [.project, .user]
         var lessons: [KnowledgeLesson] = []

@@ -1,9 +1,9 @@
 import AVFoundation
+@testable import BashCutEngine
 import BashCutProject
 import BashCutTestSupport
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 /// AVFoundation's offline audio mixer deadlocks inside `copyNextSampleBuffer` on compressed sound scaled past about 8×,
 /// which hung every export and mix measurement of a 16× time-lapse; cancelling that job then crashed the app.

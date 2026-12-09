@@ -1,8 +1,8 @@
 import BashCutAutomation
 import BashCutDocument
-import BashCutProject
 import BashCutPlugin
 import BashCutPlugins
+import BashCutProject
 import Foundation
 
 /// An install asked for while another was in progress, shown when it ends.

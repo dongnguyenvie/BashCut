@@ -1,0 +1,1 @@
+- **Lint**: SwiftLint now checks the written conventions (`force_unwrapping`, `extension_access_modifier`, `sorted_imports`, `fatal_error_message`); `.swift-format` is gone, SwiftLint being the only formatter-lint authority. Fixed the violations: access control moved onto extensions, imports sorted, force unwraps replaced (tests are exempt from `force_unwrapping`). (#697)

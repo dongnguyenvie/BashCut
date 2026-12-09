@@ -1,7 +1,7 @@
-import Foundation
-import Testing
 @testable import BashCutImport
 @testable import BashCutProject
+import Foundation
+import Testing
 
 @Test("Legacy EDL imports cuts, picture borrowing, transforms and sections")
 func importsLegacyEDL() throws {

@@ -31,8 +31,8 @@ public struct ProjectChangeSet: Sendable, Equatable {
     }
 }
 
-extension Project {
-    public func changes(from before: Project) -> ProjectChangeSet {
+public extension Project {
+    func changes(from before: Project) -> ProjectChangeSet {
         let ignoredProjectKeys: Set<String> = ["media", "tracks", "rev"]
         let projectKeys = Set(storage.keys).union(before.storage.keys).filter {
             !ignoredProjectKeys.contains($0) && storage[$0] != before.storage[$0]
@@ -57,7 +57,7 @@ extension Project {
             items: itemChanges(from: before))
     }
 
-    public func itemChanges(from before: Project) -> [ProjectItemChange] {
+    func itemChanges(from before: Project) -> [ProjectItemChange] {
         typealias Located = (trackID: String, trackName: String, item: Item)
         func index(_ project: Project) -> [String: Located] {
             var result: [String: Located] = [:]

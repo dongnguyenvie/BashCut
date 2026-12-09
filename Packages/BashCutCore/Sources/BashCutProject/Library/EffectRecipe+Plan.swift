@@ -37,22 +37,22 @@ public struct EffectReverseNeeded: Error, Sendable, Equatable {
     }
 }
 
-extension Media {
+public extension Media {
     /// Where a reversed copy of this media's frames `[sourceIn, sourceIn + frames)` goes: `reversed/` in the project,
     /// named after the original file so the clip still reads as it.
-    public func reversedPath(sourceIn: Int, frames: Int) -> String {
+    func reversedPath(sourceIn: Int, frames: Int) -> String {
         let stem = URL(fileURLWithPath: path).deletingPathExtension().lastPathComponent
         let safe = String(stem.map { $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" ? $0 : "-" }.prefix(60))
         return "reversed/\(safe.isEmpty ? id : safe)-reversed-\(sourceIn)-\(frames).mov"
     }
 }
 
-extension Project {
+public extension Project {
     /// The plan that applies `recipe` to the item `itemID` as one edit, and the ID of the item that got the effect
     /// (a new one when a range split the clip). Steps run in order, each on the clip as the steps before left it, so
     /// positions scale with the length a speed step gave it. Sounds and text a recipe placed for the same item before
     /// are replaced. Throws `EffectReverseNeeded` when a reversed copy still has to be rendered.
-    public func effectRecipePlan(
+    func effectRecipePlan(
         _ recipe: EffectRecipe, to itemID: String, _ application: EffectApplication = EffectApplication()
     ) throws -> (planner: LayerPlanner, itemID: String) {
         let steps = try recipe.resolvedSteps(application.values)

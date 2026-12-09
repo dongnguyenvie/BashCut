@@ -163,9 +163,9 @@ public struct PluginHookCapability: CapabilityAdapter {
     }
 }
 
-extension CapabilityService {
+public extension CapabilityService {
     /// Runs an action or hook on one named plugin (no provider resolution: contributions belong to their plugin).
-    public func runContribution<Adapter: CapabilityAdapter>(
+    func runContribution<Adapter: CapabilityAdapter>(
         _ adapter: Adapter, plugin: InstalledPlugin, contributionID: String,
         progress: PluginProgressHandler? = nil, host: PluginHostChannel? = nil
     ) async throws -> Adapter.Output {

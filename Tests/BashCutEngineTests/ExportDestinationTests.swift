@@ -1,7 +1,7 @@
-import Foundation
-import BashCutTestSupport
-import Testing
 @testable import BashCutEngine
+import BashCutTestSupport
+import Foundation
+import Testing
 
 struct ExportDestinationTests {
     @Test("Staging cleanup removes writer sidecars while preserving the published movie")

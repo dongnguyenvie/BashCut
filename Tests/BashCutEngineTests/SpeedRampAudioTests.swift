@@ -1,9 +1,9 @@
 import AVFoundation
+@testable import BashCutEngine
 import BashCutProject
 import BashCutTestSupport
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 struct SpeedRampAudioTests {
     @Test("Ramped PCM remains continuous and audible at rate boundaries", arguments: SpeedCurve.presets.map(\.id), [true, false])

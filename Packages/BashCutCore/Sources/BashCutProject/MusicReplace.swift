@@ -14,9 +14,9 @@ public struct MusicReplacement {
     public let shortened: Bool
 }
 
-extension Project {
+public extension Project {
     /// Clips on audio layers with the music role, in timeline order.
-    public var musicBedItems: [(item: Item, track: Track)] {
+    var musicBedItems: [(item: Item, track: Track)] {
         tracks.filter { $0.kind == TrackKind.audio && $0.role == TrackRole.music }
             .flatMap { track in track.items.map { ($0, track) } }
             .sorted { $0.item.at < $1.item.at }
@@ -26,7 +26,7 @@ extension Project {
     /// covers the bed's span (from its first clip's start to its last clip's end), repeating back to back when
     /// `loop` and shorter than the span, with the first clip's `volumeDb`, `fadeIn` and `muted` and the last clip's
     /// `fadeOut`. Throws when there is no bed.
-    public func musicReplacePlan(_ sound: Media, fromSeconds: Double = 0, loop: Bool = true) throws -> MusicReplacement {
+    func musicReplacePlan(_ sound: Media, fromSeconds: Double = 0, loop: Bool = true) throws -> MusicReplacement {
         guard sound.kind == "audio" else { throw ProjectError.invalid("The new music must be an audio file") }
         let bed = musicBedItems
         guard let first = bed.first, let start = bed.map(\.item.at).min(), let end = bed.map(\.item.end).max() else {

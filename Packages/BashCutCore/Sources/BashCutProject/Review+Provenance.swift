@@ -15,9 +15,9 @@ public enum SourceHash {
     }
 }
 
-extension Project {
+public extension Project {
     /// Media whose content key review needs: what captions and the beat grid were made from.
-    public var sourceKeyedMedia: Set<String> {
+    var sourceKeyedMedia: Set<String> {
         var ids = Set(tracks.flatMap(\.items).compactMap { item in
             item["generatedBy"]?.object["sourceKey"] == nil ? nil : item["captionMedia"]?.string
         })

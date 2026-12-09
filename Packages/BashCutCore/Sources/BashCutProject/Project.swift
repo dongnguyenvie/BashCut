@@ -16,10 +16,10 @@ public struct FrameRate: Sendable, Equatable {
     }
 }
 
-extension Project {
+public extension Project {
     /// Returns an ephemeral preview copy with color adjustments and LUT references bypassed.
     /// Timing, identities, unknown fields and the stored project remain unchanged.
-    public func withoutColorEffects() -> Project {
+    func withoutColorEffects() -> Project {
         var copy = self
         var tracks = copy.tracks
         for trackIndex in tracks.indices {
@@ -442,15 +442,15 @@ public enum TrackRole {
     public static let known = [main, overlay, adjustment, captions, titles, dialogue, voiceover, music, sfx]
 }
 
-extension Project {
-    public func track(id: String) -> Track? { tracks.first { $0.id == id } }
+public extension Project {
+    func track(id: String) -> Track? { tracks.first { $0.id == id } }
 
     /// The first track with `role` (and `kind`, when given) in stacking order, back to front.
-    public func track(role: String, kind: String? = nil) -> Track? {
+    func track(role: String, kind: String? = nil) -> Track? {
         tracks.first { $0.role == role && (kind == nil || $0.kind == kind) }
     }
 
-    public func requireTrack(role: String, kind: String? = nil) throws -> Track {
+    func requireTrack(role: String, kind: String? = nil) throws -> Track {
         guard let track = track(role: role, kind: kind) else {
             throw ProjectError.invalid("Add a \(role) track first")
         }
@@ -458,14 +458,14 @@ extension Project {
     }
 
     /// Magnetic tracks append after their last item; other tracks place at the playhead.
-    public func insertionFrame(trackID: String, playhead: Int) -> Int {
+    func insertionFrame(trackID: String, playhead: Int) -> Int {
         guard let track = track(id: trackID), track.magnetic else { return playhead }
         return track.items.map(\.end).max() ?? 0
     }
 
     /// Operations that place `media` on a track, spilling onto a free layer when the range is occupied.
     /// Video with sound on a video track also gets a reciprocal linked item on a dialogue layer.
-    public func placementOperations(
+    func placementOperations(
         media: Media, trackID: String, at frame: Int, duration: Int, itemID: String = UUID().uuidString
     ) throws -> [EditOperation] {
         var planner = LayerPlanner(self)

@@ -103,10 +103,10 @@ public enum WireOperations {
 
 // Socket lines are read with `JSONValue(parsing:)` (JSONSerialization) instead of `Decodable`, which tries every
 // scalar type for every value: same values, several times faster on large answers such as `project get`.
-extension RPCRequest {
+public extension RPCRequest {
     /// A request line, with the same fields the `Decodable` form requires: jsonrpc, id, method and params; token
     /// optional.
-    public static func parse(_ data: Data) throws -> RPCRequest {
+    static func parse(_ data: Data) throws -> RPCRequest {
         guard case .object(let fields)? = try? JSONValue(parsing: data), fields["jsonrpc"]?.string != nil,
             let id = fields["id"], let method = fields["method"]?.string, case .object(let params)? = fields["params"]
         else { throw RPCFailure(-32600, "Invalid JSON-RPC request") }
@@ -120,9 +120,9 @@ extension RPCRequest {
     }
 }
 
-extension RPCResponse {
+public extension RPCResponse {
     /// A response line: jsonrpc and id, an optional result (null is none) and an optional error {code, message, data}.
-    public static func parse(_ data: Data) throws -> RPCResponse {
+    static func parse(_ data: Data) throws -> RPCResponse {
         guard case .object(let fields)? = try? JSONValue(parsing: data), fields["jsonrpc"]?.string != nil,
             let id = fields["id"]
         else { throw RPCFailure(-32700, "Malformed response from BashCut") }

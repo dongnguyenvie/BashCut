@@ -1,9 +1,9 @@
+@testable import BashCutEngine
 import BashCutProject
-import CoreImage
 import BashCutTestSupport
+import CoreImage
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 struct CaptionRasterTests {
     private static let presets = ["bold-outline", "cinematic-serif", "keyword-sticker", "place-card", "hook-title", "chapter-card"]

@@ -38,13 +38,13 @@ public struct PluginCloneRange: Codable, Sendable, Equatable {
     }
 }
 
-extension PluginProvider {
+public extension PluginProvider {
     /// `count` takes capped to `maxTakes` (#410).
-    public func takes(_ count: Int) -> Int { min(count, maxTakes ?? count) }
+    func takes(_ count: Int) -> Int { min(count, maxTakes ?? count) }
 
     /// The reference range this provider clones from, or nil when it does not clone: its `clone`, else 3–8 s when it
     /// only says `clones: true` (#532).
-    public var cloneRange: PluginCloneRange? {
+    var cloneRange: PluginCloneRange? {
         guard capability == "voice.synthesize" else { return nil }
         if let clone { return clone }
         return clones == true ? .standard : nil

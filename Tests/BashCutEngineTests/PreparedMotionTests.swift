@@ -1,9 +1,9 @@
+@testable import BashCutEngine
 import BashCutProject
-import CoreGraphics
 import BashCutTestSupport
+import CoreGraphics
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 struct PreparedMotionTests {
     @Test("Prepared interpolation preserves all easing modes, shifted keys and random-access boundaries",

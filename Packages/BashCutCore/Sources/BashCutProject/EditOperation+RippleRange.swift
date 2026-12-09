@@ -193,11 +193,11 @@ extension Project {
     }
 }
 
-extension Item {
+fileprivate extension Item {
     /// The item with only the words whose middle passes `keep` (frames from its start), later ones moved by `delta`
     /// from `shiftFrom`, and its text made of the kept words. Items without matching word timings come back as they
     /// are; nil when every word went.
-    fileprivate func keepingWords(
+    func keepingWords(
         shiftingFrom shiftFrom: Int = .max, by delta: Int = 0, _ keep: (Int) -> Bool
     ) -> Item? {
         guard case .array(let list) = fields["words"], list.count == CaptionWords.tokens(text).count else { return self }

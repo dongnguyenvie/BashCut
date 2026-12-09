@@ -76,7 +76,7 @@ public enum SkillMarkdown {
     }
 }
 
-extension AgentKnowledgeStore {
+public extension AgentKnowledgeStore {
     /// Whether `name` would be taken as a skill name (`skillName`), for checking a field while it is typed.
-    public static func isValidSkillName(_ name: String) -> Bool { (try? skillName(name)) != nil }
+    static func isValidSkillName(_ name: String) -> Bool { (try? skillName(name)) != nil }
 }

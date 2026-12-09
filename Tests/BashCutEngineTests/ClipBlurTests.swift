@@ -1,7 +1,7 @@
 import AVFoundation
-import CoreImage
 import BashCutProject
 import CoreGraphics
+import CoreImage
 import Foundation
 import ImageIO
 import Testing

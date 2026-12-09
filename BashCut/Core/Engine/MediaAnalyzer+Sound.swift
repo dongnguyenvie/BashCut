@@ -93,7 +93,8 @@ extension MediaAnalyzer {
             let length = CMBlockBufferGetDataLength(buffer)
             var data = Data(count: length)
             let status = data.withUnsafeMutableBytes { bytes in
-                CMBlockBufferCopyDataBytes(buffer, atOffset: 0, dataLength: length, destination: bytes.baseAddress!)
+                guard let base = bytes.baseAddress else { return OSStatus(kCMBlockBufferBadPointerParameterErr) }
+                return CMBlockBufferCopyDataBytes(buffer, atOffset: 0, dataLength: length, destination: base)
             }
             guard status == kCMBlockBufferNoErr else { throw ProjectError.invalid("Cannot read the sound") }
             data.withUnsafeBytes { meter.add($0.bindMemory(to: Float.self)) }

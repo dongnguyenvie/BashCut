@@ -51,7 +51,8 @@ public enum LoudnessMeter {
             for channel in channels {
                 var value: Float = 0
                 channel.withUnsafeBufferPointer { buffer in
-                    vDSP_maxmgv(buffer.baseAddress! + start, 1, &value, vDSP_Length(end - start))
+                    guard let base = buffer.baseAddress else { return }
+                    vDSP_maxmgv(base + start, 1, &value, vDSP_Length(end - start))
                 }
                 peak = max(peak, value)
             }
@@ -94,7 +95,8 @@ public enum LoudnessMeter {
             for channel in channels {
                 var square: Float = 0
                 channel.withUnsafeBufferPointer { buffer in
-                    vDSP_measqv(buffer.baseAddress! + start, 1, &square, vDSP_Length(window))
+                    guard let base = buffer.baseAddress else { return }
+                    vDSP_measqv(base + start, 1, &square, vDSP_Length(window))
                 }
                 total += Double(square)
             }

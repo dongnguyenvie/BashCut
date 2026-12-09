@@ -25,7 +25,8 @@ public enum ChangeDigest {
             "added": .array(newTracks.keys.filter { oldTracks[$0] == nil }.sorted().map(JSONValue.string)),
             "removed": .array(oldTracks.keys.filter { newTracks[$0] == nil }.sorted().map(JSONValue.string)),
             "modified": .array(newTracks.keys.filter { id in
-                oldTracks[id].map { trackFields($0) != trackFields(newTracks[id]!) } ?? false
+                guard let old = oldTracks[id], let new = newTracks[id] else { return false }
+                return trackFields(old) != trackFields(new)
             }.sorted().map(JSONValue.string)),
         ]
         let skip: Set<String> = ["tracks", "rev"]

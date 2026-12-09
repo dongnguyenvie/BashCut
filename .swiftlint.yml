@@ -19,6 +19,14 @@ disabled_rules:
   - opening_brace
   - statement_position
   - large_tuple
+# Conventions from docs/specs/08-conventions.md that no default rule checks.
+opt_in_rules:
+  - force_unwrapping
+  - extension_access_modifier
+  - sorted_imports
+  - fatal_error_message
+# discouraged_optional_boolean is left off on purpose: `Bool?` is the "not set" third state in manifests, wire
+# arguments and partial updates (nil keeps the current value, unknown stays unknown), not a missing false.
 line_length: 150
 function_body_length: 100
 type_body_length: 350

@@ -33,7 +33,8 @@ func decode(_ path: String, sampleRate: Double, maximumChannels: Int) async thro
         let length = CMBlockBufferGetDataLength(block)
         var chunk = [Float](repeating: 0, count: length / MemoryLayout<Float>.size)
         chunk.withUnsafeMutableBytes { raw in
-            _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: raw.baseAddress!)
+            guard let base = raw.baseAddress else { return }
+            _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: base)
         }
         interleaved += chunk
     }

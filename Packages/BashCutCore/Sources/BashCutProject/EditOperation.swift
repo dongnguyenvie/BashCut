@@ -59,8 +59,8 @@ public struct EditResult: Sendable {
     public var changed = true
 }
 
-extension Project {
-    public func applying(_ operation: EditOperation, baseRevision: Int? = nil) throws -> EditResult {
+public extension Project {
+    func applying(_ operation: EditOperation, baseRevision: Int? = nil) throws -> EditResult {
         try validate()
         if let baseRevision, baseRevision != revision {
             throw ProjectError.staleRevision(expected: baseRevision, actual: revision)

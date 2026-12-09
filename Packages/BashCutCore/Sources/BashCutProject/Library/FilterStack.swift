@@ -54,16 +54,16 @@ public struct FilterStack: Sendable, Equatable {
     static func isLUTFile(_ path: String) -> Bool { path.lowercased().hasSuffix(".cube") }
 }
 
-extension Project {
+public extension Project {
     /// The project LUT made from a library .cube with this SHA-256 (`ColorLUT.libraryHashField`), so using a look
     /// again reuses it instead of adding a copy.
-    public func libraryLUT(sha256: String) -> ColorLUT? {
+    func libraryLUT(sha256: String) -> ColorLUT? {
         colorLUTs.first { $0[ColorLUT.libraryHashField]?.string == sha256 }
     }
 
     /// The plan that places `stack` as the adjustment `item` (its range set by the caller), on `trackID` or the first
     /// adjustment layer: one edit that also adds `lut` (a stack's LUT, new or already in the project) when needed.
-    public func filterStackPlacePlan(
+    func filterStackPlacePlan(
         _ stack: FilterStack, lut: ColorLUT? = nil, item: Item, on trackID: String? = nil
     ) throws -> LayerPlanner {
         var planner = LayerPlanner(self)
@@ -76,7 +76,7 @@ extension Project {
 
     /// The plan that grades the clip or adjustment `itemID` with `stack`, replacing its grade: one edit that also
     /// adds `lut` when needed.
-    public func filterStackApplyPlan(_ stack: FilterStack, lut: ColorLUT? = nil, to itemID: String) throws -> LayerPlanner {
+    func filterStackApplyPlan(_ stack: FilterStack, lut: ColorLUT? = nil, to itemID: String) throws -> LayerPlanner {
         guard tracks.contains(where: { $0.items.contains { $0.id == itemID } }) else {
             throw ProjectError.invalid("Unknown item \(itemID)")
         }
@@ -87,15 +87,15 @@ extension Project {
     }
 }
 
-extension ColorLUT {
+public extension ColorLUT {
     /// The field that keeps the SHA-256 of the library .cube a LUT was copied from.
-    public static let libraryHashField = "sha256"
+    static let libraryHashField = "sha256"
     /// The field naming the library item (`scope:id`) a LUT was copied from.
-    public static let libraryItemField = "libraryItem"
+    static let libraryItemField = "libraryItem"
 }
 
-extension LayerPlanner {
-    fileprivate mutating func addLUTIfNeeded(_ lut: ColorLUT?) throws {
+fileprivate extension LayerPlanner {
+    mutating func addLUTIfNeeded(_ lut: ColorLUT?) throws {
         guard let lut, !project.colorLUTs.contains(where: { $0.id == lut.id }) else { return }
         try add([.addColorLUT(lut)])
     }

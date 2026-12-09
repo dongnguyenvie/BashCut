@@ -1,5 +1,5 @@
-import Testing
 @testable import BashCutProject
+import Testing
 
 @Test("Transitions require an adjacent video cut and are undoable")
 func transitionEditing() throws {

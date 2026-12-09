@@ -1,7 +1,7 @@
-import BashCutDocument
-import BashCutProject
 import BashCutAutomation
+import BashCutDocument
 import BashCutEngine
+import BashCutProject
 import SwiftUI
 
 struct InspectorView: View {
@@ -386,7 +386,7 @@ extension InspectorView {
     }
 }
 
-extension InspectorView {
+fileprivate extension InspectorView {
     /// The hold of a Music layer that sets none: 2.5 s in frames (#630).
-    fileprivate var holdDefault: Double { (MusicDucking.defaultMinGapSeconds * document.project.fps.value).rounded() }
+    var holdDefault: Double { (MusicDucking.defaultMinGapSeconds * document.project.fps.value).rounded() }
 }

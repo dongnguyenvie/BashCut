@@ -139,19 +139,19 @@ private final class LockedText: @unchecked Sendable {
     var value: String { lock.withLock { String(bytes: data, encoding: .utf8) ?? "" } }
 }
 
-extension SourceTranscript {
+public extension SourceTranscript {
     /// The transcript cache key of `url`: its content key.
-    public static func cacheKey(for url: URL) throws -> String {
+    static func cacheKey(for url: URL) throws -> String {
         try ProjectCache.contentKey(for: url, namespace: "media-transcript-v\(version)")
     }
 }
 
-extension MediaConverter {
+public extension MediaConverter {
     /// Keeps the transcript when media moves to its converted copy: the copy has the same sound and frame times, so
     /// the stored transcript of `source` is stored again under `copy`'s key (transcripts are kept by file content,
     /// and the copy is another file). Returns whether there was one to carry.
     @discardableResult
-    public static func carryTranscript(from source: URL, to copy: URL, projectRoot: URL) throws -> Bool {
+    static func carryTranscript(from source: URL, to copy: URL, projectRoot: URL) throws -> Bool {
         guard let record = ProjectCache.record(
                 SourceTranscript.self, .transcripts, key: try SourceTranscript.cacheKey(for: source), projectRoot: projectRoot),
             record.version == SourceTranscript.version

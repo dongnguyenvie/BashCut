@@ -3,11 +3,11 @@ import BashCutAudioAnalysis
 import BashCutDocument
 import BashCutEngine
 import BashCutPlugin
+@testable import BashCutPlugins
 import BashCutProject
 import BashCutTestSupport
 import Foundation
 import Testing
-@testable import BashCutPlugins
 
 private actor NativeLoudnessProbe: LoudnessAnalyzing {
     private(set) var paths: [URL] = []

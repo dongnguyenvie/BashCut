@@ -1,9 +1,9 @@
+@testable import BashCutEngine
 import BashCutProject
-import CoreImage
 import BashCutTestSupport
+import CoreImage
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 struct ColorFilterTests {
     private let image = CIImage(color: CIColor(red: 0.2, green: 0.4, blue: 0.6)).cropped(to: CGRect(x: 0, y: 0, width: 16, height: 16))

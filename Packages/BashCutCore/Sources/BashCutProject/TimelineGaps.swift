@@ -1,8 +1,8 @@
 import Foundation
 
-extension Track {
+public extension Track {
     /// Empty ranges between the start of the timeline and the last item, in timeline order.
-    public var gaps: [Range<Int>] {
+    var gaps: [Range<Int>] {
         var result: [Range<Int>] = []
         var cursor = 0
         for item in items.sorted(by: { $0.at < $1.at }) {

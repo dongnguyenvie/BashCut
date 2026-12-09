@@ -69,10 +69,10 @@ public struct KnowledgeFilter: Sendable, Equatable {
     }
 }
 
-extension AgentKnowledgeStore {
+public extension AgentKnowledgeStore {
     /// Changes whenever a knowledge file of either scope is written, so an open window can reload what agents or
     /// people changed on disk.
-    public func signature() -> String {
+    func signature() -> String {
         let names = ["lessons.json", "prefs.json", "facts.json", "proposals.json", "history.jsonl", Self.splitFile]
         var parts: [String] = []
         for scope in KnowledgeScope.allCases {

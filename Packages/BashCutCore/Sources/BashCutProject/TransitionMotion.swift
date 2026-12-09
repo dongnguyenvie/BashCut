@@ -163,7 +163,8 @@ public struct TransitionMotion: Sendable, Equatable {
     /// `motion` when given, else the built-in row of `kind`, else a dissolve.
     public static func resolved(kind: String, motion: JSONValue?) -> TransitionMotion {
         if let motion, let parsed = try? TransitionMotion(json: motion) { return parsed }
-        return builtIns[kind] ?? builtIns["dissolve"]!
+        if let known = builtIns[kind] ?? builtIns["dissolve"] { return known }
+        preconditionFailure("the built-in transition table always has a dissolve")
     }
 
     public init(json: JSONValue) throws {

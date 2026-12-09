@@ -21,10 +21,10 @@ public protocol CapabilityAdapter: Sendable {
     var optionOverrides: [String: JSONValue] { get }
 }
 
-extension CapabilityAdapter {
-    public var outputRoot: URL? { nil }
-    public var optionOverrides: [String: JSONValue] { [:] }
-    public func validate() throws {}
+public extension CapabilityAdapter {
+    var outputRoot: URL? { nil }
+    var optionOverrides: [String: JSONValue] { [:] }
+    func validate() throws {}
 }
 
 /// What an adapter knows while it reads a result.
@@ -128,10 +128,10 @@ extension CapabilityService {
     }
 }
 
-extension CapabilityService {
+public extension CapabilityService {
     /// Sends one `agent.chat` request (plugin API 4) with the plugin's option values and a host channel for the
     /// plugin's events and command calls. The chat protocol is in docs/specs/11-chat-agents.md.
-    public func chat(
+    func chat(
         _ params: [String: JSONValue], using resolved: ResolvedPluginProvider, host: PluginHostChannel?
     ) async throws -> JSONValue {
         if preparesPluginFolders { PluginFolders.prepare(resolved.plugin.id) }
@@ -151,7 +151,7 @@ extension CapabilityService {
 
     /// Sends one `agent.terminal` request (plugin API 5) with the plugin's option values: op `launch` builds a dock
     /// terminal's command line, op `session` finds the session to resume (docs/specs/12-terminal-agents.md).
-    public func terminal(_ params: [String: JSONValue], using resolved: ResolvedPluginProvider) async throws -> JSONValue {
+    func terminal(_ params: [String: JSONValue], using resolved: ResolvedPluginProvider) async throws -> JSONValue {
         if preparesPluginFolders { PluginFolders.prepare(resolved.plugin.id) }
         var fields = params
         if fields["options"] == nil, let optionValues {

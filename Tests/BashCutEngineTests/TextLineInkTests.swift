@@ -1,9 +1,9 @@
+@testable import BashCutEngine
 import BashCutProject
 import CoreGraphics
 import CoreText
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 /// Stacked lines never draw into each other, whatever the preset's line height: uppercase Vietnamese marks (the dot
 /// below "Ự", the circumflex and tone of "Ế") and a larger emphasis line get the room their ink needs.

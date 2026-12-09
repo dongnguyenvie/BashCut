@@ -1,8 +1,8 @@
+@testable import BashCutEngine
 import BashCutProject
 import CoreGraphics
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 /// P2-B3: the Transitions panel's moving previews and the Filters panel's looks on the viewer's frame.
 struct PanelPreviewTests {
@@ -260,9 +260,9 @@ struct PanelPreviewTests {
     }
 }
 
-extension TransitionPreviewStore {
+fileprivate extension TransitionPreviewStore {
     /// `prune(keeping: [])` only while `key` renders, in one step on the actor.
-    fileprivate func pruneWhileRendering(_ key: String) -> [URL]? {
+    func pruneWhileRendering(_ key: String) -> [URL]? {
         running[key] == nil ? nil : prune(keeping: [])
     }
 }

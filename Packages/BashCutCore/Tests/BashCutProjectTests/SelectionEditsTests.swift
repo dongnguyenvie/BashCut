@@ -1,6 +1,6 @@
+@testable import BashCutProject
 import BashCutProjectFixtures
 import Testing
-@testable import BashCutProject
 
 struct SelectionEditsTests {
     /// Three 30-frame clips on an overlay layer at 0, 60 and 120, plus the two main-track clips.

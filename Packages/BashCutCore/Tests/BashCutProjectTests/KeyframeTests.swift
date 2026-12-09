@@ -1,6 +1,6 @@
+@testable import BashCutProject
 import Foundation
 import Testing
-@testable import BashCutProject
 
 struct KeyframeTests {
     private func project(keyframes: JSONValue? = nil, fields: [String: JSONValue] = [:]) throws -> Project {

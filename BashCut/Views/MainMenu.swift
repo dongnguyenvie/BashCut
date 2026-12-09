@@ -482,9 +482,9 @@ struct AppLinks {
     }
 }
 
-extension MainMenu {
+fileprivate extension MainMenu {
     /// Play / Pause, then J/K/L.
-    fileprivate func addPlayItems(to menu: NSMenu) {
+    func addPlayItems(to menu: NSMenu) {
         // One item for both viewers: the source viewer's action while it is shown, else the timeline's.
         menu.addItem(item(.togglePlayback, or: .sourceTogglePlayback, String(localized: "Play / Pause")))
         menu.addItem(item(.shuttleBack, String(localized: "Play Backwards")))

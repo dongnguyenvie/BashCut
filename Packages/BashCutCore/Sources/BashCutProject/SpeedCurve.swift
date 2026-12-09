@@ -139,13 +139,13 @@ public struct SpeedCurve: Sendable, Equatable {
     }
 }
 
-extension Item {
+public extension Item {
     /// The item's speed ramp, if it has a valid one.
-    public var speedCurve: SpeedCurve? { fields["speedCurve"].flatMap { try? SpeedCurve(json: $0) } }
+    var speedCurve: SpeedCurve? { fields["speedCurve"].flatMap { try? SpeedCurve(json: $0) } }
 
     /// Timeline frames into the clip where the source is `seconds` past its start (the inverse of
     /// `sourceSeconds(afterFrames:fps:)` inside the clip), not rounded.
-    public func timelineFrames(atSourceSeconds seconds: Double, fps: FrameRate) -> Double {
+    func timelineFrames(atSourceSeconds seconds: Double, fps: FrameRate) -> Double {
         guard let curve = speedCurve, duration > 0 else { return seconds / speed * fps.value }
         let clipSeconds = Double(duration) / fps.value
         let target = seconds / clipSeconds
@@ -158,7 +158,7 @@ extension Item {
     }
 
     /// Source seconds from the clip's source start to `frames` timeline frames into the clip.
-    public func sourceSeconds(afterFrames frames: Int, fps: FrameRate) -> Double {
+    func sourceSeconds(afterFrames frames: Int, fps: FrameRate) -> Double {
         let seconds = Double(frames) / fps.value
         guard let curve = speedCurve, duration > 0 else { return seconds * speed }
         let clipSeconds = Double(duration) / fps.value
@@ -170,10 +170,10 @@ extension Item {
     }
 }
 
-extension Item {
+public extension Item {
     /// The source frame of `media` the clip shows `frames` timeline frames into it (clamped to the clip and the
     /// media): what a freeze frame there holds (`clip freeze`, an effect's `freeze` step).
-    public func sourceFrame(at frames: Int, media: Media, fps: FrameRate) -> Int {
+    func sourceFrame(at frames: Int, media: Media, fps: FrameRate) -> Int {
         let local = min(max(0, frames), max(0, duration - 1))
         let elapsed = sourceSeconds(afterFrames: local, fps: fps)
         return min(max(0, media.frames - 1), sourceIn + Int((elapsed * media.fps.value).rounded(.down)))
@@ -181,7 +181,7 @@ extension Item {
 
     /// Where the freeze frame `freezeFrame` falls along the clip, as a fraction 0–1 of its length (nil when it is
     /// not frozen): the inverse of `sourceFrame(at:)` for a constant speed.
-    public func freezePosition(media: Media, fps: FrameRate) -> Double? {
+    func freezePosition(media: Media, fps: FrameRate) -> Double? {
         guard let frozen = fields["freezeFrame"]?.int else { return nil }
         let consumed = sourceSeconds(afterFrames: max(1, duration - 1), fps: fps) * media.fps.value
         guard consumed > 0 else { return 0 }

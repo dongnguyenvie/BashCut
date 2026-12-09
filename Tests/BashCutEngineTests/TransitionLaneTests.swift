@@ -1,9 +1,9 @@
 import AVFoundation
+@testable import BashCutEngine
 import BashCutProject
 import BashCutTestSupport
 import CoreGraphics
 import Testing
-@testable import BashCutEngine
 
 struct TransitionLaneTests {
     private func project(clips: Int, easing: String? = nil) throws -> Project {

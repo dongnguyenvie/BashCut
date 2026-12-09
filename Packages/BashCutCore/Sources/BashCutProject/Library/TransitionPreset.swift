@@ -102,9 +102,9 @@ public struct TransitionPreset: Sendable, Equatable {
     }
 }
 
-extension Project {
+public extension Project {
     /// The cut beside the video clip `itemID`: before it, or else after it.
-    public func videoCut(beside itemID: String) -> (from: Item, to: Item)? {
+    func videoCut(beside itemID: String) -> (from: Item, to: Item)? {
         for track in tracks where track.kind == "video" {
             let items = track.items.sorted { ($0.at, $0.id) < ($1.at, $1.id) }
             guard let index = items.firstIndex(where: { $0.id == itemID }) else { continue }
@@ -119,7 +119,7 @@ extension Project {
     }
 
     /// The sound effect a preset placed for the transition `transitionID`, with its media.
-    public func transitionSound(for transitionID: String) -> (item: Item, media: Media)? {
+    func transitionSound(for transitionID: String) -> (item: Item, media: Media)? {
         for track in tracks where track.kind == "audio" {
             for item in track.items where item[TransitionPreset.soundField]?.string == transitionID {
                 if let media = media.first(where: { $0.id == item.mediaID }) { return (item, media) }
@@ -132,7 +132,7 @@ extension Project {
     /// with `sound` (audio media, new or already in the project), a sound effect from the cut (moved by
     /// `sfxOffset`, never before frame 0, at `sfxVolumeDb`) on an SFX layer (added when the project has none). It
     /// replaces a sound an earlier preset placed at this cut.
-    public func transitionPresetPlan(_ preset: TransitionPreset, at itemID: String, sound: Media? = nil) throws -> LayerPlanner {
+    func transitionPresetPlan(_ preset: TransitionPreset, at itemID: String, sound: Media? = nil) throws -> LayerPlanner {
         guard TimelineTransition.renderedKinds.contains(preset.kind) || preset.motion != nil else {
             throw ProjectError.invalid("The transition kind \(preset.kind) is not built in: give params.motion")
         }

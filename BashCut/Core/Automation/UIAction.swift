@@ -6,7 +6,7 @@ public struct UIShortcut: Sendable, Hashable, CustomStringConvertible {
         case command = "cmd", shift, option = "opt", control = "ctrl"
 
         public static func < (lhs: Self, rhs: Self) -> Bool {
-            allCases.firstIndex(of: lhs)! < allCases.firstIndex(of: rhs)!
+            (allCases.firstIndex(of: lhs) ?? 0) < (allCases.firstIndex(of: rhs) ?? 0)
         }
     }
 

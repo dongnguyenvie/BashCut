@@ -29,8 +29,8 @@ import Observation
     func itemFinished(_ run: BatchRunStatus)
 }
 
-extension BatchHost {
-    public func itemFinished(_ run: BatchRunStatus) {}
+public extension BatchHost {
+    func itemFinished(_ run: BatchRunStatus) {}
 }
 
 /// Runs batch pipelines (P2-C1): each item becomes a project (decision D4), opened in the editor, and every step runs

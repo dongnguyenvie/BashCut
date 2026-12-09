@@ -1,12 +1,12 @@
 import Foundation
 
-extension TimelineTranscript {
+public extension TimelineTranscript {
     /// Words of stored source transcripts as they are heard on the timeline now (P0-A2): every word of a media whose
     /// middle falls inside a clip that plays it (audio clips, the sound of a video clip; muted clips and freeze
     /// frames left out), at timeline frames through that clip's trim and speed. Unlike caption words they follow
     /// the clips, and they keep the provider's confidence, speaker, event and no-speech probability.
     /// `from`/`to` keep the words that overlap that frame span; `media` keeps one media.
-    public static func heardWordsJSON(
+    static func heardWordsJSON(
         _ project: Project, transcripts: [String: SourceTranscript], from: Int = 0, to: Int? = nil,
         media: String? = nil
     ) -> JSONValue {

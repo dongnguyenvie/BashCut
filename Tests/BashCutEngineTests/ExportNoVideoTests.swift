@@ -1,9 +1,9 @@
 import AVFoundation
+@testable import BashCutEngine
 import BashCutProject
 import BashCutTestSupport
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 /// A timeline without a single video clip used to abort the app: AVAssetReaderVideoCompositionOutput raises an
 /// Objective-C exception for an empty track list.

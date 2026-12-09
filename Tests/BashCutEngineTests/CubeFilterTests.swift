@@ -1,8 +1,8 @@
-import CoreImage
+@testable import BashCutEngine
 import BashCutTestSupport
+import CoreImage
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 struct CubeFilterTests {
     private func lut(dimension: Int = 2, domain: Bool = false) throws -> CubeLUT {

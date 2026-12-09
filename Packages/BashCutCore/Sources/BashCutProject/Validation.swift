@@ -12,9 +12,9 @@ public enum ProjectError: Error, LocalizedError, Equatable {
     }
 }
 
-extension Project {
+public extension Project {
     // Validation stays centralized so every edit, save and import enforces the same invariants.
-    public func validate() throws {
+    func validate() throws {
         guard !isKnownValid else { return }
         func require(_ valid: Bool, _ message: String) throws {
             guard valid else { throw ProjectError.invalid(message) }
@@ -108,9 +108,9 @@ extension Project {
     }
 }
 
-extension Project {
+fileprivate extension Project {
     /// `output.presets` (#441): at most 8 known export presets.
-    fileprivate func validateOutputSettings() throws {
+    func validateOutputSettings() throws {
         guard let value = self["output"] else { return }
         guard case .object(let output) = value else { throw ProjectError.invalid("output: expected object") }
         if let targets = output["targets"], targets != .null {
@@ -131,7 +131,7 @@ extension Project {
         }
     }
 
-    fileprivate func validateAudioSettings() throws {
+    func validateAudioSettings() throws {
         guard let value = self["audio"] else { return }
         guard case .object(let audio) = value else {
             throw ProjectError.invalid("audio: expected object")
@@ -158,8 +158,8 @@ extension Project {
     }
 }
 
-extension Track {
-    fileprivate func validateDuckingProperties() throws {
+fileprivate extension Track {
+    func validateDuckingProperties() throws {
         let keys = ["duckUnderSpeechDb", "duckingEnabled", "duckAttackFrames", "duckReleaseFrames", "duckMinGapFrames"]
         if keys.contains(where: { self[$0] != nil }), kind != "audio" || role != "music" {
             throw ProjectError.invalid("track.\(id): ducking is only valid on Music audio tracks")
@@ -392,8 +392,8 @@ struct VideoCuts {
     }
 }
 
-extension Item {
-    fileprivate func validateKeyframes(on track: Track) throws {
+fileprivate extension Item {
+    func validateKeyframes(on track: Track) throws {
         guard let keyframes = fields["keyframes"] else { return }
         let motion: ItemMotion
         do { motion = try ItemMotion(json: keyframes) } catch {
@@ -406,7 +406,7 @@ extension Item {
         }
     }
 
-    fileprivate func validateRenderProperties() throws {
+    func validateRenderProperties() throws {
         if let value = fields["in"], value.int == nil {
             throw ProjectError.invalid("item.\(id).in: expected integer source frame")
         }
@@ -428,9 +428,9 @@ extension Item {
     }
 }
 
-extension Project {
+fileprivate extension Project {
     /// Project-level switches that must be booleans when present.
-    fileprivate func validateProjectFlags() throws {
+    func validateProjectFlags() throws {
         for key in ["clipFill", "canvasFromFirstClip"] {
             if let value = self[key], value.bool == nil { throw ProjectError.invalid("\(key): expected boolean") }
         }

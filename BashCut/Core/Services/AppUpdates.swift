@@ -86,7 +86,7 @@ public struct AppUpdateChecker: Sendable {
         self.session = session
     }
 
-    public var latestURL: URL { URL(string: "https://api.github.com/repos/\(repository)/releases/latest")! }
+    public var latestURL: URL { URL(string: "https://api.github.com/repos/\(repository)/releases/latest") ?? URL(fileURLWithPath: "/") }
 
     /// The latest published release; nil when the repository has none yet.
     public func latest() async throws -> AppRelease? {

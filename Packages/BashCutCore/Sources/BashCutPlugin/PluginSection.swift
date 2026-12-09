@@ -48,10 +48,10 @@ public struct PluginSection<Item>: Identifiable {
     }
 }
 
-extension PluginAvailability {
+public extension PluginAvailability {
     /// Whether the plugin needs the user: not trusted, changed, made for another BashCut, or (when ready) missing a
     /// dependency. Turned off is the user's choice, not a problem.
-    public func needsAttention(health: PluginHealth?) -> Bool {
+    func needsAttention(health: PluginHealth?) -> Bool {
         switch self {
         case .ready: health?.state == .degraded
         case .disabled: false
@@ -60,9 +60,9 @@ extension PluginAvailability {
     }
 }
 
-extension PluginRegistryEntry {
+public extension PluginRegistryEntry {
     /// True when the entry matches a search text, provides `capability` and is in `category` (nil matches any).
-    public func matches(_ query: String, capability: String?, category: PluginCategory?) -> Bool {
+    func matches(_ query: String, capability: String?, category: PluginCategory?) -> Bool {
         matches(query) && (capability.map { (capabilities ?? []).contains($0) } ?? true)
             && (category.map { pluginCategory == $0 } ?? true)
     }

@@ -143,9 +143,9 @@ public struct GeneratedImages: Sendable {
     public let provenance: PluginProvenance
 }
 
-extension CapabilityService {
+public extension CapabilityService {
     /// Every scene of a batch in one request to one provider.
-    public func generateImages(
+    func generateImages(
         _ request: ImageGenerationCapability, preferredProvider: String?, projectRoot: URL
     ) async throws -> GeneratedImages {
         try await run(request, preferredProvider: preferredProvider, projectRoot: projectRoot)

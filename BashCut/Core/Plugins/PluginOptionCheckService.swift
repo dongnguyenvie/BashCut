@@ -3,12 +3,12 @@ import BashCutProject
 import Foundation
 
 /// Option checks (`options.check`): a plugin says whether a secret works before Settings saves it.
-extension CapabilityService {
+public extension CapabilityService {
     /// Asks a ready plugin whether `value` is right for its `secret` option `option` before Settings saves it
     /// (`options.check`, host feature `options.check`). `options` are the plugin's current values with this one
     /// replaced, so a plugin can check the key against the chosen service. A plugin that cannot answer, or answers
     /// something else, gives `nil`.
-    public func checkOption(
+    func checkOption(
         _ option: String, value: String, options: [String: JSONValue], plugin: InstalledPlugin
     ) async -> PluginOptionCheck? {
         guard availability(plugin) == .ready else { return nil }

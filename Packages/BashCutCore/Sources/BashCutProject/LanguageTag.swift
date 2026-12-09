@@ -1,9 +1,9 @@
 import Foundation
 
-extension Project {
+public extension Project {
     /// Whether `tag` is shaped like a BCP 47 language tag a project's `contentLanguage` takes: a 2–3 letter language,
     /// then subtags of 1–8 ASCII letters or digits after hyphens (`vi`, `en-US`, `zh-Hant-TW`).
-    public static func isLanguageTag(_ tag: String) -> Bool {
+    static func isLanguageTag(_ tag: String) -> Bool {
         let parts = tag.split(separator: "-", omittingEmptySubsequences: false)
         return parts.enumerated().allSatisfy { index, part in
             guard part.allSatisfy(\.isASCII) else { return false }

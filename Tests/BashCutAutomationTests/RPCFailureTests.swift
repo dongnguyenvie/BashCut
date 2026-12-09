@@ -1,5 +1,5 @@
-import Foundation
 import BashCutProject
+import Foundation
 import Testing
 
 @testable import BashCutAutomation

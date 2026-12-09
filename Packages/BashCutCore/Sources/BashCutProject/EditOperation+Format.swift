@@ -54,9 +54,9 @@ extension Project {
     }
 }
 
-extension ProjectSetup.Canvas {
+public extension ProjectSetup.Canvas {
     /// Width and height of this canvas with `shortSide` pixels on its short side (16:9 for portrait and landscape).
-    public func dimensions(shortSide: Int) -> (width: Int, height: Int) {
+    func dimensions(shortSide: Int) -> (width: Int, height: Int) {
         let long = shortSide * 16 / 9
         switch self {
         case .portrait: return (shortSide, long)
@@ -66,9 +66,9 @@ extension ProjectSetup.Canvas {
     }
 }
 
-extension ProjectSetup.Canvas {
+public extension ProjectSetup.Canvas {
     /// The canvas a picture of this size fits: square within 5%, else landscape or portrait.
-    public init(width: Int, height: Int) {
+    init(width: Int, height: Int) {
         let ratio = Double(width) / Double(max(1, height))
         self = abs(ratio - 1) < 0.05 ? .square : (ratio > 1 ? .landscape : .portrait)
     }

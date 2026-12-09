@@ -1,7 +1,7 @@
+@testable import BashCutProject
 import BashCutProjectFixtures
 import Foundation
 import Testing
-@testable import BashCutProject
 
 /// #357 follow-ups: a block move on the magnetic layer, multi-edit patches and the pasteboard clipboard.
 struct SelectionFollowUpTests {

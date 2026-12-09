@@ -242,10 +242,10 @@ enum CodexProjects {
     }
 }
 
-extension AgentFolderTrust {
+public extension AgentFolderTrust {
     /// Whether trusting `parent` makes Claude Code trust `folder` too: `parent` is above it and no repository root
     /// is in between (Claude Code stops looking at the root).
-    public static func parent(_ parent: URL, covers folder: URL) -> Bool {
+    static func parent(_ parent: URL, covers folder: URL) -> Bool {
         let parentPath = resolved(parent).path
         return resolved(folder).path != parentPath && claudeCandidates(folder).contains(parentPath)
     }
