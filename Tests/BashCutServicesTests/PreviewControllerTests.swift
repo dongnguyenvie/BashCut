@@ -52,14 +52,12 @@ struct PreviewControllerTests {
         return try base.applying(.insert(track: base.requireTrack(role: TrackRole.captions).id, item: caption)).project
     }
 
-    /// Polls `condition` until it holds, for up to 30 s: player items take seconds to become ready while the parallel
-    /// run saturates the machine (the old 4 s bound failed there). Returns as soon as it holds.
+    /// Returns as soon as `condition` holds: player items take seconds to become ready while the parallel run
+    /// saturates the machine (the old 4 s and 30 s bounds failed there), so only a hang fails it.
     private func waitUntil(
         _ condition: @MainActor () async -> Bool, sourceLocation: SourceLocation = #_sourceLocation
     ) async throws {
-        let deadline = ContinuousClock.now + .seconds(30)
-        while !(await condition()), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(await condition(), sourceLocation: sourceLocation)
+        #expect(try await TestWait.until(condition), sourceLocation: sourceLocation)
     }
 
     @Test("J and L speed up in their own direction and start at 1x from a stop or the other way")

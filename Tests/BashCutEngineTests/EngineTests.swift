@@ -60,10 +60,8 @@ struct EngineTests {
         player.isMuted = true
         player.play()
         defer { player.pause() }
-        let deadline = ContinuousClock.now + .seconds(5)
-        while item.status == .unknown, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        // Ends when the item leaves .unknown; a loaded parallel run can take tens of seconds to get there (#727).
+        _ = try await TestWait.until { item.status != .unknown }
         #expect(item.status == .readyToPlay, "Player failed: \(String(describing: item.error))")
     }
 
