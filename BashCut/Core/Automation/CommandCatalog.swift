@@ -403,8 +403,9 @@ extension CommandCatalog {
     public static let sessionCommands: Set<String> = [
         "captions.export", "captions.find", "context.get", "export.history", "media.digest", "media.inventory",
         "media.list", "media.resolve-range", "media.transcript", "project.credits", "project.data", "project.get",
-        "schema.get", "selects.list", "timeline.changes", "timeline.get", "transcript.words", "variants.diff",
-        "variants.list",
+        "review.coverage", "review.measure", "review.packet", "review.picture", "review.run", "review.shots",
+        "review.sync", "review.verify", "schema.get", "script.check", "selects.list", "timeline.changes",
+        "timeline.get", "transcript.words", "variants.diff", "variants.list",
     ]
 
     static func withHosts(_ spec: CommandSpec) -> CommandSpec {

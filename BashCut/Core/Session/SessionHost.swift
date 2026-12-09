@@ -1,4 +1,5 @@
 import BashCutAutomation
+import BashCutEngine
 import BashCutPlugins
 import BashCutProject
 import BashCutServices
@@ -121,4 +122,14 @@ public struct ApprovalOutcome: Sendable {
     /// `context.get` fields only the host knows: view state, busy editor, agent scope and permissions, knowledge and
     /// workflow. A headless host reports the view fields as null.
     func contextFields() async -> [String: JSONValue]
+    /// The timeline as the preview built it, for `review.sync --rendered`; nil when the host has no preview (the
+    /// session builds it then).
+    func previewBuild() async throws -> CompositionSnapshot?
+    /// Text contrast rows (`ReviewEdit.contrastRows`) measured against the picture behind them; nil when the host
+    /// cannot render stills (the review then has no text contrast).
+    func textContrast(_ rows: [JSONValue]) async throws -> [JSONValue]?
+    /// The path of a still window around `frame`, the proof `review.verify` shows; nil without a still renderer.
+    func reviewWindow(frame: Int, span: Int, step: Int) async -> String?
+    /// Contact sheets at every cut and title copied into a review packet folder; the names written.
+    func reviewSheets(to folder: URL) async -> [String]
 }

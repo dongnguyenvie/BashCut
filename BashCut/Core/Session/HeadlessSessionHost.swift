@@ -1,4 +1,5 @@
 import BashCutAutomation
+import BashCutEngine
 import BashCutPlugins
 import BashCutProject
 import Foundation
@@ -59,6 +60,16 @@ import Foundation
             ]),
         ]
     }
+
+    /// No preview: the session builds the timeline itself.
+    public func previewBuild() async throws -> CompositionSnapshot? { nil }
+
+    /// No still renderer headless (spec 15 §1): the review runs without text contrast, proof windows and sheets.
+    public func textContrast(_ rows: [JSONValue]) async throws -> [JSONValue]? { nil }
+
+    public func reviewWindow(frame: Int, span: Int, step: Int) async -> String? { nil }
+
+    public func reviewSheets(to folder: URL) async -> [String] { [] }
 
     private func ensureAgentsCanEdit(_ author: Author) throws {
         guard author.isAgent, !sessionSettings.agentsCanEdit else { return }

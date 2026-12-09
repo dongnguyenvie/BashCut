@@ -5,6 +5,7 @@ import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import Foundation
 
 extension ProjectDocument {
@@ -239,16 +240,9 @@ extension ProjectDocument {
         return item.id
     }
 
-    /// The current content key of a media file (`SourceHash.mediaNamespace`, P2-G6); nil when it cannot be read.
-    func sourceKey(_ mediaID: String) -> String? {
-        guard let (_, _, url) = try? capabilityMedia(mediaID) else { return nil }
-        return try? ProjectCache.contentKey(for: url, namespace: SourceHash.mediaNamespace)
-    }
+    func sourceKey(_ mediaID: String) -> String? { session.sourceKey(mediaID) }
 
-    /// Current content keys of the media review checks results against (P2-G6).
-    func sourceMediaKeys() -> [String: String] {
-        Dictionary(uniqueKeysWithValues: project.sourceKeyedMedia.compactMap { id in sourceKey(id).map { (id, $0) } })
-    }
+    func sourceMediaKeys() -> [String: String] { session.sourceMediaKeys() }
 
     /// A voice take's `provenance` (P2-H8): made by AI, by which provider, for which request and what it was charged.
     static func voiceTakeProvenance(_ asset: GeneratedPluginAsset) -> JSONValue {

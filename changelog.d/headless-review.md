@@ -1,0 +1,1 @@
+- **Review without the app.** `bashcut --offline` now runs `review run`, `review measure`, `review picture`, `review verify`, `review packet`, `review shots`, `review sync`, `review coverage` and `script check` through a headless BashCut session; text contrast, proof windows and contact sheets still need the app. (#756)

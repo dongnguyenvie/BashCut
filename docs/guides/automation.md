@@ -322,11 +322,12 @@ bashcut --offline --project ~/Movies/BashCut/Trip timeline get --format text
   and `"openIn": "app"` says the app has the project open. `media list` shows a proxy as `ready` when its file exists
   and never as `queued`. No lock is taken and nothing is written.
 - **Other session commands** (`context get`, `media list --analysis`, `media transcript`, `media resolve-range`,
-  `captions export`, …) run in a one-shot `bashcut-headless run` next to the CLI: it takes the project's lock (a
+  `captions export`, `review run`, `review measure`, `review packet`, …) run in a one-shot `bashcut-headless run` next to the CLI: it takes the project's lock (a
   project open in the app or another session is `file_conflict`), runs the command, waits for the jobs it started,
   saves an edit, releases the lock and prints the result. `context get` reports `host: "headless"` with null view
   fields. Agent edits and auto-approval follow the app's settings. Calls are logged to `audit-headless.jsonl` in
-  `~/Library/Application Support/BashCut`.
+  `~/Library/Application Support/BashCut`. Headless review has no text contrast, proof windows (`review verify`)
+  or contact sheets (`review packet`): those need the app.
 - **App-only commands** fail with `host_unsupported`; open the project in BashCut and run them there. More commands
   move to the headless host as #756 lands.
 - Media paths outside the project folder resolve against the app's agent workspace setting, read from its defaults.

@@ -10,10 +10,10 @@ import Foundation
 /// diff, cut facts, where words land against cuts, the hook, plan coverage, the checks to judge (the kit's generic
 /// ones and the plan's), a contact sheet of the cuts and titles, and what was measured. `strategy`: the brief (with
 /// what was inferred), the plan, the checks and what is missing. `process`: the run checklist, the run log and the
-/// timeline changes. Rebuilt per revision in the cache.
-extension ProjectDocument {
-    func reviewPacket(_ arguments: CommandArguments) async throws -> JSONValue {
-        guard let root = fileURL?.deletingLastPathComponent() else { throw RPCFailure(-32602, "Save the project first") }
+/// timeline changes. Rebuilt per revision in the cache; the contact sheets come from the host (none headless).
+extension ProjectSession {
+    public func reviewPacket(_ arguments: CommandArguments) async throws -> JSONValue {
+        guard let root = projectRoot else { throw RPCFailure(-32602, "Save the project first") }
         let point = arguments.optionalString("point") ?? "draft"
         let name = point == "draft" ? "r\(project.revision)" : "r\(project.revision)-\(point)"
         let folder = ProjectCache.url(.reviewPackets, projectRoot: root).appendingPathComponent(name, isDirectory: true)
@@ -57,7 +57,7 @@ extension ProjectDocument {
                 project, picture: reviewPicture, loudness: reviewLoudness, notMeasured: notMeasured)),
         ]
         var written = try ReviewEdit.writePacketFiles(files, to: folder)
-        written += await copySheets(to: folder)
+        written += await host?.reviewSheets(to: folder) ?? []
         try ReviewEdit.draftReadme(revision: project.revision)
             .write(to: folder.appendingPathComponent("README.md"), atomically: true, encoding: .utf8)
         return ReviewEdit.packetResult(
@@ -72,7 +72,7 @@ extension ProjectDocument {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         var missing = ReviewEdit.strategyMissing(project)
         var written = try ReviewEdit.writePacketFiles(ReviewEdit.strategyFiles(project), to: folder)
-        let sheets = project.duration > 0 ? await copySheets(to: folder) : []
+        let sheets = project.duration > 0 ? await host?.reviewSheets(to: folder) ?? [] : []
         if sheets.isEmpty { missing.append("story sheet (attach one: media frames --sheet of the planned shots)") }
         written += sheets
         try ReviewEdit.strategyReadme(revision: project.revision, missing: missing)
@@ -96,18 +96,5 @@ extension ProjectDocument {
         try ReviewEdit.processReadme(revision: project.revision)
             .write(to: folder.appendingPathComponent("README.md"), atomically: true, encoding: .utf8)
         return ReviewEdit.packetResult(folder, revision: project.revision, point: "process", files: written)
-    }
-
-    /// A contact sheet at every cut and title, copied in as `sheet-N.png`.
-    private func copySheets(to folder: URL) async -> [String] {
-        guard let sheet = try? await timelineSheet(CommandArguments(["cuts": .bool(true), "text": .bool(true)])) else { return [] }
-        var written: [String] = []
-        for (index, entry) in (sheet.object["sheets"]?.array ?? []).enumerated() {
-            guard let path = entry.object["path"]?.string else { continue }
-            let name = "sheet-\(index + 1).png"
-            try? FileManager.default.copyItem(at: URL(fileURLWithPath: path), to: folder.appendingPathComponent(name))
-            written.append(name)
-        }
-        return written
     }
 }

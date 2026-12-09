@@ -3,6 +3,7 @@ import BashCutEngine
 import BashCutProject
 import BashCutServices
 import BashCutStorage
+import BashCutTestSupport
 import Foundation
 import Testing
 
@@ -93,6 +94,47 @@ import Testing
         #expect(digest?["media"] == .array([]))
         #expect(FileManager.default.fileExists(atPath: folder.appendingPathComponent("analysis/digest.json").path))
         #expect(await call("export.history").result?.object["count"] == .integer(0))
+    }
+
+    @Test("Review reads run headless on generated media: run, measure, picture, shots, sync, coverage, packet")
+    func headlessReview() async throws {
+        let file = try projectFile()
+        let folder = file.deletingLastPathComponent()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try await FileManager.default.copyItem(at: TestFixtures.requireVideo(), to: folder.appendingPathComponent("clip.mp4"))
+        let media = Media(fields: [
+            "id": .string("m"), "path": .string("clip.mp4"), "fps": FrameRate().json, "frames": .integer(59),
+        ])
+        let project = try Project(name: "Session").applying(.group(label: "Fixture", author: .user, ops: [
+            .addMedia(media), .insert(track: "v1", item: Item(id: "clip", media: "m", at: 0, duration: 30)),
+        ])).project
+        try project.data().write(to: file)
+        let (session, host) = try await open(file)
+        defer { session.releaseLock(); withExtendedLifetime(host) {} }
+        session.registerCommands(on: session.registry)
+        let token = session.registry.issueToken(author: .claude)
+        func call(_ method: String, _ params: [String: JSONValue] = [:]) async -> RPCResponse {
+            await session.registry.handle(RPCRequest(method: method, params: params, token: token))
+        }
+        let review = await call("review.run", ["summary": .bool(true)])
+        #expect(review.error == nil)
+        #expect(review.result?.object["rev"] == .integer(session.project.revision))
+        #expect(review.result?.object["round"] == .integer(1))
+        #expect(await call("review.picture").error?.code == -32602)
+        let job = try #require(await call("review.measure", ["plugins": .bool(false)]).result?.object["job"]?.string)
+        let waited = try await session.waitForJobs([job], seconds: 60).object
+        #expect(waited["timedOut"] == .bool(false))
+        #expect(session.jobs.job(job)?.state == .completed)
+        let picture = await call("review.picture", ["samples": .bool(false)])
+        #expect(picture.error == nil)
+        #expect(await call("review.shots", ["summary": .bool(true)]).error == nil)
+        #expect(await call("review.sync").result?.object["wordSource"] != nil)
+        #expect(await call("review.coverage").error == nil)
+        #expect(await call("script.check", ["text": .string("Hello")]).result?.object["wordSource"] != nil)
+        let packet = await call("review.packet").result?.object
+        let path = try #require(packet?["path"]?.string)
+        #expect(FileManager.default.fileExists(atPath: URL(fileURLWithPath: path).appendingPathComponent("issues.json").path))
+        #expect(await call("review.verify", ["id": .string("missing")]).error != nil)
     }
 
     @Test("A second host on a locked project fails with file_conflict; closing the first frees it")
