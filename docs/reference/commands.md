@@ -2,7 +2,7 @@
 
 <!-- Generated from CommandCatalog by scripts/update-commands.sh. Do not edit by hand. -->
 
-Every automation command, 249 in all. Each is the same command on the CLI (`bashcut …`), as an
+Every automation command, 250 in all. Each is the same command on the CLI (`bashcut …`), as an
 MCP tool (`bashcut_<group>_<command>`, same parameter names as JSON-RPC) and over the socket. Modes and
 approval are explained in the [automation guide](../guides/automation.md#permission-modes).
 
@@ -985,6 +985,22 @@ Read every word on the caption layers in timeline order: index, text, at/end (fr
 - `media`: string. Only captions made from (or with heard, words of) this media ID
 - `heard`: boolean. Words of the source transcripts heard through the clips now
 
+### `bashcut transcript cut [--words <words>] [--ids <ids>] [--media <media>] [--pad <pad>] [--merge-gap <mergeGap>] [--label <label>] [--dry-run] [--why <why>] [--evidence <evidence>] --base-rev <baseRev>`
+
+Remove heard words (indices or ids from transcript.words --heard) from the timeline as one undoable edit: words next to each other in the heard list with at most mergeGap frames between them become one range, so the pause between them goes too; each range grows by pad frames on both sides but never into a word that stays, and ranges that then touch are joined. Every range is cut like timeline.cut-range on every layer (linked sound with its picture, music beds keep playing), last first, in one group. Word times come through each clip's trim and speed. Returns ranges [{from, to, frames, seconds, words, ids, text}], frames, words, and rev, duration, previousDuration and cutsInsideWord; dryRun returns the same ranges with timeline.apply's dry run instead of editing. Indices are only valid at the revision they were read at (baseRev); ids (media:word) stay valid and remove every place that word is heard. Only deletes words; there is no text diffing.
+
+- Mode: edit · Runs: immediately · MCP: `bashcut_transcript_cut`
+- `words`: string. Heard word indices, like 3,5,7-9
+- `ids`: string. Heard word ids (media:word), comma-separated
+- `media`: string. The media the indices were read for (transcript words --heard --media)
+- `pad`: integer, 0…300, default 2. Frames added on both sides of each range, stopping at kept words
+- `mergeGap`: integer, 0…100000. Longest pause, in frames, between neighboring chosen words that is cut with them. Default: half a second
+- `label`: string. Short description of the edit
+- `dryRun`: boolean, default false. Return the ranges and projected result without editing
+- `why`: string. Why this edit, in one sentence (up to 500 characters)
+- `evidence`: string. What it rests on, separated by ;
+- `baseRev`: integer, required, ≥ 0. Current project revision (rev of context.get or of your last edit), or "last": the revision as of your session's last command, still stale when anyone else changed the project since
+
 ## layers
 
 ### `bashcut layers add --kind <kind> [--role <role>] [--name <name>] --base-rev <baseRev>`
@@ -1097,9 +1113,9 @@ Set one keyframe like the Inspector's controls with keyframes on: property at a 
 - `remove`: boolean, default false. Remove the key at that frame
 - `baseRev`: integer, required, ≥ 0. Current project revision (rev of context.get or of your last edit), or "last": the revision as of your session's last command, still stale when anyone else changed the project since
 
-### `bashcut clip reframe [<item>] [--mode <mode>] [--subject <subject>] [--min-confidence <minConfidence>] [--anchor <anchor>] [--zoom <zoom>] [--gate <gate>] [--min-subject-share <minSubjectShare>] [--fallback <fallback>] [--drift <drift>] [--min-hold <minHold>] [--smooth <smooth>] [--step <step>] [--measure] [--provider <provider>] --base-rev <baseRev>`
+### `bashcut clip reframe [<item>] [--mode <mode>] [--subject <subject>] [--min-confidence <minConfidence>] [--anchor <anchor>] [--zoom <zoom>] [--gate <gate>] [--min-subject-share <minSubjectShare>] [--fallback <fallback>] [--drift <drift>] [--min-hold <minHold>] [--smooth <smooth>] [--step <step>] [--measure] [--subject-by-speaker] [--speakers <speakers>] [--spans <spans>] [--speaker-media <speakerMedia>] [--provider <provider>] --base-rev <baseRev>`
 
-Crop a clip or image to its subject from media.subjects face boxes: the clip fills the frame and pans (and tilts) so the subject's centre sits at anchor. mode locked holds one framing (the subject's median place), cut jumps to a new framing (hold keys) when the subject moves more than drift of the frame and the last framing held minHold seconds, follow keys pan and tilt at every sampled picture, averaged over smooth seconds. Boxes stored for the source the clip plays are used; missing ones are measured first with a vision.faces provider (every step source seconds) and stored. When fewer than minSubjectShare of the clip's pictures have a subject, or the framing keeps less than gate of the subject in view on average, it fits the whole picture instead (fallback fit) or changes nothing (fallback refuse); never a blind centre crop. The defaults are starting points, not verdicts: set them from the skill's ranges. One undo step (fill, transform, zoom/pan/tilt keys; other keys stay). Returns rev, applied (reframe or fit), reason, coverage {samples, subjectSamples, subjectShare, mean, min} (share of the subject box in view), segments [{frame (from the item's start), pan, tilt}], measured (whether boxes were measured now) and preview {path, rows} (source next to the edit at each framing and the least covered picture). A job.
+Crop a clip or image to its subject from media.subjects face boxes: the clip fills the frame and pans (and tilts) so the subject's centre sits at anchor. mode locked holds one framing (the subject's median place), cut jumps to a new framing (hold keys) when the subject moves more than drift of the frame and the last framing held minHold seconds, follow keys pan and tilt at every sampled picture, averaged over smooth seconds. Boxes stored for the source the clip plays are used; missing ones are measured first with a vision.faces provider (every step source seconds) and stored. When fewer than minSubjectShare of the clip's pictures have a subject, or the framing keeps less than gate of the subject in view on average, it fits the whole picture instead (fallback fit) or changes nothing (fallback refuse); never a blind centre crop. The defaults are starting points, not verdicts: set them from the skill's ranges. subjectBySpeaker frames whoever speaks: speakers maps each speaker to a box (A=left,B=right, a position from the left or an x share), turns come from spans or the speaker labels of heard transcript words; it cuts (hold keys) at each speaker change unless the framing before or the turn after would be shorter than minHold, and mode is not used. One undo step (fill, transform, zoom/pan/tilt keys; other keys stay). Returns rev, applied (reframe or fit), reason, coverage {samples, subjectSamples, subjectShare, mean, min} (share of the subject box in view), segments [{frame (from the item's start), pan, tilt, speaker (subjectBySpeaker)}], measured (whether boxes were measured now) and preview {path, rows} (source next to the edit at each framing and the least covered picture; null headless). A job.
 
 - Mode: edit · Runs: as a background job (`jobs wait` until it ends) · MCP: `bashcut_clip_reframe`
 - `item`: string. Video or image item ID; the selection by default
@@ -1116,6 +1132,10 @@ Crop a clip or image to its subject from media.subjects face boxes: the clip fil
 - `smooth`: number, 0…60. follow: seconds the path is averaged over (default 1)
 - `step`: number, 0.04…60. Source seconds between pictures when measuring (default 0.5)
 - `measure`: boolean. Measure the boxes again even when stored
+- `subjectBySpeaker`: boolean. Cut to whoever speaks (needs speakers)
+- `speakers`: string. subjectBySpeaker: speaker=subject, comma separated; subject is left, right, a position from the left (1, 2…) or an x share (0.7)
+- `spans`: string. subjectBySpeaker: turns as speaker:from-to in timeline frames, comma separated; the speaker labels of heard transcript words by default
+- `speakerMedia`: string. subjectBySpeaker: read speaker labels from this media's transcript only
 - `provider`: string. Provider ID overriding the project preference for one request
 - `baseRev`: integer, required, ≥ 0. Current project revision (rev of context.get or of your last edit), or "last": the revision as of your session's last command, still stale when anyone else changed the project since
 

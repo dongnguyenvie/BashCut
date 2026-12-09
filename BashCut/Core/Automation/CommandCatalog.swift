@@ -403,6 +403,7 @@ extension CommandCatalog {
     public static let sessionCommands: Set<String> = [
         "adjustment.add", "audio.measure", "audio.mix-measure", "beats.detect", "captions.export", "captions.find",
         "captions.generate", "captions.replace", "captions.style", "captions.words", "clip.backdrop", "clip.freeze",
+        "clip.reframe",
         "clip.keyframe", "clip.motion", "clip.reverse", "clip.speed", "clip.speed-curve", "clip.transition",
         "clip.volume", "context.get", "export.chapters", "export.history", "export.otio", "export.start", "export.status", "jobs.cancel",
         "jobs.status", "jobs.wait", "knowledge.claims", "knowledge.facts", "knowledge.get", "knowledge.history",
@@ -412,7 +413,8 @@ extension CommandCatalog {
         "project.data", "project.format", "project.get", "review.coverage", "review.measure", "review.packet", "review.picture",
         "review.run", "review.shots", "review.sync", "review.verify", "schema.get", "script.check", "selects.list",
         "text.line-style", "timeline.apply", "timeline.changes", "timeline.close-gap", "timeline.cut-range",
-        "timeline.get", "timeline.move", "timeline.move-items", "timeline.redo", "timeline.undo", "transcript.words",
+        "timeline.get", "timeline.move", "timeline.move-items", "timeline.redo", "timeline.undo", "transcript.cut",
+        "transcript.words",
         "variants.diff", "variants.list",
     ]
 

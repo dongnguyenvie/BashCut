@@ -18,7 +18,7 @@ extension ProjectDocument {
                         projectRoot: root)
                 }
                 // Kept per file content, for clip.reframe and review.layout's faceOverlap.
-                try document.storeSubjects(generated, url: sampling.mediaURL, root: root)
+                try document.session.storeSubjects(generated, url: sampling.mediaURL, root: root)
                 return generated
             }
         }

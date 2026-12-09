@@ -50,6 +50,38 @@ extension CommandCatalog {
                                  cli: .flag("heard")),
             ]),
         CommandSpec(
+            "transcript.cut", .edit,
+            "Remove heard words (indices or ids from transcript.words --heard) from the timeline as one undoable "
+                + "edit: words next to each other in the heard list with at most mergeGap frames between them become "
+                + "one range, so the pause between them goes too; each range grows by pad frames on both sides but "
+                + "never into a word that stays, and ranges that then touch are joined. Every range is cut like "
+                + "timeline.cut-range on every layer (linked sound with its picture, music beds keep playing), last "
+                + "first, in one group. Word times come through each clip's trim and speed. Returns ranges [{from, to, "
+                + "frames, seconds, words, ids, text}], frames, words, and rev, duration, previousDuration and "
+                + "cutsInsideWord; dryRun returns the same ranges with timeline.apply's dry run instead of editing. "
+                + "Indices are only valid at the revision they were read at (baseRev); ids (media:word) stay valid and "
+                + "remove every place that word is heard. Only deletes words; there is no text diffing.",
+            parameters: [
+                CommandParameter("words", .string, "Heard word indices, like 3,5,7-9", cli: .option("words")),
+                CommandParameter("ids", .string, "Heard word ids (media:word), comma-separated", cli: .option("ids")),
+                CommandParameter("media", .string,
+                                 "The media the indices were read for (transcript words --heard --media)",
+                                 cli: .option("media")),
+                CommandParameter("pad", .integer, "Frames added on both sides of each range, stopping at kept words",
+                                 default: .integer(2), minimum: 0, maximum: 300, cli: .option("pad")),
+                CommandParameter("mergeGap", .integer,
+                                 "Longest pause, in frames, between neighboring chosen words that is cut with them. "
+                                     + "Default: half a second", minimum: 0, maximum: 100_000,
+                                 cli: .option("merge-gap")),
+                CommandParameter("label", .string, "Short description of the edit", cli: .option("label")),
+                CommandParameter("dryRun", .boolean, "Return the ranges and projected result without editing",
+                                 default: .bool(false), cli: .flag("dry-run")),
+                CommandParameter("why", .string, "Why this edit, in one sentence (up to 500 characters)",
+                                 cli: .option("why")),
+                CommandParameter("evidence", .string, "What it rests on, separated by ;", cli: .option("evidence")),
+                baseRevision,
+            ]),
+        CommandSpec(
             "captions.import", .edit, "Import UTF-8 SubRip captions as one undoable edit.",
             parameters: [
                 CommandParameter("text", .string, "SubRip text (CLI: path to a .srt file)", required: true,
@@ -259,11 +291,15 @@ extension CommandCatalog {
             + "When fewer than minSubjectShare of the clip's pictures have a subject, or the framing keeps less than "
             + "gate of the subject in view on average, it fits the whole picture instead (fallback fit) or changes "
             + "nothing (fallback refuse); never a blind centre crop. The defaults are starting points, not verdicts: "
-            + "set them from the skill's ranges. One undo step (fill, transform, zoom/pan/tilt keys; other keys stay). "
+            + "set them from the skill's ranges. subjectBySpeaker frames whoever speaks: speakers maps each speaker "
+            + "to a box (A=left,B=right, a position from the left or an x share), turns come from spans or the "
+            + "speaker labels of heard transcript words; it cuts (hold keys) at each speaker change unless the "
+            + "framing before or the turn after would be shorter than minHold, and mode is not used. One undo step "
+            + "(fill, transform, zoom/pan/tilt keys; other keys stay). "
             + "Returns rev, applied (reframe or fit), reason, coverage {samples, subjectSamples, subjectShare, mean, "
-            + "min} (share of the subject box in view), segments [{frame (from the item's start), pan, tilt}], "
-            + "measured (whether boxes were measured now) and preview {path, rows} (source next to the edit at each "
-            + "framing and the least covered picture). A job.",
+            + "min} (share of the subject box in view), segments [{frame (from the item's start), pan, tilt, speaker "
+            + "(subjectBySpeaker)}], measured (whether boxes were measured now) and preview {path, rows} (source next "
+            + "to the edit at each framing and the least covered picture; null headless). A job.",
         parameters: [
             CommandParameter("item", .string, "Video or image item ID; the selection by default", cli: .positional),
             CommandParameter("mode", .string, "locked (default), cut or follow",
@@ -290,6 +326,14 @@ extension CommandCatalog {
             CommandParameter("step", .number, "Source seconds between pictures when measuring (default 0.5)",
                              range: 0.04...60, cli: .option("step")),
             CommandParameter("measure", .boolean, "Measure the boxes again even when stored", cli: .flag("measure")),
+            CommandParameter("subjectBySpeaker", .boolean, "Cut to whoever speaks (needs speakers)",
+                             cli: .flag("subject-by-speaker")),
+            CommandParameter("speakers", .string, "subjectBySpeaker: speaker=subject, comma separated; subject is "
+                             + "left, right, a position from the left (1, 2…) or an x share (0.7)", cli: .option("speakers")),
+            CommandParameter("spans", .string, "subjectBySpeaker: turns as speaker:from-to in timeline frames, comma "
+                             + "separated; the speaker labels of heard transcript words by default", cli: .option("spans")),
+            CommandParameter("speakerMedia", .string, "subjectBySpeaker: read speaker labels from this media's "
+                             + "transcript only", cli: .option("speaker-media")),
             provider,
             baseRevision,
         ],

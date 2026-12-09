@@ -29,7 +29,6 @@ extension ProjectDocument {
         registerBeatGridCommands()
         registerVisionCommands()
         registerImageCommands()
-        registerPictureCommands()
         registerSpeechRateCommands()
         registerVoiceCheckCommands()
         registerVoiceTakeCommands()

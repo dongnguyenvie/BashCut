@@ -5,7 +5,7 @@
 run`, `--offline` forwarding, `"openIn": "app"`, the project reads and the review reads exist (`plan.check` moves
 with `+PlanCut` in H2; headless review has no text contrast, proof windows or contact sheets, which need the app's
 still renderer), and so do jobs and export with the §5 approval policy (headless exports run no plugin export steps
-or loudness normalization until H2 wires plugins; §8). H2 (#757) exists: `bashcut-headless serve`, `bashcut-mcp --headless` and the shutdown rules, the edit handlers, capability jobs with a headless plugin service, and the knowledge and library reads; `skills.list`/`get`, `clip.reframe`, `project.*` edits, plan cuts, images and `media.import` still need the app. H3 (#758) exists: `bashcut-headless batch` (`HeadlessBatch`, `HeadlessBatchHost`) runs `batch.*` with one project session per item, a `Batch/Runs-headless` store and `batch.run`/`batch.retry` approval, `bashcut --offline batch …` and `project create` forward to it, and `media.import`, `project.format` and `export.chapters` moved into the session; plugin actions and `template.brand` steps still need the app. [Implementation status](../status/implementation.md) and the [automation
+or loudness normalization until H2 wires plugins; §8). H2 (#757) exists: `bashcut-headless serve`, `bashcut-mcp --headless` and the shutdown rules, the edit handlers, capability jobs with a headless plugin service, and the knowledge and library reads; `skills.list`/`get`, `project.*` edits, plan cuts, images and `media.import` still need the app. H3 (#758) exists: `bashcut-headless batch` (`HeadlessBatch`, `HeadlessBatchHost`) runs `batch.*` with one project session per item, a `Batch/Runs-headless` store and `batch.run`/`batch.retry` approval, `bashcut --offline batch …` and `project create` forward to it, and `media.import`, `project.format` and `export.chapters` moved into the session (`clip.reframe` followed with #785; its preview grid is app only); plugin actions and `template.brand` steps still need the app. [Implementation status](../status/implementation.md) and the [automation
 guide](../guides/automation.md) describe what exists.
 
 ## 1. Problem
@@ -113,7 +113,7 @@ packages, Engine and Automation. `AutomationController` and `AppServices` stay i
 
 ### 3.1 Which commands run headless
 
-There are 249 catalogued commands (105 read, 113 edit, 22 ui, 9 privileged by mode). Headless support grows by
+There are 250 catalogued commands (105 read, 114 edit, 22 ui, 9 privileged by mode). Headless support grows by
 phase:
 
 | Group | Headless | Phase |

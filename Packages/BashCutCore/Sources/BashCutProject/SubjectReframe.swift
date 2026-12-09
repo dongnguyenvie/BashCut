@@ -56,9 +56,15 @@ public enum SubjectReframe {
         public let frame: Int
         public let pan: Double
         public let tilt: Double
+        /// `subjectBySpeaker`: whose framing it is.
+        public var speaker: String?
 
         var json: JSONValue {
-            .object(["frame": .integer(frame), "pan": .number(rounded(pan, 10)), "tilt": .number(rounded(tilt, 10))])
+            var fields: [String: JSONValue] = [
+                "frame": .integer(frame), "pan": .number(rounded(pan, 10)), "tilt": .number(rounded(tilt, 10)),
+            ]
+            if let speaker { fields["speaker"] = .string(speaker) }
+            return .object(fields)
         }
     }
 
@@ -251,6 +257,7 @@ public enum SubjectReframe {
     /// Why the framing does not pass, or nil.
     static func failure(samples: Int, coverage: Coverage, options: Options) -> String? {
         if samples == 0 { return "No subject boxes are stored for the source this clip plays" }
+        if coverage.subjectSamples == 0 { return "No subject was found in the clip's pictures" }
         if coverage.subjectShare < options.minSubjectShare {
             return "A subject was found in \(percent(coverage.subjectShare)) of the pictures, under minSubjectShare "
                 + percent(options.minSubjectShare)
@@ -262,9 +269,10 @@ public enum SubjectReframe {
     }
 
     /// Plans the reframe of a video or image `item`; throws `Refused` when it falls short and the fallback is
-    /// `refuse`.
+    /// `refuse`. With `speakers`, the framing cuts to the speaker heard (hold keys) and `options.mode` is not used.
     public static func plan(
-        _ item: Item, media: Media, project: Project, subjects: MediaSubjects, options: Options
+        _ item: Item, media: Media, project: Project, subjects: MediaSubjects, options: Options,
+        speakers: SpeakerCut? = nil
     ) throws -> Plan {
         guard let width = media.width, let height = media.height, width > 0, height > 0, project.width > 0,
             project.height > 0
@@ -273,13 +281,22 @@ public enum SubjectReframe {
             sourceWidth: Double(width), sourceHeight: Double(height), canvasWidth: Double(project.width),
             canvasHeight: Double(project.height), fill: true)
         let rows = timeline(item, media: media, project: project, subjects: subjects)
-        let found = rows.compactMap { row in subjectBox(row.sample, options: options).map { (frame: row.frame, box: $0) } }
-        let crop = item["crop"]?.object ?? [:]
-        let targets = found.map { row in
-            let framing = framing(center: (row.box.centerX, row.box.centerY), placement: fill, options: options)
-            return Target(frame: row.frame, pan: framing.pan, tilt: framing.tilt, centerX: row.box.centerX, centerY: row.box.centerY)
+        let found: [(frame: Int, box: MediaSubjects.Box)]
+        let framings: Framings
+        if let speakers {
+            (framings, found) = try speakerFramings(
+                speakers, rows: rows, item: item, fill: fill, options: options, fps: project.fps.value)
+        } else {
+            found = rows.compactMap { row in subjectBox(row.sample, options: options).map { (frame: row.frame, box: $0) } }
+            let targets = found.map { row in
+                let framing = framing(center: (row.box.centerX, row.box.centerY), placement: fill, options: options)
+                return Target(
+                    frame: row.frame, pan: framing.pan, tilt: framing.tilt, centerX: row.box.centerX,
+                    centerY: row.box.centerY)
+            }
+            framings = Self.framings(targets, fill: fill, options: options, fps: project.fps.value)
         }
-        let framings = framings(targets, fill: fill, options: options, fps: project.fps.value)
+        let crop = item["crop"]?.object ?? [:]
         let shares = found.map { row in
             let framing = framings.at(row.frame)
             return (frame: row.frame,

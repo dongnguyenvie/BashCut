@@ -67,6 +67,8 @@ extension ProjectSession {
         registerTextLineCommands(&commands)
         registerBackdropCommands(&commands)
         registerItemTransitionCommands(&commands)
+        registerTranscriptCutCommands(&commands)
+        registerReframeCommands(&commands)
     }
 
     /// `timeline.cut-range`: one `rippleDeleteRange` over every layer (or `tracks`), with timeline.apply's dry run.

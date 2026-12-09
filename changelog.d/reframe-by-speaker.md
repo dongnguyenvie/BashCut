@@ -1,0 +1,1 @@
+- **Reframe to whoever speaks:** `clip reframe --subject-by-speaker --speakers host=left,guest=right` cuts the framing to the active speaker at each speaker change from transcript speaker labels (or passed `--spans`), holding each framing at least `--min-hold`; `clip reframe` now also runs headless.
