@@ -2,7 +2,7 @@
 
 <!-- Generated from CommandCatalog by scripts/update-commands.sh. Do not edit by hand. -->
 
-Every automation command, 249 in all. Each is the same command on the CLI (`bashcut …`), as an
+Every automation command, 250 in all. Each is the same command on the CLI (`bashcut …`), as an
 MCP tool (`bashcut_<group>_<command>`, same parameter names as JSON-RPC) and over the socket. Modes and
 approval are explained in the [automation guide](../guides/automation.md#permission-modes).
 
@@ -984,6 +984,22 @@ Read every word on the caption layers in timeline order: index, text, at/end (fr
 - `to`: integer, ≥ 0. Only words starting before this timeline frame
 - `media`: string. Only captions made from (or with heard, words of) this media ID
 - `heard`: boolean. Words of the source transcripts heard through the clips now
+
+### `bashcut transcript cut [--words <words>] [--ids <ids>] [--media <media>] [--pad <pad>] [--merge-gap <mergeGap>] [--label <label>] [--dry-run] [--why <why>] [--evidence <evidence>] --base-rev <baseRev>`
+
+Remove heard words (indices or ids from transcript.words --heard) from the timeline as one undoable edit: words next to each other in the heard list with at most mergeGap frames between them become one range, so the pause between them goes too; each range grows by pad frames on both sides but never into a word that stays, and ranges that then touch are joined. Every range is cut like timeline.cut-range on every layer (linked sound with its picture, music beds keep playing), last first, in one group. Word times come through each clip's trim and speed. Returns ranges [{from, to, frames, seconds, words, ids, text}], frames, words, and rev, duration, previousDuration and cutsInsideWord; dryRun returns the same ranges with timeline.apply's dry run instead of editing. Indices are only valid at the revision they were read at (baseRev); ids (media:word) stay valid and remove every place that word is heard. Only deletes words; there is no text diffing.
+
+- Mode: edit · Runs: immediately · MCP: `bashcut_transcript_cut`
+- `words`: string. Heard word indices, like 3,5,7-9
+- `ids`: string. Heard word ids (media:word), comma-separated
+- `media`: string. The media the indices were read for (transcript words --heard --media)
+- `pad`: integer, 0…300, default 2. Frames added on both sides of each range, stopping at kept words
+- `mergeGap`: integer, 0…100000. Longest pause, in frames, between neighboring chosen words that is cut with them. Default: half a second
+- `label`: string. Short description of the edit
+- `dryRun`: boolean, default false. Return the ranges and projected result without editing
+- `why`: string. Why this edit, in one sentence (up to 500 characters)
+- `evidence`: string. What it rests on, separated by ;
+- `baseRev`: integer, required, ≥ 0. Current project revision (rev of context.get or of your last edit), or "last": the revision as of your session's last command, still stale when anyone else changed the project since
 
 ## layers
 

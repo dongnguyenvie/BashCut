@@ -113,7 +113,7 @@ packages, Engine and Automation. `AutomationController` and `AppServices` stay i
 
 ### 3.1 Which commands run headless
 
-There are 249 catalogued commands (105 read, 113 edit, 22 ui, 9 privileged by mode). Headless support grows by
+There are 250 catalogued commands (105 read, 114 edit, 22 ui, 9 privileged by mode). Headless support grows by
 phase:
 
 | Group | Headless | Phase |

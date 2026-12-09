@@ -6,7 +6,7 @@ What BashCut does at HEAD, how it was verified, and what is left. The full scope
 ## Summary
 
 M0 is accepted on real DJI footage, and the refactor plan (R0–R6) is complete. Most of M1–M3 and M5 is in place,
-with parts of M4 and M6. Agents reach every UI action and dialog through 249 CLI/MCP commands
+with parts of M4 and M6. Agents reach every UI action and dialog through 250 CLI/MCP commands
 ([commands.md](../reference/commands.md)). Milestones M1–M6 are
 not complete: several acceptance runs, bundled providers and the larger M4/M6 features remain.
 
@@ -423,6 +423,12 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
   `HeadlessMCPProcessTests` in `scripts/test-mcp-process.py`; the process test also lists the moved tools, cuts with `baseRev`
   (a stale `baseRev` fails with `stale_revision`, the edit is saved at shutdown) and sees `captions.generate` fail
   with `capability_missing` (`BASHCUT_PLUGIN_CHANNEL=app-store` keeps the account's plugins out).
+- Text-based cutting (#784): `transcript cut --words 3,5,7-9` (or `--ids media:word`) removes heard words from
+  `transcript words --heard` as one undo step: neighboring words with a short pause (`--merge-gap`, default half a
+  second) become one range, each range is padded (`--pad`, default 2 frames) without reaching a kept word, and every
+  range is cut like `timeline cut-range` (linked sound with its picture), last first. Word times come through each
+  clip's trim and speed; `--dry-run` returns the same ranges with the projected result. Heard words now carry `id`.
+  Runs in the app and headless. Verified by `TranscriptCutTests` and `HeadlessTranscriptCutTests`.
 - Headless edits (#757, H2, edit step): `timeline.apply` (dry run, fingerprint), `timeline.cut-range`, undo and redo
   and the layer, speed, volume, ramp, reverse, freeze, motion, keyframe, caption word, batch-fix, adjustment, text
   line, backdrop and item transition commands moved into `ProjectSession` (`SessionEditCommands` and the
