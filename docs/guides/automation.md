@@ -265,6 +265,29 @@ as `bc:audio-mix`, `bc:edit-workflow`, … (kits before 0.1.0 were the `bashcut`
   `~/.claude` / `~/.codex`. The result is used for setup, for the tabs' environment and for finding their
   sessions to resume. `agent status` shows each folder and where it came from.
 
+### One folder only (`bashcut agent init`)
+
+Global setup above puts the kit in your user folders. To set up a single folder instead, run
+`bashcut agent init [--claude] [--codex] [--copy] [--kit PATH] [DIR]` (current folder and both agents by default; a
+missing `DIR` is created). It runs locally, with no app and no socket, and finds the kit in the BashCut app, a
+downloaded release or `--kit PATH` (a checkout of the kit; the skills are still written when BashCut is not installed).
+It writes:
+
+- `.claude/settings.json`: `extraKnownMarketplaces` (the kit) and `enabledPlugins` (`bc@bashcut-agent-kit`), merged
+  into what is there. A file that is not JSON is left alone and the command fails.
+- `AGENTS.md`: a block between `<!-- bashcut-agent-kit:begin -->` and `<!-- bashcut-agent-kit:end -->` that points at
+  `bc:edit-workflow`; a re-run replaces only that block. `CLAUDE.md` is created with `@AGENTS.md` when absent.
+- `.agents/skills/bc-<name>`: links to the kit's skills (copies with `--copy`). Folders that are not the kit's are kept.
+- `.codex/config.toml`: `[mcp_servers.bashcut]` with the kit's `scripts/bashcut-mcp.sh`, in a marked block. Codex reads
+  project config only for a trusted project; otherwise run the `codex mcp add bashcut -- <launcher>` line the command
+  prints. A `[mcp_servers.bashcut]` table you wrote is not touched.
+- `.mcp.json` (only with `--copy`, which also copies the kit to `.bashcut/agent-kit` so the folder is self-contained;
+  the Claude marketplace entry then holds that copy's absolute path, so run `agent init` again if the folder moves).
+- `.bashcut/agent-kit.json`: kit version, mode (`reference` or `copy`) and date.
+
+`bashcut agent init --check [DIR]` reports the folder's kit version and drift against the installed kit (a newer kit,
+missing skill links) and exits 1 on drift or when the folder was never set up. Run `agent init` again to refresh.
+
 ## Agents outside BashCut
 
 Claude Code in another terminal, scripts and other MCP clients need no copied token. While BashCut runs, it

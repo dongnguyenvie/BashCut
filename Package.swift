@@ -53,7 +53,7 @@ let package = Package(
         .executableTarget(name: "bashcut-bench", dependencies: ["BashCutEngine",
             .product(name: "BashCutProject", package: "BashCutCore")], path: "Tools/Bench"),
         .executableTarget(name: "bashcut-fixtures", dependencies: ["BashCutTestSupport"], path: "Tools/Fixtures"),
-        .executableTarget(name: "BashCutCLI", dependencies: ["BashCutAutomation",
+        .executableTarget(name: "BashCutCLI", dependencies: ["BashCutAutomation", "BashCutAgent",
             .product(name: "ArgumentParser", package: "swift-argument-parser")], path: "CLI"),
         .executableTarget(name: "BashCutMCP", dependencies: ["BashCutAutomation",
             .product(name: "MCP", package: "swift-sdk")], path: "MCPBridge"),
