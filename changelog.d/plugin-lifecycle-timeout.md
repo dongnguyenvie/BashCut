@@ -1,0 +1,1 @@
+- **Plugin lifecycle test no longer flakes under load.** The nonzero-exit test bounds the run by a hang-only 300 s timeout instead of 5 s, so parallel test load cannot fail it. (#734)

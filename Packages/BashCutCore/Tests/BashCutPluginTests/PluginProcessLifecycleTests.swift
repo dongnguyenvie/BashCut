@@ -55,9 +55,13 @@ struct PluginProcessLifecycleTests {
         let (plugin, root) = try makePlugin(body: "echo 'model missing' >&2\nexit 3")
         defer { try? FileManager.default.removeItem(at: root) }
         await #expect(throws: PluginError.invalid("Plugin failed: model missing")) {
-            try await PluginProcessRunner(timeout: 5).call(plugin: plugin, method: "fixture.run")
+            try await PluginProcessRunner(timeout: Self.hangBound).call(plugin: plugin, method: "fixture.run")
         }
     }
+
+    /// Bound against a real hang only; the script exits at once, so a pass returns immediately. Mirrors
+    /// `TestWait.limit` (BashCutTestSupport lives in the app package, which depends on this one) (#734).
+    private static let hangBound: TimeInterval = 300
 
     private func makePlugin(body: String) throws -> (InstalledPlugin, URL) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
