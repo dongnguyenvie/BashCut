@@ -2,21 +2,13 @@ import AppKit
 import BashCutAutomation
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import BashCutStorage
 import Foundation
 
 /// The export ledger and post links, history across projects (P3-I2), and outcomes per export (P3-I3).
 extension ProjectDocument {
     func registerLedgerCommands() {
-        handle("export.history") { document, arguments, _ in
-            let root = try document.ledgerRoot()
-            let entries = try document.exports.ledger.all(projectRoot: root)
-            let full = arguments.bool("full")
-            let rows = entries.enumerated().reversed().prefix(arguments.optionalInt("limit") ?? 20).map { index, entry in
-                Self.ledgerRow(entry, index: index, root: root, full: full)
-            }
-            return .object(["count": .integer(entries.count), "exports": .array(Array(rows))])
-        }
         handleAuthored("export.link") { document, arguments, _ in
             let root = try document.ledgerRoot()
             let url = try arguments.string("url")
@@ -30,7 +22,7 @@ extension ProjectDocument {
             do {
                 let entry = try document.exports.ledger.addLink(link, to: arguments.optionalString("export"), projectRoot: root)
                 let index = try document.exports.ledger.entry(entry.id ?? entry.path, projectRoot: root).index
-                return Self.ledgerRow(entry, index: index, root: root, full: false)
+                return ProjectSession.ledgerRow(entry, index: index, root: root, full: false)
             } catch let error as ProjectError { throw RPCFailure(-32602, error.localizedDescription) }
         }
         handleAuthored("export.reveal-output") { document, arguments, _ in
@@ -71,10 +63,7 @@ extension ProjectDocument {
         return url
     }
 
-    private func ledgerRoot() throws -> URL {
-        guard let root = fileURL?.deletingLastPathComponent() else { throw RPCFailure(-32602, "Save the project first") }
-        return root
-    }
+    private func ledgerRoot() throws -> URL { try session.ledgerRoot() }
 
     /// The export a command names, with its ledger ID (exports made before the ledger have none).
     private func ledgerExport(_ reference: String?, root: URL) throws -> (StoredExportMetrics, String) {
@@ -101,7 +90,7 @@ extension ProjectDocument {
         for (key, value) in arguments.values["totals"]?.object ?? [:] where value.double != nil { totals[key] = value }
         let record = Outcomes.Record(
             export: id, platform: arguments.optionalString("platform")?.lowercased(), curve: parsed.curve, totals: totals)
-        let url = Self.outcomesURL(id, root: root)
+        let url = ProjectSession.outcomesURL(id, root: root)
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Self.outcomesEncoder.encode(record).write(to: url, options: .atomic)
         let values = record.curve.compactMap(\.retention)
@@ -132,7 +121,7 @@ extension ProjectDocument {
             var row: [String: JSONValue] = [
                 "name": .string(isOpen ? project.name : root.lastPathComponent), "path": .string(root.path),
                 "open": .bool(isOpen), "exports": .integer(entries.count),
-                "links": .array(entries.flatMap { $0.links ?? [] }.map(Self.json)),
+                "links": .array(entries.flatMap { $0.links ?? [] }.map(ProjectSession.linkJSON)),
                 "lastExport": latest.map { entry in
                     .object([
                         "preset": .string(entry.preset), "seconds": .number(entry.duration),
@@ -179,30 +168,6 @@ extension ProjectDocument {
         ])
     }
 
-    private static func ledgerRow(_ entry: StoredExportMetrics, index: Int, root: URL, full: Bool) -> JSONValue {
-        var row: [String: JSONValue] = [
-            "index": .integer(index), "id": entry.id.map(JSONValue.string) ?? .null,
-            "rev": entry.rev.map(JSONValue.integer) ?? .null, "preset": .string(entry.preset), "path": .string(entry.path),
-            "seconds": .number(entry.duration),
-            "completedAt": .string(ISO8601DateFormatter().string(from: entry.completedAt)),
-            "links": .array((entry.links ?? []).map(json)),
-            "outcomes": .bool(entry.id.map { FileManager.default.fileExists(atPath: outcomesURL($0, root: root).path) } ?? false),
-        ]
-        if let fingerprint = entry.fingerprint?.object {
-            row["hook"] = fingerprint["hook"] ?? .null
-            row["sections"] = .integer(fingerprint["sections"]?.array.count ?? 0)
-            if full { row["fingerprint"] = .object(fingerprint) }
-        }
-        return .object(row)
-    }
-
-    private static func json(_ link: ExportLink) -> JSONValue {
-        .object([
-            "url": .string(link.url), "platform": link.platform.map(JSONValue.string) ?? .null,
-            "postedAt": link.postedAt.map(JSONValue.string) ?? .null,
-        ])
-    }
-
     /// A date or date-time whose first ten characters are an ISO 8601 date.
     private static func date(_ text: String) -> Date? {
         let formatter = ISO8601DateFormatter()
@@ -210,12 +175,8 @@ extension ProjectDocument {
         return formatter.date(from: String(text.prefix(10)))
     }
 
-    private static func outcomesURL(_ id: String, root: URL) -> URL {
-        root.appendingPathComponent(".bashcut/outcomes/\(id).json")
-    }
-
     private static func outcomes(_ id: String, root: URL) -> Outcomes.Record? {
-        guard let data = try? Data(contentsOf: outcomesURL(id, root: root)) else { return nil }
+        guard let data = try? Data(contentsOf: ProjectSession.outcomesURL(id, root: root)) else { return nil }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         return try? decoder.decode(Outcomes.Record.self, from: data)

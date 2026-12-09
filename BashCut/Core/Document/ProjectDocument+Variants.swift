@@ -1,5 +1,6 @@
 import BashCutAutomation
 import BashCutProject
+import BashCutSession
 import Foundation
 
 /// Derived projects and variants (P1-D9): sibling project folders written next to this one; nothing in the open
@@ -35,57 +36,12 @@ extension ProjectDocument {
             let url = try Self.writeSibling(project, to: folder)
             return .object(["path": .string(url.path), "changed": .string(changed)])
         }
-        handle("variants.list") { document, arguments, _ in
-            let (root, _) = try document.savedProjectRoot()
-            let id = document.project["id"]?.string ?? ""
-            let parent = try document.siblingParent(arguments, root: root)
-            let folders = (try? FileManager.default.contentsOfDirectory(at: parent, includingPropertiesForKeys: nil)) ?? []
-            let rows: [JSONValue] = folders.sorted { $0.path < $1.path }.compactMap { folder in
-                let file = folder.appendingPathComponent("project.bashcut.json")
-                guard let data = try? Data(contentsOf: file), case .object(let fields)? = try? JSONValue(parsing: data) else { return nil }
-                let variantOf = fields["variant"]?.object["of"]?.object["id"]?.string
-                let derivedOf = fields["derivedFrom"]?.object["project"]?.object["id"]?.string
-                guard variantOf == id || derivedOf == id else { return nil }
-                return .object([
-                    "path": .string(file.path), "name": fields["name"] ?? .null,
-                    "kind": .string(variantOf == id ? "variant" : "derived"),
-                    "changed": fields["variant"]?.object["changed"] ?? .null,
-                    "select": fields["derivedFrom"]?.object["select"] ?? .null, "rev": fields["rev"] ?? .null,
-                ])
-            }
-            return .object(["variants": .array(rows)])
-        }
-        handle("variants.diff") { document, arguments, _ in
-            let read = { (path: String) throws -> (project: Project, root: URL) in
-                var url = URL(fileURLWithPath: path)
-                if url.pathExtension != "json" { url.appendPathComponent("project.bashcut.json") }
-                guard let data = try? Data(contentsOf: url), case .object(let fields)? = try? JSONValue(parsing: data) else {
-                    throw RPCFailure(-32602, "Cannot read a project at \(path)")
-                }
-                return (Project(fields: fields), url.deletingLastPathComponent())
-            }
-            let left = try arguments.optionalString("base").map(read)
-                ?? (project: document.project, root: document.fileURL?.deletingLastPathComponent() ?? URL(fileURLWithPath: "/"))
-            let right = try read(try arguments.string("other"))
-            return ProjectDerivation.diff(left.project, right.project, leftRoot: left.root, rightRoot: right.root)
-        }
     }
 
-    /// The saved project's folder and file path.
-    func savedProjectRoot() throws -> (root: URL, path: String) {
-        guard let fileURL else { throw RPCFailure(-32602, "Save the project first") }
-        return (fileURL.deletingLastPathComponent(), fileURL.path)
-    }
+    func savedProjectRoot() throws -> (root: URL, path: String) { try session.savedProjectRoot() }
 
-    /// Where sibling projects go: `directory`, else the folder that holds this project's folder.
     func siblingParent(_ arguments: CommandArguments, root: URL) throws -> URL {
-        let parent = arguments.optionalString("directory").map { URL(fileURLWithPath: $0, isDirectory: true) }
-            ?? root.deletingLastPathComponent()
-        var isFolder: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: parent.path, isDirectory: &isFolder), isFolder.boolValue else {
-            throw RPCFailure(-32602, "\(parent.path) is not a folder")
-        }
-        return parent
+        try ProjectSession.siblingParent(arguments, root: root)
     }
 
     static func folder(_ name: String, in parent: URL) -> URL {

@@ -7,10 +7,6 @@ import Foundation
 /// undoable edits; brief and plan are summarised in `context.get` so an agent can resume from them.
 extension ProjectDocument {
     func registerPlanCommands() {
-        handle("project.data") { document, arguments, _ in document.project[try arguments.string("key")] ?? .null }
-        handle("project.credits") { document, _, _ in
-            ProjectCredits.of(document.project).json
-        }
         handleAuthored("project.set-data") { document, arguments, author in
             let key = try arguments.string("key")
             return try document.setPlanObject(key, arguments, author: author, label: PlanEdit.dataLabel(key))

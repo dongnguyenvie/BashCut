@@ -378,6 +378,11 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
   to `bashcut` in the app) opens a one-shot session; `bashcut --offline` forwards non-H0 session commands to it and
   fails app-only ones with `host_unsupported`; H0 reads carry `"openIn": "app"` while the app holds the lock. Verified
   by `ProjectSessionTests` and `OfflineReadsTests`.
+- Headless project reads (#756, H1, third step): `project.data`, `project.credits`, `selects.list`, `variants.list`,
+  `variants.diff`, `media.inventory`, `media.digest` and `export.history` moved into `ProjectSession`
+  (`SessionProjectReads`, `SessionMediaInventory`). `script.check` and `review.coverage` move with the review
+  handlers; `plan.check` stays with `+PlanCut` until the H2 edit step; `project.history` and `outcomes.*` stay in the
+  app (they read the app's recent projects and write outcomes). Verified by `ProjectSessionTests`.
 - Batch-fix actions (#598, P2-C3): `captions replace`, `captions style` and `music replace` (core
   `CaptionReplace`, `captionStyleOperations`, `musicReplacePlan`), each one undoable edit and a valid batch step;
   brand kits (`library apply`) and re-export (the `export` step) already were. Core `BatchStepCatalog` lists the

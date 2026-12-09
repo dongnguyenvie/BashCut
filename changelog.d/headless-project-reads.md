@@ -1,0 +1,1 @@
+- **More reads without the app.** `bashcut --offline` now also answers `project data`, `project credits`, `selects list`, `variants list` / `diff`, `media inventory`, `media digest` and `export history` through a headless BashCut session. (#756)
