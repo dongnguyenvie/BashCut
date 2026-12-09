@@ -6,7 +6,8 @@ What BashCut does at HEAD, how it was verified, and what is left. The full scope
 ## Summary
 
 M0 is accepted on real DJI footage, and the refactor plan (R0–R6) is complete. Most of M1–M3 and M5 is in place,
-with parts of M4 and M6. Agents reach every UI action and dialog through 46 CLI/MCP commands. Milestones M1–M6 are
+with parts of M4 and M6. Agents reach every UI action and dialog through 249 CLI/MCP commands
+([commands.md](../reference/commands.md)). Milestones M1–M6 are
 not complete: several acceptance runs, bundled providers and the larger M4/M6 features remain.
 
 ## Milestones at a glance
