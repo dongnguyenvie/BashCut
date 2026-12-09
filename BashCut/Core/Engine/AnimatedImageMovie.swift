@@ -53,7 +53,7 @@ public enum AnimatedImageMovie {
     /// Writes the animation `image` as a ProRes 4444 movie at `destination`, `loops` times over; returns its length
     /// in seconds. Written through a temporary file, so a failed run leaves nothing behind.
     @discardableResult
-    public static func write(image: URL, loops: Int = 1, to destination: URL, maximumSide: Int = maximumSide) async throws
+    @concurrent public static func write(image: URL, loops: Int = 1, to destination: URL, maximumSide: Int = maximumSide) async throws
         -> Double
     {
         guard let source = CGImageSourceCreateWithURL(image as CFURL, nil), let delays = delays(of: image) else {

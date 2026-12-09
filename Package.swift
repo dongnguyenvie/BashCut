@@ -99,18 +99,17 @@ let package = Package(
     ]
 )
 
-// Configs/Base.xcconfig sets SWIFT_APPROACHABLE_CONCURRENCY = YES for the sources Xcode compiles as its own targets
-// (project.yml: the app, `bashcut`, `bashcut-mcp`, the core plugin providers and BashCutTests). In the Swift 6
-// language mode that adds exactly these two upcoming features (Xcode's Swift.xcspec; the other three it lists are
-// already part of Swift 6), and default actor isolation stays nonisolated. The same sources get them here, so
-// `swift build`/`swift test` check them under Xcode's rules. Library targets are built from this manifest by both
-// SwiftPM and Xcode, without them: NonisolatedNonsendingByDefault would move the work of every nonisolated async
-// function onto its caller's actor, the main actor included.
+// Configs/Base.xcconfig sets SWIFT_APPROACHABLE_CONCURRENCY = YES for the sources Xcode compiles as its own targets.
+// In the Swift 6 language mode that adds exactly these two upcoming features (Xcode's Swift.xcspec; the other three
+// it lists are already part of Swift 6), and default actor isolation stays nonisolated. Every target here, libraries
+// included, gets them too (#701), so SwiftPM and Xcode build all sources under the same rules. With
+// NonisolatedNonsendingByDefault a nonisolated async function runs on its caller's actor; library functions that do
+// heavy work (media analysis, decoding, stills, waveform, QC, export, file I/O) are marked @concurrent so they stay
+// off the main actor.
 let approachableConcurrency: [SwiftSetting] = [
     .enableUpcomingFeature("InferIsolatedConformances"),
     .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
 ]
-let xcodeTargetSources: Set<String> = ["BashCut", "BashCutCLI", "BashCutMCP", "bashcut-audio-analysis", "bashcut-vision"]
-for target in package.targets where target.type == .test || xcodeTargetSources.contains(target.name) {
+for target in package.targets {
     target.swiftSettings = (target.swiftSettings ?? []) + approachableConcurrency
 }

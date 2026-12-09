@@ -3,7 +3,7 @@ import Foundation
 
 public extension TestFixtures {
     /// Decode generated test output to 48 kHz stereo float PCM, including compressed AAC movie tracks.
-    static func decodeStereo(_ url: URL) async throws -> [[Float]] {
+    @concurrent static func decodeStereo(_ url: URL) async throws -> [[Float]] {
         let asset = AVURLAsset(url: url)
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
             throw Missing(description: "Generated fixture has no audio")

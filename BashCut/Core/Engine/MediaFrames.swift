@@ -7,7 +7,7 @@ import BashCutProject
 public enum MediaFrames {
     /// Source frames of `asset` at `fps`: up to the end of the video track's last picture when there is one,
     /// otherwise up to the container duration.
-    public static func sourceFrames(of asset: AVURLAsset, fps: FrameRate) async throws -> Int {
+    @concurrent public static func sourceFrames(of asset: AVURLAsset, fps: FrameRate) async throws -> Int {
         let duration = try await asset.load(.duration)
         guard let video = try await asset.loadTracks(withMediaType: .video).first else { return Int((duration.seconds * fps.value).rounded(.down)) }
         let end = min(try await pictureRange(video).end, duration)

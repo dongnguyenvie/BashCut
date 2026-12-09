@@ -6,7 +6,7 @@ import Foundation
 public enum UndecodableMovie {
     public static let codec = "bczz"
 
-    public static func write(to destination: URL, frames: Int = 30, width: Int32 = 320, height: Int32 = 180) async throws {
+    @concurrent public static func write(to destination: URL, frames: Int = 30, width: Int32 = 320, height: Int32 = 180) async throws {
         var format: CMVideoFormatDescription?
         guard CMVideoFormatDescriptionCreate(
             allocator: nil, codecType: 0x6263_7A7A, width: width, height: height, extensions: nil,

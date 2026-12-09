@@ -43,7 +43,7 @@ public struct ProxyManager: Sendable {
 
     /// Codec, size and bit rate of the first video track, and whether the policy wants a proxy.
     /// Nil for files without video.
-    public func probe(_ url: URL) async throws -> Probe? {
+    @concurrent public func probe(_ url: URL) async throws -> Probe? {
         let asset = AVURLAsset(url: url)
         guard let track = try await asset.loadTracks(withMediaType: .video).first else { return nil }
         let (size, transform, rate, descriptions) = try await track.load(

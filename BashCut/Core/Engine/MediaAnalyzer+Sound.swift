@@ -11,7 +11,7 @@ extension MediaAnalyzer {
 
     /// Container and track facts: sizes, rates, codecs, colour tags and the presentation-time spread of the video
     /// samples (read without decoding).
-    static func tech(_ asset: AVURLAsset, url: URL) async throws -> MediaAnalysis.Tech {
+    @concurrent static func tech(_ asset: AVURLAsset, url: URL) async throws -> MediaAnalysis.Tech {
         let seconds = try await asset.load(.duration).seconds
         let bytes = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? Int
         var tech = MediaAnalysis.Tech(seconds: seconds.isFinite ? seconds : 0, bytes: bytes)
@@ -71,7 +71,8 @@ extension MediaAnalyzer {
     }
 
     /// RMS level per window over all channels, the sample peak, and the correlation of the first two channels.
-    static func sound(_ asset: AVURLAsset) async throws -> MediaAnalysis.Sound? {
+    @concurrent static func sound(_ asset: AVURLAsset) async throws -> MediaAnalysis.Sound? {
+        OffMainActor.check()
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else { return nil }
         let descriptions = try await track.load(.formatDescriptions)
         let source = descriptions.first.flatMap { CMAudioFormatDescriptionGetStreamBasicDescription($0)?.pointee }

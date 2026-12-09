@@ -42,7 +42,8 @@ public enum DeliveredQC {
         return times
     }
 
-    static func blackRanges(_ asset: AVAsset, duration: Double) async throws -> [ClosedRange<Double>] {
+    @concurrent static func blackRanges(_ asset: AVAsset, duration: Double) async throws -> [ClosedRange<Double>] {
+        OffMainActor.check()
         let generator = AVAssetImageGenerator(asset: asset)
         generator.maximumSize = CGSize(width: 96, height: 96)
         generator.requestedTimeToleranceBefore = .zero
@@ -57,7 +58,7 @@ public enum DeliveredQC {
         return runs(times.map(\.seconds), step: 0.5) { dark[$0] ?? false }
     }
 
-    static func silentRanges(_ asset: AVAsset) async throws -> [ClosedRange<Double>] {
+    @concurrent static func silentRanges(_ asset: AVAsset) async throws -> [ClosedRange<Double>] {
         guard let levels = try await RenderDrift.envelope(asset, mix: nil) else { return [] }
         let times = levels.indices.map { Double($0) / 100 }
         return runs(times, step: 0.01) { Double(levels[Int(($0 * 100).rounded())]) <= MixMeasure.silenceLUFS }

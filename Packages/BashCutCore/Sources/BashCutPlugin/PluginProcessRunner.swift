@@ -161,7 +161,7 @@ public struct PluginProcessRunner: Sendable {
 
     /// Runs the child in its own process group and waits without blocking a cooperative thread.
     /// Cancellation, timeout and oversized output terminate the whole group, including grandchildren.
-    private func execute(_ execution: Execution) async throws -> Data {
+    @concurrent private func execute(_ execution: Execution) async throws -> Data {
         let manager = FileManager.default
         let runDirectory = manager.temporaryDirectory.appendingPathComponent(
             "BashCutPluginRuns/" + UUID().uuidString, isDirectory: true)

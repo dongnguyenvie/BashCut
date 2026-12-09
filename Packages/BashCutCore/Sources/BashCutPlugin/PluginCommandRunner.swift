@@ -74,7 +74,7 @@ public enum PluginCommandRunner {
 
     /// Waits for the recipe's leader to exit and returns its raw status; on cancellation or after `timeout` it stops
     /// the whole group first and throws.
-    private static func waitForExit(_ pid: pid_t, label: String, timeout: TimeInterval?) async throws -> Int32 {
+    @concurrent private static func waitForExit(_ pid: pid_t, label: String, timeout: TimeInterval?) async throws -> Int32 {
         var status: Int32 = 0
         let deadline = timeout.map { Date().addingTimeInterval($0) }
         while true {
