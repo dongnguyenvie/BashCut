@@ -133,25 +133,20 @@ extension ProjectDocument {
                 "recentFailures": document.registry.recentFailures(token: CommandCaller.token),
             ])
         }
-        handle("project.get") { document, _, _ in .object(document.project.fields) }
-        handle("timeline.get") { document, arguments, _ in
-            arguments.optionalString("format") == "text"
-                ? .string(TimelineSummary.text(document.project)) : TimelineSummary.json(document.project)
-        }
+        // The pure reads are ProjectReads functions, the same ones `bashcut --offline` runs (#755).
+        handle("project.get") { document, _, _ in ProjectReads.project(document.project) }
+        handle("timeline.get") { document, arguments, _ in ProjectReads.timeline(document.project, arguments) }
         handle("media.list") { document, arguments, _ in
+            guard arguments.bool("analysis") else {
+                return ProjectReads.mediaList(document.project) { document.proxyState($0).rawValue }
+            }
             var list: [JSONValue] = []
             for media in document.project.media {
-                var fields = media.fields
-                fields["proxy"] = .string(document.proxyState(media).rawValue)
-                if arguments.bool("analysis") {
-                    fields["analysis"] = document.mediaAnalysisOverview(media)
-                    fields["transcript"] = await document.mediaTranscriptOverview(media)
-                }
+                var fields = ProjectReads.mediaRow(media, proxy: document.proxyState(media).rawValue)
+                fields["analysis"] = document.mediaAnalysisOverview(media)
+                fields["transcript"] = await document.mediaTranscriptOverview(media)
                 // Shots stay out of the list; media.description reads them.
-                if fields["description"] != nil {
-                    fields["description"] = arguments.bool("analysis")
-                        ? document.mediaDescriptionCoverage(media) : media.shotDescription?.summaryJSON ?? .null
-                }
+                if fields["description"] != nil { fields["description"] = document.mediaDescriptionCoverage(media) }
                 list.append(.object(fields))
             }
             return .array(list)
@@ -217,11 +212,7 @@ extension ProjectDocument {
         handleAuthored("timeline.cut-range") { document, arguments, author in
             try await document.cutRange(arguments, author: author)
         }
-        handle("timeline.changes") { document, arguments, _ in
-            TimelineChanges.json(
-                history: document.history, limit: try arguments.int("limit"), author: arguments.optionalString("author"),
-                isAgent: \.isAgent)
-        }
+        handle("timeline.changes") { document, arguments, _ in try ProjectReads.changes(document.history, arguments) }
         handleAuthored("timeline.undo") { document, arguments, author in
             .object(["rev": .integer(try document.commitUndo(author: author, baseRevision: arguments.int("baseRev")))])
         }

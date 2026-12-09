@@ -1,8 +1,9 @@
 # 15 — Headless BashCut (#753)
 
-**Status: Planned (design only, 2026-12-09; owner decisions recorded 2026-12-09, §9).** Phases H0–H3 below are #755–#758. Nothing here is
-built yet; [implementation status](../status/implementation.md) and the [automation guide](../guides/automation.md)
-stay correct until a phase lands.
+**Status: In progress (designed 2026-12-09; owner decisions recorded 2026-12-09, §9).** Phases H0–H3 below are
+#755–#758. H0 (offline reads, #755) has landed; H1–H3 are not built yet. [Implementation
+status](../status/implementation.md) and the [automation guide](../guides/automation.md) describe what exists. The
+`"openIn": "app"` field (§3.2) waits for the H1 lock file.
 
 ## 1. Problem
 

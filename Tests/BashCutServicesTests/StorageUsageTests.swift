@@ -1,5 +1,6 @@
 import BashCutEngine
 import BashCutPlugin
+import BashCutProject
 import BashCutServices
 import Foundation
 import Testing

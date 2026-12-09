@@ -13,6 +13,9 @@ public enum CommandReference {
             "Every automation command, \(specs.count) in all. Each is the same command on the CLI (`bashcut …`), as an",
             "MCP tool (`bashcut_<group>_<command>`, same parameter names as JSON-RPC) and over the socket. Modes and",
             "approval are explained in the [automation guide](../guides/automation.md#permission-modes).",
+            "",
+            "Commands marked **Offline: yes** also run without the app as `bashcut --offline [--project PATH] …`, reading",
+            "the saved project file ([offline reads](../guides/automation.md#offline-reads)).",
         ]
         var groups: [String] = []
         for spec in specs where !groups.contains(spec.cliWords[0]) { groups.append(spec.cliWords[0]) }
@@ -28,7 +31,9 @@ public enum CommandReference {
     /// One command: usage, description, mode and parameters (`bashcut help GROUP COMMAND` prints it).
     public static func entry(_ spec: CommandSpec) -> [String] {
         var lines = [spec.usage, "", spec.summary, ""]
-        lines.append("- Mode: \(spec.mode.rawValue) · Runs: \(runs(spec.execution)) · MCP: `\(spec.mcpToolName)`")
+        let offline = ProjectReads.offlineMethods.contains(spec.name) ? " · Offline: yes" : ""
+        lines.append(
+            "- Mode: \(spec.mode.rawValue) · Runs: \(runs(spec.execution)) · MCP: `\(spec.mcpToolName)`\(offline)")
         for parameter in spec.parameters {
             lines.append("- `\(parameter.name)`: \(details(parameter)). \(parameter.summary)")
         }

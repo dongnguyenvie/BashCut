@@ -278,6 +278,30 @@ read it whenever `BASHCUT_SESSION_TOKEN` is not set.
   token.
 - Exports still wait for your approval in the app.
 
+### Offline reads
+
+`bashcut --offline` answers a few reads from the saved project file, with the app closed (headless H0, see
+[spec 15](../specs/15-headless.md)):
+
+```sh
+bashcut --offline [--project PATH] <group> <command> [arguments]
+bashcut --offline --project ~/Movies/BashCut/Trip timeline get --format text
+```
+
+- **Project:** `--project` (a project folder or its `project.bashcut.json`), else `BASHCUT_PROJECT`, else
+  `project.bashcut.json` in the working directory. None found is `invalid_arguments`.
+- **Commands:** `project get`, `timeline get` (JSON or `--format text`), `timeline changes` (from the undo journal
+  saved with the project), `schema get`, `media list`, `captions find` and `transcript words` (`--heard` reads the
+  stored transcripts in `.bashcut/cache/transcripts`). They are marked **Offline: yes** in the
+  [command reference](../reference/commands.md). The app's handlers call the same functions, so a saved project gives
+  the same result either way.
+- **Saved file only:** object results carry `"source": "saved-file"`; unsaved changes in an open app are not seen.
+  `media list` shows a proxy as `ready` when its file exists and never as `queued`. No lock is taken and nothing is
+  written.
+- **Anything else** (other commands, `media list --analysis`) fails with `unavailable` and says it needs the running
+  app, until headless sessions land (#756).
+- Media paths outside the project folder resolve against the app's agent workspace setting, read from its defaults.
+
 ## Version and updates
 
 `app version` returns this copy's version, build, plugin API and how it was installed: `homebrew`, `direct` (a zip

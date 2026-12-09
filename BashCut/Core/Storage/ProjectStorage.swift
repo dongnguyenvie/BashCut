@@ -30,35 +30,22 @@ private struct Recovery: Codable {
 
 /// Serializes atomic writes and checks the caller's disk version before replacing the project.
 public actor ProjectStorage {
-    public static let projectFileName = "project.bashcut.json"
+    public static let projectFileName = ProjectFiles.projectFileName
 
     public init() {}
 
     /// The project file a path names: the path itself, or `project.bashcut.json` inside a folder.
     /// Nil when nothing usable is there (a folder without a project, or a missing file).
-    public nonisolated static func projectFile(for url: URL) -> URL? {
-        var isDirectory: ObjCBool = false
-        let url = url.standardizedFileURL
-        guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else { return nil }
-        guard isDirectory.boolValue else { return url }
-        let file = url.appendingPathComponent(projectFileName)
-        return FileManager.default.fileExists(atPath: file.path) ? file : nil
-    }
+    public nonisolated static func projectFile(for url: URL) -> URL? { ProjectFiles.projectFile(for: url) }
 
     public func readData(_ url: URL) throws -> Data { try Data(contentsOf: url) }
 
     public func load(_ url: URL) throws -> ProjectLoad {
         let data = try Data(contentsOf: url)
         let project = try Project.decode(data)
-        var history = ProjectHistory(project: project)
-        var warning: String?
-        let journal = cache(url).appendingPathComponent("history.jsonl")
-        if FileManager.default.fileExists(atPath: journal.path) {
-            do {
-                let restored = try ProjectHistory.decode(Data(contentsOf: journal))
-                if restored.project == project { history = restored }
-            } catch { warning = "History could not be restored; the project is intact." }
-        }
+        let saved = ProjectFiles.savedHistory(of: project, file: url)
+        let history = saved.history
+        var warning = saved.warning
         let recoveryURL = cache(url).appendingPathComponent("autosave/latest.json")
         var recovery: ProjectHistory?
         if FileManager.default.fileExists(atPath: recoveryURL.path) {
@@ -91,7 +78,7 @@ public actor ProjectStorage {
         var journal = try encoder.encode(history)
         journal.append(0x0a)
         // A mismatched journal is ignored after a crash between the two atomic renames.
-        try journal.write(to: cache(url).appendingPathComponent("history.jsonl"), options: .atomic)
+        try journal.write(to: ProjectFiles.historyJournal(for: url), options: .atomic)
         try data.write(to: url, options: .atomic)
         return data
     }
@@ -113,9 +100,6 @@ public actor ProjectStorage {
 
     private func cache(_ url: URL) -> URL {
         // Projects have one canonical JSON; other filenames get isolated cache folders.
-        let name =
-            url.lastPathComponent == "project.bashcut.json"
-            ? ".bashcut" : ".bashcut-" + url.lastPathComponent
-        return url.deletingLastPathComponent().appendingPathComponent(name)
+        ProjectFiles.dataFolder(for: url)
     }
 }
