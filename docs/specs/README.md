@@ -27,6 +27,7 @@ for how-to guides, see the [docs index](../README.md).
 | 09 | [Roadmap](09-roadmap.md) | Milestones M0–M6, reserved Resolve work, risks, open questions |
 | 10 | [Refactor plan](10-refactor-plan.md) | Audit findings and refactor rounds R0–R6 |
 | 14 | [Webview plugin views](14-webview-plugin-views.md) | Research for #406 (API 11): design, security review, measured cost, no-go for now, API 12 sketch |
+| 15 | [Headless BashCut](15-headless.md) | Design for #753: `ProjectSession`, `bashcut --offline`, `bashcut-mcp --headless`, project lock, headless export policy, phases H0–H3 |
 
 ## Status markers
 

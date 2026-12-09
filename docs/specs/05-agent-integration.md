@@ -310,7 +310,18 @@ Codex reaches parity with Claude only once the workspace has `AGENTS.md` and `.a
 ([02 — Project format](02-project-format.md) §6). `knowledge skill` and `skills save` write project skills to both locations inside the project folder; skills for
 every project stay in BashCut's Knowledge folder and reach BashCut's agents through the paths in their knowledge.
 
-## 6. Later (P2): structured chat mode
+## 6. Headless BashCut and structured chat mode
+
+### 6.1 Headless BashCut (Planned, #753)
+
+Today `bashcut` and `bashcut-mcp` need the running app: every command is handled by the open `ProjectDocument`.
+[15 — Headless BashCut](15-headless.md) designs a host without the app: a `ProjectSession` in `BashCutServices` that
+owns one project and the handlers both hosts share (`CommandSpec.hosts` keeps them from drifting), a
+`bashcut-headless` process behind `bashcut --offline` and `bashcut-mcp --headless <project>`, a project lock so the
+app and a headless host never write the same project, and an export policy that refuses privileged commands unless
+a launch flag or a per-project policy allows them. Phases H0–H3 are tracked as separate issues.
+
+### 6.2 Later (P2): structured chat mode
 
 If the terminal stops being enough (for example, for rich tool-call cards or diff-based approval in the UI),
 add a headless mode:
