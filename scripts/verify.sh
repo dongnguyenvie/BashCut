@@ -16,7 +16,7 @@ run() {
                   swift test --skip "$socket_suites" && swift test --skip-build --no-parallel --filter "$socket_suites" \
                       && (cd Packages/BashCutCore && swift test) && python3 scripts/test-mcp-process.py \
                       && scripts/ci/test-script-lib.sh && scripts/update-acknowledgements.py --check \
-                      && scripts/changelog.py check && scripts/check-string-catalog.py
+                      && scripts/changelog.py check && scripts/check-string-catalog.py && scripts/ratchet.py
               else
                   swift test --no-parallel "$@" && (cd Packages/BashCutCore && swift test "$@")
               fi ;;

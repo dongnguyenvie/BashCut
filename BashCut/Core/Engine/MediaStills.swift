@@ -1,9 +1,10 @@
-import AppKit
 @preconcurrency import AVFoundation
 import BashCutProject
 import CoreGraphics
 import CoreText
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
 /// Source frames as pictures for agents (P0-A5): exact frames of any media by source time, contact sheets with a
 /// label per cell, and a filmstrip with the sound level, the gaps and the words under it. They read the file
@@ -161,10 +162,13 @@ public enum MediaStills {
     }
 
     public static func png(_ image: CGImage) throws -> Data {
-        guard let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+        let data = NSMutableData()
+        guard let destination = CGImageDestinationCreateWithData(data, UTType.png.identifier as CFString, 1, nil) else {
             throw ProjectError.invalid("The picture could not be encoded")
         }
-        return data
+        CGImageDestinationAddImage(destination, image, nil)
+        guard CGImageDestinationFinalize(destination) else { throw ProjectError.invalid("The picture could not be encoded") }
+        return data as Data
     }
 
     // MARK: Contact sheet

@@ -114,7 +114,7 @@ extension TimelineCanvas {
     /// Speed › presets and Reset, applied like the Inspector (length follows speed unless the Inspector says not).
     private func speedMenu(_ item: Item) -> NSMenuItem {
         let submenu = NSMenu()
-        let keepDuration = UserDefaults.standard.object(forKey: "speedChangesLength") as? Bool == false
+        let keepDuration = !SettingsModel.speedChangesLength
         for preset in UIAction.speedPresets {
             let entry = ClosureMenuItem(UIAction.speedLabel(preset)) { [weak self] in
                 guard let self else { return }

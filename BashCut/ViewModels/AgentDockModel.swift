@@ -73,7 +73,7 @@ private final class AgentDockWindowDelegate: NSObject, NSWindowDelegate {
     init(document: ProjectDocument) {
         self.document = document
         // The model-API panel was removed; forget its saved connection (API keys stay in the user's Keychain).
-        UserDefaults.standard.removeObject(forKey: "modelConfiguration")
+        SettingsModel.forgetModelConfiguration()
     }
     var current: TerminalSession? { sessions.first { $0.id == selectedSession } }
     /// The agent chosen in Settings, or the one used last while Settings says "Last used".

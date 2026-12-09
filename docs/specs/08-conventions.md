@@ -34,6 +34,14 @@ timeline format live in [CONTRIBUTING.md](../../CONTRIBUTING.md) and are not rep
 - Formatting: `.editorconfig` (4 spaces, LF, UTF-8, final newline). SwiftLint with `.swiftlint.yml` is the lint
   authority and runs with `--strict` (line length 150, function body 100 lines, type body 350 lines, file 500
   lines).
+- **Architecture rules are `custom_rules` in `.swiftlint.yml`**, so `scripts/verify.sh lint` fails on them: no
+  `import AppKit`/`SwiftUI` under `BashCut/Core/Engine/` (`engine_no_ui_imports`); Views and view models never assign
+  `history` or call `project.applying(` and go through the document's commit path (`ui_edits_through_document`);
+  `UserDefaults.standard` only in `SettingsModel` and `SettingsModel+Preferences.swift`
+  (`user_defaults_only_in_settings`).
+- **Count ratchets** (`scripts/ratchet.py`, baseline `scripts/ratchet-baseline.json`, run by `verify.sh test` and the
+  Checks workflow): `try?`, `@unchecked Sendable` and `ProjectDocument+*.swift` files may only go down. After
+  removing some, run `scripts/ratchet.py --update` to lock the lower count in; it refuses to raise a baseline.
 
 ## Project model
 

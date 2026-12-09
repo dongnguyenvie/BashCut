@@ -1,3 +1,4 @@
+import BashCutDocument
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
@@ -59,7 +60,7 @@ struct PluginListing: Identifiable {
 extension PluginManagerModel {
     /// `defaults write app.bashcut pluginRegistryURL <url>` points BashCut at another registry (testing, private).
     static var registryURL: URL {
-        UserDefaults.standard.string(forKey: "pluginRegistryURL").flatMap(URL.init(string:)) ?? PluginRegistryClient.defaultURL
+        SettingsModel.pluginRegistryOverride ?? PluginRegistryClient.defaultURL
     }
 
     static var appVersion: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
