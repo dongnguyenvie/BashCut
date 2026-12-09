@@ -47,6 +47,12 @@ public enum MediaStills {
         return (seconds, FrameRate(Int(((rate > 0 ? rate : 30) * 1_000).rounded()), 1_000))
     }
 
+    /// How many frames `seconds` of video at `fps` hold: rounded to the nearest frame (never truncated, which would
+    /// drop the last frame of a length like 59.94 frames), at least one.
+    public static func frameCount(seconds: Double, fps: FrameRate) -> Int {
+        max(1, Int((seconds * fps.value).rounded()))
+    }
+
     /// `image` scaled down to fit inside `maximumSide` pixels; a smaller image is returned as is.
     public static func fit(_ image: CGImage, maximumSide: Int) -> CGImage {
         let largest = max(image.width, image.height)

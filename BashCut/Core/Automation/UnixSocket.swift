@@ -239,7 +239,9 @@ public actor UnixRPCServer {
         try FileManager.default.createDirectory(
             at: directory, withIntermediateDirectories: true,
             attributes: [.posixPermissions: 0o700])
-        try clearStaleSocket(path)
+        // createDirectory leaves an existing folder as it is; tighten it too.
+        guard chmod(directory.path, 0o700) == 0 else { throw RPCFailure(-32000, "Cannot secure automation folder") }
+        try Self.clearStaleSocket(path)
         let descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
         guard descriptor >= 0 else { throw RPCFailure(-32000, "Cannot create automation socket") }
         SocketIO.configure(descriptor)
@@ -264,24 +266,27 @@ public actor UnixRPCServer {
         loop.start(descriptor: descriptor, handler: handler)
         self.loop = loop
     }
-    private func clearStaleSocket(_ path: String) throws {
-        // A stale socket is only removed after an unsuccessful probe; never evict a live instance.
-        if FileManager.default.fileExists(atPath: path) {
-            do {
-                _ = try UnixRPCClient.call(RPCRequest(method: "context.get"), path: path)
-                throw RPCFailure(-32000, "Another BashCut instance owns the automation socket")
-            } catch let error as RPCFailure
-                where error.message == "Cannot reach BashCut; open the app first"
-            {
-                guard
-                    (try FileManager.default.attributesOfItem(atPath: path)[.type]) as? FileAttributeType
-                        == .typeSocket
-                else {
-                    throw RPCFailure(-32000, "Automation path is not a socket")
-                }
-                try FileManager.default.removeItem(atPath: path)
+    /// Removes a leftover socket file, but only when nothing listens on it. Only "connection refused" counts as
+    /// stale; any other probe error (permissions, a busy or unreadable peer) propagates and the file stays.
+    static func clearStaleSocket(_ path: String) throws {
+        guard FileManager.default.fileExists(atPath: path) else { return }
+        guard (try FileManager.default.attributesOfItem(atPath: path)[.type]) as? FileAttributeType == .typeSocket
+        else { throw RPCFailure(-32000, "Automation path is not a socket") }
+        let descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        guard descriptor >= 0 else { throw RPCFailure(-32000, "Cannot create automation socket") }
+        defer { Darwin.close(descriptor) }
+        var address = try SocketIO.address(path)
+        let connected = withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.connect(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
             }
         }
+        if connected == 0 { throw RPCFailure(-32000, "Another BashCut instance owns the automation socket") }
+        let code = errno
+        guard code == ECONNREFUSED || code == ENOENT else {
+            throw RPCFailure(-32000, "Cannot probe the automation socket: \(String(cString: strerror(code)))")
+        }
+        try FileManager.default.removeItem(atPath: path)
     }
 
     public func stop() async {

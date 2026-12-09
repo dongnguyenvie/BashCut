@@ -37,6 +37,14 @@ public struct EffectReverseNeeded: Error, Sendable, Equatable {
     }
 }
 
+public extension Item {
+    /// How many frames of `media` the clip consumes (rounded up, at least one): the range a reversed copy holds.
+    /// Shared by the clip reverse command and an effect's `reverse` step.
+    func reverseSourceFrames(media: Media, fps: FrameRate) -> Int {
+        max(1, Int((sourceSeconds(afterFrames: duration, fps: fps) * media.fps.value).rounded(.up)))
+    }
+}
+
 public extension Media {
     /// Where a reversed copy of this media's frames `[sourceIn, sourceIn + frames)` goes: `reversed/` in the project,
     /// named after the original file so the clip still reads as it.
@@ -218,8 +226,7 @@ private struct EffectPlanBuilder {
         let media = try media(of: item, for: "reverse")
         guard media.kind != "audio", !media.isImage else { throw ProjectError.invalid("Reverse works on video clips") }
         guard item.fields["reversed"] == nil else { return }
-        let consumed = max(1, Int((item.sourceSeconds(afterFrames: item.duration, fps: project.fps) * media.fps.value)
-            .rounded(.up)))
+        let consumed = item.reverseSourceFrames(media: media, fps: project.fps)
         let path = media.reversedPath(sourceIn: item.sourceIn, frames: consumed)
         guard let copy = application.reversed[path] else {
             throw EffectReverseNeeded(media: media, sourceIn: item.sourceIn, frames: consumed, path: path)

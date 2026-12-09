@@ -183,6 +183,73 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: path))
     }
 
+    /// Binds a unix socket at `path` and returns its descriptor; `listening` decides whether it accepts connections.
+    private func boundSocket(_ path: String, listening: Bool) throws -> Int32 {
+        let descriptor = Darwin.socket(AF_UNIX, SOCK_STREAM, 0)
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+        let bytes = Array(path.utf8) + [0]
+        withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: bytes) }
+        let bound = withUnsafePointer(to: &address) { pointer in
+            pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        #expect(bound == 0)
+        if listening { #expect(Darwin.listen(descriptor, 4) == 0) }
+        return descriptor
+    }
+
+    @Test("A stale socket is removed; a live one or an unrelated probe error is left and reported")
+    func staleSocketProbe() throws {
+        let directory = URL(fileURLWithPath: "/tmp/bashcut-stale-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let stale = directory.appendingPathComponent("stale.sock").path
+        Darwin.close(try boundSocket(stale, listening: false))  // file remains, nobody listens
+        try UnixRPCServer.clearStaleSocket(stale)
+        #expect(!FileManager.default.fileExists(atPath: stale))
+
+        let live = directory.appendingPathComponent("live.sock").path
+        let listener = try boundSocket(live, listening: true)
+        defer { Darwin.close(listener) }
+        #expect(throws: RPCFailure.self) { try UnixRPCServer.clearStaleSocket(live) }
+        #expect(FileManager.default.fileExists(atPath: live))
+
+        // Unrelated error: the probe is denied (no permission on the socket file), which is not "no listener".
+        let denied = directory.appendingPathComponent("denied.sock").path
+        let other = try boundSocket(denied, listening: true)
+        defer { Darwin.close(other) }
+        chmod(denied, 0)
+        defer { chmod(denied, 0o600) }
+        if getuid() != 0 {
+            #expect(throws: RPCFailure.self) { try UnixRPCServer.clearStaleSocket(denied) }
+            #expect(FileManager.default.fileExists(atPath: denied))
+        }
+
+        let plain = directory.appendingPathComponent("plain.sock").path
+        FileManager.default.createFile(atPath: plain, contents: Data())
+        #expect(throws: RPCFailure.self) { try UnixRPCServer.clearStaleSocket(plain) }
+        #expect(FileManager.default.fileExists(atPath: plain))
+    }
+
+    @Test("An existing socket folder with loose permissions is tightened to 0700")
+    func existingFolderIsTightened() async throws {
+        let directory = URL(fileURLWithPath: "/tmp/bashcut-perm-" + UUID().uuidString)
+        try FileManager.default.createDirectory(
+            at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o755])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let server = UnixRPCServer()
+        try await server.start(path: directory.appendingPathComponent("a.sock").path) { request in
+            RPCResponse(id: request.id, result: .string(request.method))
+        }
+        let permissions = try #require(
+            FileManager.default.attributesOfItem(atPath: directory.path)[.posixPermissions] as? Int)
+        #expect(permissions & 0o777 == 0o700)
+        await server.stop()
+    }
+
     @Test("An idle client does not delay other automation clients")
     func idleClientDoesNotBlock() async throws {
         let directory = URL(fileURLWithPath: "/tmp/bashcut-idle-" + UUID().uuidString)
