@@ -1,5 +1,6 @@
 import BashCutAutomation
 import BashCutProject
+import BashCutSession
 import Foundation
 
 extension ProjectDocument {
@@ -16,7 +17,7 @@ extension ProjectDocument {
             if let selectedID, project.tracks.contains(where: {
                 ($0.kind == TrackKind.video || $0.kind == TrackKind.text) && $0.items.contains { $0.id == selectedID }
             }) {
-                do { try setItemTransition("enter", kind: kind, items: [selectedID]) } catch {
+                do { try session.setItemTransition("enter", kind: kind, items: [selectedID]) } catch {
                     message = error.localizedDescription
                 }
                 return
@@ -92,7 +93,7 @@ extension ProjectDocument {
         do { planner = try project.transitionPresetPlan(preset, at: itemID, sound: sound) } catch {
             throw RPCFailure.from(error, fallbackCode: -32602)
         }
-        return try commitPlan(planner, label: item.name, author: author, baseRevision: baseRevision)
+        return try session.commitPlan(planner, label: item.name, author: author, baseRevision: baseRevision)
     }
 
     /// The project media for a transition preset's sound: its `sfx` audio item's file, or its own file.

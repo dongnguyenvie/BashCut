@@ -3,19 +3,9 @@ import BashCutEditor
 import BashCutProject
 import Foundation
 
-/// `library list` (with paging), `library save-selection` and `library update`: saving what is selected (a trimmed
+/// `library save-selection` and `library update`: saving what is selected (a trimmed
 /// audio clip saves only the part it plays) and improving an item (a new file is measured again like `library add`).
 extension ProjectDocument {
-    /// The matching items with their usage: all of them as an array, or with `offset`/`limit` one page as
-    /// `{items, total, offset, limit, next}` (`next` is the offset of the following page, null after the last).
-    func listLibraryCommand(_ arguments: CommandArguments) throws -> JSONValue {
-        let catalog = libraryCatalog
-        let usage = try catalog.usage()
-        return LibraryEdit.list(
-            try catalog.items(matching: LibraryEdit.filter(arguments)), arguments: arguments, usage: usage,
-            favorites: Set(try catalog.favorites()), recent: arguments.bool("recent") ? try catalog.recent() : [])
-    }
-
     func saveSelectionCommand(_ arguments: CommandArguments, author: Author) async throws -> JSONValue {
         let kind = LibraryKind(rawValue: try arguments.string("kind")) ?? .look
         var changes = LibraryEdit.itemChanges(arguments)

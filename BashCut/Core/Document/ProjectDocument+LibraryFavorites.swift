@@ -1,6 +1,7 @@
 import BashCutAutomation
 import BashCutEditor
 import BashCutProject
+import BashCutSession
 import Foundation
 
 /// Favorites (global, on this Mac) and Recent (per project) in the library panels, `library favorite`, and the

@@ -4,11 +4,11 @@ import Foundation
 
 /// Clip gain: `clip.volume` sets `volumeDb` on clips and their linked partners as one undoable edit, the one-liner
 /// for the `setProperties` op with patch {volumeDb} (#628).
-extension ProjectDocument {
+extension ProjectSession {
     /// Sets the gain of `ids` (with their linked partners) to `db` as one undo step. Returns the revision and the
     /// items left out; throws when none has sound. Items already at `db` are not edited again.
     @discardableResult
-    func setClipVolume(
+    public func setClipVolume(
         _ db: Double, items ids: [String], author: Author = .user, baseRevision: Int? = nil
     ) throws -> (revision: Int, skipped: [String]) {
         let (operations, skipped) = try project.volumeOperations(ids, db: db)
@@ -27,16 +27,16 @@ extension ProjectDocument {
         return (revision, skipped)
     }
 
-    func registerVolumeCommands() {
-        handleAuthored("clip.volume") { document, arguments, author in
+    func registerVolumeCommands(_ commands: inout SessionCommands) {
+        commands.handleAuthored("clip.volume") { session, arguments, author in
             let listed = (arguments.optionalString("items") ?? "").split(separator: ",")
                 .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            let ids = listed.isEmpty ? [arguments.optionalString("item") ?? document.selectedID].compactMap { $0 } : listed
+            let ids = listed.isEmpty ? [arguments.optionalString("item") ?? session.selectedID].compactMap { $0 } : listed
             guard !ids.isEmpty else { throw RPCFailure(-32602, "Give an item or select a clip first") }
             guard let db = arguments.optionalDouble("db") else { throw RPCFailure(-32602, "db is required") }
-            let (revision, skipped) = try document.setClipVolume(
+            let (revision, skipped) = try session.setClipVolume(
                 db, items: ids, author: author, baseRevision: try arguments.int("baseRev"))
-            let items = Dictionary(document.project.tracks.flatMap(\.items).map { ($0.id, $0) }) { first, _ in first }
+            let items = Dictionary(session.project.tracks.flatMap(\.items).map { ($0.id, $0) }) { first, _ in first }
             func row(_ id: String) -> [String: JSONValue] {
                 [
                     "item": .string(id), "volumeDb": .number(items[id]?["volumeDb"]?.double ?? 0),

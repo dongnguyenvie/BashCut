@@ -12,17 +12,6 @@ import Foundation
 extension ProjectDocument {
     static func beatKey(_ url: URL) throws -> String { try ProjectSession.beatKey(url) }
 
-    func storeBeatGrid(_ generated: GeneratedBeatGrid, url: URL, root: URL) throws {
-        let key = try Self.beatKey(url)
-        let record: JSONValue = .object([
-            "version": .integer(1), "key": .string(key), "bpm": .number(generated.bpm),
-            "beatsSeconds": .array(generated.beatSeconds.map(JSONValue.number)), "grid": .object(generated.grid),
-            "provider": .object(generated.provenance.json),
-            "measuredAt": .string(ISO8601DateFormatter().string(from: Date())),
-        ])
-        try ProjectCache.store(record, .beats, key: key, projectRoot: root)
-    }
-
     func storedBeatGrid(_ mediaID: String) throws -> JSONValue? { try session.storedBeatGrid(mediaID) }
 
     func timelineFrames(of seconds: [Double], media: Media) -> [JSONValue] {

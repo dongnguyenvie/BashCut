@@ -1,5 +1,6 @@
 import BashCutAutomation
 import BashCutProject
+import BashCutSession
 import Foundation
 
 /// Debug-log helpers; see `DebugLog` for where lines go.
@@ -10,10 +11,7 @@ extension ProjectDocument {
         return project.tracks.map { "\($0.id) \($0.kind)/\($0.role)×\($0.items.count)" }.joined(separator: " | ")
     }
 
-    func mediaSummary(_ media: Media) -> String {
-        "\(media.id.prefix(8)) kind=\(media.kind) hasAudio=\(media.hasAudio.map(String.init) ?? "nil") "
-            + "frames=\(media.frames) fps=\(media.fps.value) path=\(media.path)"
-    }
+    func mediaSummary(_ media: Media) -> String { session.mediaSummary(media) }
 
     static func describe(_ operation: EditOperation) -> String {
         // Operation payloads may contain captions, prompts or arbitrary plugin settings.

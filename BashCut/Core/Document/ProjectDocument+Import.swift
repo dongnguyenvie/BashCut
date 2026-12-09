@@ -4,6 +4,7 @@ import BashCutAutomation
 import BashCutEngine
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import UniformTypeIdentifiers
 
 extension ProjectDocument {
@@ -36,7 +37,7 @@ extension ProjectDocument {
                 var mediaIDs: [String] = []
                 for url in urls {
                     let fileKind = kind == "video" && StillImageMovie.isImage(url) ? "image" : kind ?? Self.kind(of: url)
-                    let target = try trackID ?? defaultTrackID(forKind: fileKind)
+                    let target = try trackID ?? session.defaultTrackID(forKind: fileKind)
                     let start = at ?? project.insertionFrame(trackID: target, playhead: playhead)
                     var imported = try await Self.importedMedia(url: url, kind: fileKind, projectFPS: project.fps, root: root)
                     let existing = planner.project.existingMedia(like: imported.media)
@@ -52,7 +53,7 @@ extension ProjectDocument {
                     try planner.placeMedia(imported.media, on: target, at: start, duration: imported.frames)
                     at = start + imported.frames
                 }
-                try commitPlan(planner, label: "Import footage", author: .user, baseRevision: nil)
+                try session.commitPlan(planner, label: "Import footage", author: .user, baseRevision: nil)
                 requestProxiesAfterImport(mediaIDs, author: .user)
                 emitMediaImported(mediaIDs, author: .user)
                 let linked = project.tracks.flatMap(\.items).filter { $0.fields["linkedAudio"] != nil }.count
@@ -81,7 +82,7 @@ extension ProjectDocument {
                     mediaIDs.append(imported.media.id)
                 }
                 guard !mediaIDs.isEmpty else { return }
-                try commitPlan(planner, label: "Import media", author: .user, baseRevision: nil)
+                try session.commitPlan(planner, label: "Import media", author: .user, baseRevision: nil)
                 requestProxiesAfterImport(mediaIDs, author: .user)
                 emitMediaImported(mediaIDs, author: .user)
             } catch {
@@ -122,7 +123,7 @@ extension ProjectDocument {
             var result: [String: JSONValue] = ["media": .string(imported.media.id), "existing": .bool(existing != nil)]
             if arguments.bool("place") {
                 let trackID = try arguments.optionalString("track")
-                    ?? document.defaultTrackID(forKind: imported.media.kind)
+                    ?? document.session.defaultTrackID(forKind: imported.media.kind)
                 let itemID = UUID().uuidString
                 try planner.placeMedia(
                     imported.media, on: trackID,
@@ -133,7 +134,7 @@ extension ProjectDocument {
             }
             // Reusing media without placing it is an empty plan: it keeps the revision (#347).
             result["rev"] = .integer(
-                try document.commitPlan(planner, label: "Import media", author: author, baseRevision: base))
+                try document.session.commitPlan(planner, label: "Import media", author: author, baseRevision: base))
             // Waits for the probe only: an agent sees `converting` (with the job to wait for) when this Mac cannot
             // decode the video, also when importing such media again.
             if let proxy = try? await document.requestProxies(mediaIDs: [imported.media.id], author: author).first {
@@ -206,7 +207,7 @@ extension ProjectDocument {
             ]))
         }
         DebugLog.write(.`import`, "folder \(folder.lastPathComponent): \(files.count) files, \(added.count) new (automation)")
-        let revision = try commitPlan(planner, label: "Import folder", author: author, baseRevision: try arguments.int("baseRev"))
+        let revision = try session.commitPlan(planner, label: "Import folder", author: author, baseRevision: try arguments.int("baseRev"))
         let proxies = added.isEmpty ? [] : (try? await requestProxies(mediaIDs: added, author: author)) ?? []
         if !added.isEmpty { emitMediaImported(added, author: author) }
         return .object([
@@ -283,7 +284,5 @@ extension ProjectDocument {
         return FrameRate(max(1, Int(nominal.rounded())), 1)
     }
 
-    static func relativePath(_ url: URL, root: URL) -> String {
-        MediaPathResolver.projectPath(for: url, projectRoot: root)
-    }
+    static func relativePath(_ url: URL, root: URL) -> String { ProjectSession.relativePath(url, root: root) }
 }

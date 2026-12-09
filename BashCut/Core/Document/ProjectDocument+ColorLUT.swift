@@ -2,6 +2,7 @@ import AppKit
 import BashCutEngine
 import BashCutProject
 import BashCutServices
+import BashCutSession
 
 extension ProjectDocument {
     func importColorLUT() {
@@ -50,7 +51,7 @@ extension ProjectDocument {
     func applyColorLUT(_ id: String?) {
         guard selected != nil else {
             guard let id else { return }
-            do { try addAdjustment(color: ["lut": .string(id)]) } catch { message = error.localizedDescription }
+            do { try session.addAdjustment(color: ["lut": .string(id)]) } catch { message = error.localizedDescription }
             return
         }
         var color = selected?["color"]?.object ?? [:]

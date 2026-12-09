@@ -1,0 +1,1 @@
+- **Plugin jobs without the app.** A headless BashCut session now runs `captions generate`, `media transcribe`, `audio measure`, `audio mix-measure`, `media sync` and `beats detect` with the plugins the app trusts, with request IDs and dry runs; with no provider they fail with `capability_missing`. (#757)

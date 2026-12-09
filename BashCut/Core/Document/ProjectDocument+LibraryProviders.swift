@@ -4,6 +4,7 @@ import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import Foundation
 
 /// What `library search` and `library generate` ask a plugin for (#81).

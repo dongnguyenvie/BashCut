@@ -336,9 +336,37 @@ bashcut --offline --project ~/Movies/BashCut/Trip timeline get --format text
   `"overwrite": true` in the policy. The result's `policy` says which allowed it (`flag`, `project` or
   `app-settings`). Headless exports run no plugin export steps and cannot normalize loudness yet. Example:
   `bashcut --offline --project ~/Movies/BashCut/Demo --allow export.start export start --preset quick-draft --name draft --wait`.
+- **Headless edits:** `timeline apply` (with `--dry-run` and its fingerprint), `timeline cut-range`, undo, redo and the
+  layer, clip (speed, volume, ramp, reverse, freeze, motion, keyframe, backdrop, transition), caption word, text
+  line, adjustment and batch-fix commands run headless and check `--base-rev` the same way. There is no selection
+  or playhead: name the item (`--item`) where the app would use the selected clip, and give `--at-frame` where it
+  would use the playhead.
+- **Headless capability jobs:** `captions generate`, `media transcribe`, `audio measure`, `audio mix-measure`,
+  `media sync` and `beats detect` run headless with the plugins the app trusts (the app's plugin folders, the
+  project's `.bashcut/plugins` and Trust plugins automatically), as jobs with `--request-id` and `--dry-run`. With
+  no provider they fail with `capability_missing` before a job starts. Plugin hooks do not run headless.
+- **Headless knowledge reads:** `knowledge get`, `lessons`, `prefs`, `facts`, `claims`, `proposals`, `history`
+  and `verdicts`, and `library list`, `get` and `stats`, answer headless from the project's and your library's
+  folders. Knowledge and library changes, and `skills list`/`get`, still need the app.
 - **App-only commands** fail with `host_unsupported`; open the project in BashCut and run them there. More commands
   move to the headless host as #756 lands.
 - Media paths outside the project folder resolve against the app's agent workspace setting, read from its defaults.
+
+### MCP without the app
+
+`bashcut-mcp --headless PROJECT` serves MCP for one project with the app closed (headless H2, spec 15 §3.3):
+
+```
+bashcut-mcp --headless ~/Movies/BashCut/Demo --allow export.start [--allow-overwrite] [--author agent] [--no-edits]
+```
+
+- The bridge starts `bashcut-headless serve` next to it, with its socket in a private temporary folder and a fresh
+  session token, and proxies every call to it. `tools/list` shows only the tools a headless host runs; plugin
+  action tools are not listed. The flags mean what they mean for `bashcut --offline`.
+- The host holds the project's lock while it runs and saves after every edit.
+- When the MCP client closes the bridge (or the bridge dies), the host stops taking requests, lets running exports
+  finish (the lock file says `finishing-exports` meanwhile), cancels other jobs, writes a `job` line for each to
+  `.bashcut/run-log.jsonl`, saves, releases the lock and exits. A finished export is also in the export history.
 
 ## Version and updates
 

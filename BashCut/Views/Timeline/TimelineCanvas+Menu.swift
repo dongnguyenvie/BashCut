@@ -3,6 +3,7 @@ import BashCutAutomation
 import BashCutPlugin
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import UniformTypeIdentifiers
 
 /// The clip and gap context menus, and dropping media from the Media panel or Finder onto a layer.
@@ -91,7 +92,7 @@ extension TimelineCanvas {
                 let reversed = item.fields["reversed"] != nil
                 menu.addItem(ClosureMenuItem(String(localized: reversed ? "Play Forward" : "Reverse")) { [weak self] in
                     guard let self else { return }
-                    do { _ = try document.reverseClip(item.id) } catch { document.message = error.localizedDescription }
+                    do { _ = try document.session.reverseClip(item.id) } catch { document.message = error.localizedDescription }
                 })
             }
         }
@@ -102,7 +103,7 @@ extension TimelineCanvas {
         let locked = track.isLocked
         let title = String(format: String(localized: locked ? "Unlock %@" : "Lock %@"), document.project.trackTitle(track))
         menu.addItem(ClosureMenuItem(title) { [weak self] in
-            do { try self?.document.setLayerSwitches(track.id, locked: !locked) } catch {
+            do { try self?.document.session.setLayerSwitches(track.id, locked: !locked) } catch {
                 self?.document.message = error.localizedDescription
             }
         })
@@ -118,7 +119,7 @@ extension TimelineCanvas {
         for preset in UIAction.speedPresets {
             let entry = ClosureMenuItem(UIAction.speedLabel(preset)) { [weak self] in
                 guard let self else { return }
-                do { try document.setClipSpeed(preset, item: item.id, keepDuration: keepDuration) } catch {
+                do { try document.session.setClipSpeed(preset, item: item.id, keepDuration: keepDuration) } catch {
                     document.message = error.localizedDescription
                 }
             }
@@ -127,12 +128,12 @@ extension TimelineCanvas {
         }
         submenu.addItem(.separator())
         let curves = NSMenu()
-        let current = document.speedCurvePreset(of: item)
+        let current = document.session.speedCurvePreset(of: item)
         for preset in [("none", "None")] + SpeedCurve.presets.map({ ($0.id, $0.title) }) {
             let entry = ClosureMenuItem(String(localized: String.LocalizationValue(preset.1))) { [weak self] in
                 guard let self else { return }
                 do {
-                    try document.setClipSpeedCurve(
+                    try document.session.setClipSpeedCurve(
                         SpeedCurve.preset(preset.0), item: item.id, keepDuration: keepDuration)
                 } catch { document.message = error.localizedDescription }
             }
@@ -210,7 +211,7 @@ extension TimelineCanvas {
         var at = drop.frame
         for media in drop.media {
             do {
-                let placed = try document.placeMedia(media, trackID: drop.trackID, at: at)
+                let placed = try document.session.placeMedia(media, trackID: drop.trackID, at: at)
                 at = document.project.tracks.first { $0.id == placed.trackID }?.items.map(\.end).filter { $0 > at }.min() ?? at
             } catch {
                 document.message = error.localizedDescription

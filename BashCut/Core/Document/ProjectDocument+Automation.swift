@@ -19,19 +19,9 @@ extension ProjectDocument {
         registerCapabilityCommands()
         registerDialogCommands()
         registerDialogs()
-        registerEditCommands()
-        registerLayerCommands()
-        registerSpeedCommands()
-        registerVolumeCommands()
-        registerRampCommands()
-        registerMotionCommands()
-        registerCaptionWordCommands()
-        registerBatchFixCommands()
-        registerAdjustmentCommands()
         registerImportCommands()
         registerProxyCommands()
         registerMediaAnalysisCommands()
-        registerSourceTranscriptCommands()
         registerMediaDescriptionCommands()
         registerMediaStillsCommands()
         registerReviewTimingCommands()
@@ -108,103 +98,6 @@ extension ProjectDocument {
             if fields["rev"] == nil { fields["rev"] = .integer(document.project.revision) }
             return .object(fields)
         }
-    }
-
-    private func registerEditCommands() {
-        handleAuthored("timeline.apply") { document, arguments, author in
-            let label = try arguments.string("label")
-            let ops = try WireOperations.decode(arguments.value("ops"), project: document.project)
-            let baseRevision = try arguments.int("baseRev")
-            let fingerprint = try EditFingerprint.of(ops, baseRevision: baseRevision)
-            let operation = EditOperation.group(label: label, author: author, ops: ops)
-            let warnings = ProjectSchema.unreadFieldWarnings(ops)
-            if arguments.bool("dryRun") {
-                await document.loadReviewTranscripts()
-                guard case .object(var fields) = try document.dryRunEdit(operation, author: author, baseRevision: baseRevision)
-                else { throw RPCFailure(-32603, "Dry run returned no object") }
-                fields["fingerprint"] = .string(fingerprint)
-                if !warnings.isEmpty { fields["warnings"] = .array(warnings) }
-                if let scope = document.agentScopePreview(operation, author: author) { fields["outsideScope"] = scope }
-                return .object(fields)
-            }
-            if let expected = arguments.optionalString("expectFingerprint"), expected != fingerprint {
-                throw RPCFailure(-32602, "The ops or baseRev differ from the dry run that was reviewed", data: .object([
-                    "expected": .string(expected), "actual": .string(fingerprint),
-                    "remediation": .object([
-                        "command": .string("timeline.apply"),
-                        "hint": .string("Dry-run these ops, review the result, then apply with its fingerprint."),
-                    ]),
-                ]))
-            }
-            let result = try document.commitEdit(
-                operation, label: label, author: author, baseRevision: baseRevision, note: try Self.editNote(arguments))
-            var fields: [String: JSONValue] = [
-                "rev": .integer(result.revision), "changed": .bool(result.changed), "fingerprint": .string(fingerprint),
-            ]
-            if !warnings.isEmpty { fields["warnings"] = .array(warnings) }
-            return .object(fields)
-        }
-        handleAuthored("timeline.cut-range") { document, arguments, author in
-            try await document.cutRange(arguments, author: author)
-        }
-        handleAuthored("timeline.undo") { document, arguments, author in
-            .object(["rev": .integer(try document.commitUndo(author: author, baseRevision: arguments.int("baseRev")))])
-        }
-        handleAuthored("timeline.redo") { document, arguments, author in
-            .object(["rev": .integer(try document.commitRedo(author: author, baseRevision: arguments.int("baseRev")))])
-        }
-    }
-
-    /// `timeline.cut-range`: one `rippleDeleteRange` over every layer (or `tracks`), with timeline.apply's dry run.
-    private func cutRange(_ arguments: CommandArguments, author: Author) async throws -> JSONValue {
-        let from = try arguments.int("from"), to = try arguments.int("to")
-        guard to > from else { throw RPCFailure(-32602, "to must be after from") }
-        func layers(_ name: String) throws -> [String]? {
-            guard let text = arguments.optionalString(name) else { return nil }
-            if text == "none" { return [] }
-            return try text.split(separator: ",").map { part in
-                let id = project.resolveTrackReference(part.trimmingCharacters(in: .whitespaces))
-                guard project.tracks.contains(where: { $0.id == id }) else { throw RPCFailure(-32602, "Unknown layer \(part)") }
-                return id
-            }
-        }
-        let operation = EditOperation.rippleDeleteRange(
-            from: from, to: to, tracks: try layers("tracks"), continuous: try layers("continuous"))
-        let label = arguments.optionalString("label")
-            ?? "Cut \(Timecode.string(from, fps: project.fps))–\(Timecode.string(to, fps: project.fps))"
-        let baseRevision = try arguments.int("baseRev")
-        await loadReviewTranscripts()
-        if arguments.bool("dryRun") {
-            guard case .object(var fields) = try dryRunEdit(operation, author: author, baseRevision: baseRevision) else {
-                throw RPCFailure(-32603, "Dry run returned no object")
-            }
-            fields["op"] = operation.json
-            if let scope = agentScopePreview(operation, author: author) { fields["outsideScope"] = scope }
-            return .object(fields)
-        }
-        let previous = project.duration
-        let result = try commitEdit(
-            operation, label: label, author: author, baseRevision: baseRevision, note: try Self.editNote(arguments))
-        return .object([
-            "rev": .integer(result.revision), "changed": .bool(result.changed), "op": operation.json,
-            "duration": .integer(project.duration), "previousDuration": .integer(previous),
-            "cutsInsideWord": .array(TimelineReview.wordCutIssues(project, transcripts: reviewTranscripts).map { issue in
-                .object(["id": .string(issue.id), "frame": .integer(issue.frame), "detail": .string(issue.detail)])
-            }),
-        ])
-    }
-
-    /// `why` and `evidence` of an edit command (P2-G3), bounded so the history journal stays small.
-    static func editNote(_ arguments: CommandArguments) throws -> EditNote? {
-        let why = arguments.optionalString("why")?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let evidence = (arguments.optionalString("evidence") ?? "").split(separator: ";")
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
-        guard (why?.count ?? 0) <= 500 else { throw RPCFailure(-32602, "why must be at most 500 characters") }
-        guard evidence.count <= 20, evidence.allSatisfy({ $0.count <= 200 }) else {
-            throw RPCFailure(-32602, "evidence takes at most 20 entries of 200 characters each")
-        }
-        let note = EditNote(why: why?.isEmpty == true ? nil : why, evidence: evidence)
-        return note.isEmpty ? nil : note
     }
 
     private func registerUICommands() {

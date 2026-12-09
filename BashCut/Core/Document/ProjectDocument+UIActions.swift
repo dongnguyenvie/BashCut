@@ -4,6 +4,7 @@ import BashCutAutomation
 import BashCutPlugin
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import Foundation
 
 /// Editor buttons, menu items and shortcuts run through `run(_:)`; `ui.action` runs the same code for agents (and
@@ -135,7 +136,7 @@ extension ProjectDocument {
         case .unlinkAudio: unlinkSelectedAudio()
         case .speedUp: try stepSpeed(up: true, author: author)
         case .slowDown: try stepSpeed(up: false, author: author)
-        case .resetSpeed: try setClipSpeed(1, keepDuration: false, author: author)
+        case .resetSpeed: try session.setClipSpeed(1, keepDuration: false, author: author)
         case .changeFraming:
             guard let item = selected else { return }
             patchSelected(ReframePreset.next(after: item).patch, label: "Change framing")
@@ -151,10 +152,10 @@ extension ProjectDocument {
         case .lift: try delete(ripple: false, author: author)
         case .refreshWaveforms:
             if let root = fileURL?.deletingLastPathComponent() { waveforms.refresh(media: project.media, root: root) }
-        case .addVideoLayer: selectedTrackID = try addLayer(kind: "video", author: author).trackID
-        case .addAdjustmentLayer: selectedTrackID = try addLayer(kind: TrackKind.adjustment, author: author).trackID
-        case .addTextLayer: selectedTrackID = try addLayer(kind: "text", author: author).trackID
-        case .addAudioLayer: selectedTrackID = try addLayer(kind: "audio", author: author).trackID
+        case .addVideoLayer: selectedTrackID = try session.addLayer(kind: "video", author: author).trackID
+        case .addAdjustmentLayer: selectedTrackID = try session.addLayer(kind: TrackKind.adjustment, author: author).trackID
+        case .addTextLayer: selectedTrackID = try session.addLayer(kind: "text", author: author).trackID
+        case .addAudioLayer: selectedTrackID = try session.addLayer(kind: "audio", author: author).trackID
         case .layerUp: try moveSelectedTrack(by: 1, author: author)
         case .layerDown: try moveSelectedTrack(by: -1, author: author)
         case .deleteLayer: try deleteSelectedTrack(author: author)

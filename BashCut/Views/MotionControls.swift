@@ -1,4 +1,5 @@
 import BashCutProject
+import BashCutSession
 import SwiftUI
 
 /// Inspector › Video/Text › Animation: presets, a keyframe for every property at the playhead, and which
@@ -17,11 +18,11 @@ struct MotionControls: View {
                 Spacer()
                 Menu("Presets") {
                     ForEach(MotionPreset.all.filter { $0.forText == forText || $0.id == "zoom-punch" }) { preset in
-                        Button(LocalizedStringKey(preset.title)) { run { try document.applyMotionPreset(preset.id) } }
+                        Button(LocalizedStringKey(preset.title)) { run { try document.session.applyMotionPreset(preset.id) } }
                     }
                     if !animated.isEmpty {
                         Divider()
-                        Button("Remove animation", role: .destructive) { run { try document.applyMotionPreset("none") } }
+                        Button("Remove animation", role: .destructive) { run { try document.session.applyMotionPreset("none") } }
                     }
                 }.menuStyle(.borderlessButton).fixedSize()
             }
@@ -29,7 +30,7 @@ struct MotionControls: View {
                 PlayheadKeyframeButton(
                     document: document, item: item, title: "Keyframe at playhead",
                     help: "Records zoom, pan, tilt, rotation and opacity here; then change a slider at another frame"
-                ) { run { try document.keyframeAll() } }
+                ) { run { try document.session.keyframeAll() } }
             }
             if !animated.isEmpty {
                 Text(String(format: String(localized: "Animated: %@"), animated.joined(separator: ", ")))

@@ -30,6 +30,8 @@ public final class ProjectSession {
     @ObservationIgnored public var onDeliveredQC: (@MainActor () -> Void)?
     /// Changes when another project replaces this one, so late callbacks of the old one's jobs are dropped.
     @ObservationIgnored public private(set) var generation = UUID()
+    /// The running or queued job of each capability, so calls of one capability run one at a time (#507).
+    @ObservationIgnored public var capabilityTurns: [String: Task<Void, Never>] = [:]
 
     // Review state: what the last exports and measurements found, for `review.*`.
     /// The loudness the last normalized export measured (#431); also in the cache (`ReviewMeasurementStore`).
@@ -177,6 +179,25 @@ public final class ProjectSession {
         try TimelineDryRun.evaluate(operation, on: project, baseRevision: baseRevision, transcripts: reviewTranscripts)
     }
 
+    /// A dry run for `author`: refused like the edit would be when the project has a file conflict or the host is
+    /// busy.
+    public func dryRunEdit(_ operation: EditOperation, author: Author, baseRevision: Int) throws -> JSONValue {
+        try ensureNoConflict(author: author)
+        try host?.ensureEditable(author: author)
+        return try dryRunEdit(operation, baseRevision: baseRevision)
+    }
+
+    /// `commitEdit`'s revision, for handlers that only report it.
+    @discardableResult
+    public func commit(
+        _ operation: EditOperation, label: String, author: Author = .user, baseRevision: Int? = nil,
+        coalescingKey: String? = nil
+    ) throws -> Int {
+        try commitEdit(
+            operation, label: label, author: author, baseRevision: baseRevision, coalescingKey: coalescingKey
+        ).revision
+    }
+
     /// External reloads resolve conflicts themselves; everything else waits until the conflict is resolved.
     public func ensureNoConflict(author: Author) throws {
         guard author == .external || !conflict else {
@@ -242,6 +263,10 @@ public final class ProjectSession {
     public func registerCommands(on registry: CommandRegistry) {
         var commands = SessionCommands(session: self, registry: registry)
         registerReadCommands(&commands)
+        registerEditCommands(&commands)
+        registerCapabilityCommands(&commands)
+        registerKnowledgeCommands(&commands)
+        registerLibraryReadCommands(&commands)
         assert(
             commands.methods == CommandCatalog.sessionCommands,
             "session handlers and CommandCatalog.sessionCommands differ: "
@@ -267,6 +292,24 @@ public final class ProjectSession {
         registry.register(method) { [weak session] arguments, author in
             guard let session else { throw RPCFailure(-32000, "Project session closed") }
             return try await body(session, arguments, author)
+        }
+    }
+
+    /// Edit and privileged commands: the registry has already rejected requests without a session token. A result
+    /// object of a command that changed the project carries `changes`, a bounded digest of what changed (P2-G1).
+    mutating func handleAuthored(
+        _ method: String, _ body: @escaping @MainActor (ProjectSession, CommandArguments, Author) async throws -> JSONValue
+    ) {
+        handle(method) { session, arguments, author in
+            guard let author else { throw RPCFailure(-32001, "A live agent session token is required") }
+            let before = session.project
+            let result = try await body(session, arguments, author)
+            guard case .object(var fields) = result, fields["changes"] == nil,
+                session.project.revision != before.revision, session.project["id"] == before["id"]
+            else { return result }
+            fields["changes"] = ChangeDigest.json(before: before, after: session.project)
+            if fields["rev"] == nil { fields["rev"] = .integer(session.project.revision) }
+            return .object(fields)
         }
     }
 }

@@ -2,6 +2,7 @@ import BashCutAutomation
 import BashCutEngine
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import SwiftUI
 
 /// Inspector › Speed: presets, a slider and a field for constant speed, whether the clip's length follows the
@@ -62,7 +63,7 @@ struct SpeedControls: View {
                     get: { item["preservePitch"] != .bool(false) },
                     set: { value in
                         do {
-                            try document.setClipSpeed(item.speed, item: item.id, keepDuration: true, preservePitch: value)
+                            try document.session.setClipSpeed(item.speed, item: item.id, keepDuration: true, preservePitch: value)
                         } catch { document.message = error.localizedDescription }
                     }))
                 if item.linkedItemID != nil {
@@ -88,7 +89,7 @@ struct SpeedControls: View {
         // Compare with the project, not this view's copy of the item, which is stale right after an edit.
         let current = document.project.tracks.flatMap(\.items).first { $0.id == item.id }?.speed ?? item.speed
         guard abs(value - current) > 0.0001 else { return }
-        do { try document.setClipSpeed(value, item: item.id, keepDuration: !changesLength) } catch {
+        do { try document.session.setClipSpeed(value, item: item.id, keepDuration: !changesLength) } catch {
             document.message = error.localizedDescription
         }
     }

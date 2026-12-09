@@ -1,5 +1,6 @@
 import BashCutAutomation
 import BashCutProject
+import BashCutSession
 import Foundation
 
 /// The selects store (P1-D8): ranges the agent proposes and the user keeps or rejects, read and changed from the CLI,
@@ -86,7 +87,7 @@ extension ProjectDocument {
             items.append(id)
             cursor += duration
         }
-        let revision = try commitPlan(planner, label: "Place selects", author: author, baseRevision: baseRevision)
+        let revision = try session.commitPlan(planner, label: "Place selects", author: author, baseRevision: baseRevision)
         return (revision, items, widened)
     }
 }

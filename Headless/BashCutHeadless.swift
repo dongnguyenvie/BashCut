@@ -7,23 +7,29 @@ import Foundation
 import os
 
 /// `bashcut-headless` (spec 15 §3.4): hosts one `ProjectSession` without the app. `run` answers one command and
-/// exits; `bashcut --offline` forwards every session command but its own pure reads here.
+/// exits; `bashcut --offline` forwards every session command but its own pure reads here. `serve` answers requests
+/// on a socket until it is told to stop; `bashcut-mcp --headless` starts it.
 @main
 @MainActor
 enum BashCutHeadless {
-    nonisolated static let usage = "usage: bashcut-headless run --project PATH [--format json|text] [--author AUTHOR] [--allow METHODS] [--allow-overwrite] METHOD [PARAMS-JSON]"
+    nonisolated static let usage = """
+        usage: bashcut-headless run --project PATH [--format json|text] [--author AUTHOR] [--allow METHODS] \
+        [--allow-overwrite] [--no-edits] METHOD [PARAMS-JSON]
+               bashcut-headless serve --project PATH --socket PATH [--author AUTHOR] [--allow METHODS] \
+        [--allow-overwrite] [--no-edits]
+        """
 
     static func main() async {
         defer { DebugLog.flush() }
         let arguments = Array(CommandLine.arguments.dropFirst())
-        guard arguments.first == "run" else {
+        guard let mode = arguments.first, ["run", "serve"].contains(mode) else {
             FileHandle.standardError.write(Data((usage + "\n").utf8))
             exit(64)
         }
         let status: Int32
         do {
-            let options = try RunOptions(Array(arguments.dropFirst()))
-            status = await run(options)
+            let options = try HeadlessOptions(Array(arguments.dropFirst()), serve: mode == "serve")
+            status = mode == "serve" ? await serve(options) : await run(options)
         } catch {
             status = report(RPCFailure.from(error, fallbackCode: -32602))
         }
@@ -32,23 +38,15 @@ enum BashCutHeadless {
 
     /// Opens the project (taking its lock), runs the command, waits for the jobs it started, saves an edit, releases
     /// the lock, prints the result and returns the exit status the CLI would.
-    static func run(_ options: RunOptions) async -> Int32 {
+    static func run(_ options: HeadlessOptions) async -> Int32 {
         let audit = AuditBuffer()
         let registry = CommandRegistry(host: .headless) { event in audit.append(event) }
-        let settings = SessionSettings.appDefaults()
-        registry.allowsEdits = settings.agentsCanEdit
-        let policy = HeadlessPolicy(
-            projectRoot: options.project.deletingLastPathComponent(), allowed: options.allow,
-            allowsOverwrite: options.allowOverwrite)
-        let host = HeadlessSessionHost(settings: settings, policy: policy, registry: registry)
-        let session: ProjectSession
+        let (session, host): (ProjectSession, HeadlessSessionHost)
         do {
-            session = try await ProjectSession.open(
-                options.project, host: host, engine: AVFoundationRenderEngine(), registry: registry)
+            (session, host) = try await open(options, registry: registry)
         } catch {
             return report(RPCFailure.from(error, fallbackCode: -32602))
         }
-        session.registerCommands(on: registry)
         let token = registry.issueToken(author: options.author)
         DebugLog.write(.automation, "headless run \(options.method)")
         let response = await registry.handle(RPCRequest(method: options.method, params: options.params, token: token))
@@ -62,6 +60,27 @@ enum BashCutHeadless {
             return report(RPCFailure.from(error))
         }
         return CommandCatalog.exitStatus(method: options.method, result: response.result)
+    }
+
+    /// Opens the project for `options` (taking its lock) with the app's agent settings, narrowed by the flags, and
+    /// registers the session's commands.
+    static func open(
+        _ options: HeadlessOptions, registry: CommandRegistry, socket: String? = nil
+    ) async throws -> (ProjectSession, HeadlessSessionHost) {
+        let settings = SessionSettings.appDefaults().narrowed(noEdits: options.noEdits)
+        registry.allowsEdits = settings.agentsCanEdit
+        let policy = HeadlessPolicy(
+            projectRoot: options.project.deletingLastPathComponent(), allowed: options.allow,
+            allowsOverwrite: options.allowOverwrite)
+        let host = HeadlessSessionHost(
+            settings: settings, policy: policy, registry: registry,
+            plugins: HeadlessSessionHost.pluginService(settings: settings))
+        let session = try await ProjectSession.open(
+            options.project, host: host, engine: AVFoundationRenderEngine(), registry: registry,
+            holder: ProjectLockHolder(host: .headless, socket: socket))
+        host.sendPluginOptions(of: session)
+        session.registerCommands(on: registry)
+        return (session, host)
     }
 
     /// A one-shot cannot outlive its jobs: waits for every job, saves what changed and releases the lock.
@@ -78,13 +97,15 @@ enum BashCutHeadless {
         session.releaseLock()
     }
 
-    /// The headless audit log, next to the app's `audit.jsonl`.
+    /// The headless audit log, next to the app's `audit.jsonl`. `HOME` decides the home folder, so a process test
+    /// with its own `HOME` never writes the user's log.
     static var auditURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library/Application Support/BashCut/audit-headless.jsonl")
+        let home = ProcessInfo.processInfo.environment["HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+            ?? FileManager.default.homeDirectoryForCurrentUser
+        return home.appendingPathComponent("Library/Application Support/BashCut/audit-headless.jsonl")
     }
 
-    private static func report(_ failure: RPCFailure) -> Int32 {
+    static func report(_ failure: RPCFailure) -> Int32 {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         do {
@@ -111,18 +132,22 @@ enum BashCutHeadless {
     }
 }
 
-/// `run`'s arguments.
-struct RunOptions {
+/// `run`'s and `serve`'s arguments.
+struct HeadlessOptions {
     var project: URL
+    /// `serve`: the socket to answer on.
+    var socket: String?
+    /// `--no-edits` turns agent edits off even when the app allows them; a flag never turns them on (spec 15 §3.5).
+    var noEdits = false
     var format = "json"
     var author = Author.agent
     /// `--allow METHOD[,…]` (spec 15 §5).
     var allow: Set<String> = []
     var allowOverwrite = false
-    var method: String
+    var method = ""
     var params: [String: JSONValue] = [:]
 
-    init(_ words: [String]) throws {
+    init(_ words: [String], serve: Bool = false) throws {
         var project: String?
         var positional: [String] = []
         var index = 0
@@ -143,14 +168,21 @@ struct RunOptions {
                 author = parsed
             case "--allow": allow.formUnion(try HeadlessPolicy.parseAllow(try value("--allow")))
             case "--allow-overwrite": allowOverwrite = true
+            case "--no-edits": noEdits = true
+            case "--socket": socket = try value("--socket")
             default: positional.append(words[index])
             }
             index += 1
         }
-        guard let project, let method = positional.first, positional.count <= 2 else {
+        guard let project else { throw RPCFailure(-32602, BashCutHeadless.usage) }
+        self.project = try OfflineReads.projectFile(option: project)
+        if serve {
+            guard socket != nil, positional.isEmpty else { throw RPCFailure(-32602, BashCutHeadless.usage) }
+            return
+        }
+        guard let method = positional.first, positional.count <= 2 else {
             throw RPCFailure(-32602, BashCutHeadless.usage)
         }
-        self.project = try OfflineReads.projectFile(option: project)
         self.method = method
         if positional.count == 2 {
             guard case .object(let object) = try JSONDecoder().decode(JSONValue.self, from: Data(positional[1].utf8)) else {
