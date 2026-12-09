@@ -1,8 +1,8 @@
 import BashCutAutomation
-import BashCutDocument
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// Plugin panels, their views and capability calls between plugins (plugin API 8, #393–#396, #399).

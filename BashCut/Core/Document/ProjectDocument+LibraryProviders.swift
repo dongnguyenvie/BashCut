@@ -1,8 +1,8 @@
 import BashCutAutomation
-import BashCutDocument
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// What `library search` and `library generate` ask a plugin for (#81).

@@ -1,6 +1,6 @@
 import BashCutAgent
 import BashCutAutomation
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// The Knowledge window (#68): the inbox of proposals (#69), lessons, preferences and project facts the agents

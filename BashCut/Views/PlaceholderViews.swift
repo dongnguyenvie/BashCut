@@ -1,4 +1,4 @@
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// The viewer over a placeholder (#534): a neutral card with its label where the picture would be black, while a

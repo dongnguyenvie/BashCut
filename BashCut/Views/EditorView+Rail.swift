@@ -1,4 +1,4 @@
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// The left rail (P1-3): the eight asset panels, a divider, Tools, and More for plugin panels.

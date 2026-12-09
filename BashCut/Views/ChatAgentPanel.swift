@@ -1,6 +1,6 @@
 import BashCutAgent
-import BashCutDocument
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// A chat agent's tab: the conversation with the plugin's agent, an input box, and its status. Every control has a

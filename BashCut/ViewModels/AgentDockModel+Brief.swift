@@ -1,7 +1,7 @@
 import AppKit
 import BashCutAgent
 import BashCutAutomation
-import BashCutDocument
+import BashCutServices
 import Foundation
 
 /// A button under the agent input that changes with the project state: an editor action, or a request for the agent.

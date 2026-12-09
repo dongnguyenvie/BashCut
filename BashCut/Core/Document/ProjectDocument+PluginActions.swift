@@ -1,9 +1,9 @@
 import AppKit
 import BashCutAutomation
-import BashCutDocument
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// An action waiting in its parameter sheet.

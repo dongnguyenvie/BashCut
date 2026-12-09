@@ -1,7 +1,7 @@
 import BashCutAutomation
-import BashCutDocument
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// The All assets search (P2-B1, ⇧⌘F): one field over the whole local library, the project's media and its selects.

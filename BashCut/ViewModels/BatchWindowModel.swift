@@ -1,7 +1,7 @@
 import AppKit
 import BashCutAutomation
-import BashCutDocument
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 private final class BatchWindowDelegate: NSObject, NSWindowDelegate {

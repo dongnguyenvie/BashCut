@@ -1,5 +1,5 @@
-import BashCutDocument
 import BashCutPlugin
+import BashCutServices
 import Foundation
 
 /// One entry of the Tools list (P1-3): a built-in tool, a plugin's `kind: tool` view or a plugin action placed in

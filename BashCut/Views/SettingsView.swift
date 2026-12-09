@@ -1,8 +1,8 @@
 import AppKit
 import BashCutAgent
 import BashCutAutomation
-import BashCutDocument
 import BashCutEngine
+import BashCutServices
 import SwiftUI
 
 /// Settings, one section at a time from the sidebar, or every matching setting while the search box has text.

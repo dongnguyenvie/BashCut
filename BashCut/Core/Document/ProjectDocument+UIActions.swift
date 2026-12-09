@@ -1,9 +1,9 @@
 import AppKit
 import BashCutAgent
 import BashCutAutomation
-import BashCutDocument
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// Editor buttons, menu items and shortcuts run through `run(_:)`; `ui.action` runs the same code for agents (and

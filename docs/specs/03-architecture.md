@@ -100,7 +100,7 @@ Code is organized by layer first, then by domain. `Package.swift` is the single 
 | Layer | Contains | Rules |
 |---|---|---|
 | `Packages/BashCutCore` | `BashCutProject` (model, `EditOperation` and its codec, validation, layer rules, history, review, SRT, timeline format protocols), `BashCutPlugin` (manifest, catalog, provider resolution, `PluginTransport` and the process runner), `BashCutImport` (legacy `edl.json`) and `BashCutInterchange` (OTIO) | Pure logic. No AppKit or AVFoundation. Tested with `swift test` |
-| `BashCut/Core/` | `Engine`, `Storage`, `Agent`, `Automation`, `Plugins` (`BashCutPlugins`: `CapabilityService` and adapters), `Services` and `Document` | `Services` is the testable `BashCutDocument` library: `EditorUIState`, `PreviewController`, `ExportController` (with `ExportQueue` and `JobCenter`), `ProxyQueue`, `FileSyncController`, `SettingsModel`, `AutomationController`, `ModalCenter` and `AppServices`. `ProjectDocument` (app target) owns history and the single `commit`, and wires the controllers together. Replaceable engines and transports sit behind protocols |
+| `BashCut/Core/` | `Engine`, `Storage`, `Agent`, `Automation`, `Plugins` (`BashCutPlugins`: `CapabilityService` and adapters), `Services` and `Document` | `Services` is the testable `BashCutServices` library: `EditorUIState`, `PreviewController`, `ExportController` (with `ExportQueue` and `JobCenter`), `ProxyQueue`, `FileSyncController`, `SettingsModel`, `AutomationController`, `ModalCenter` and `AppServices`. `ProjectDocument` (app target) owns history and the single `commit`, and wires the controllers together. Replaceable engines and transports sit behind protocols |
 | `BashCut/Models/` | App-only value types | `Sendable` |
 | `BashCut/ViewModels/` | `@MainActor @Observable final class` | Split large ones into `Name+Feature.swift` |
 | `BashCut/Views/` | SwiftUI + AppKit (timeline, viewer) | Never call services directly |
@@ -344,7 +344,7 @@ No dependency is needed. It reuses the workspace bridge, and the data rules in
 **Concurrency:**
 
 - Swift 6 language mode.
-- `@MainActor` for UI, `ProjectDocument`, the `BashCutDocument` controllers, `JobCenter` and `CommandRegistry`.
+- `@MainActor` for UI, `ProjectDocument`, the `BashCutServices` controllers, `JobCenter` and `CommandRegistry`.
 - `actor`s for composition building, export rendering, waveform analysis, project storage, the automation socket
   server, the audit log and the credential store.
 - Long work reports progress through `@Sendable` callbacks into `JobCenter` and stops on task cancellation.

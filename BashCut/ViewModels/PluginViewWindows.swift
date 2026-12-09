@@ -1,6 +1,6 @@
 import AppKit
-import BashCutDocument
 import BashCutPlugin
+import BashCutServices
 import SwiftUI
 
 private final class PluginWindowDelegate: NSObject, NSWindowDelegate {

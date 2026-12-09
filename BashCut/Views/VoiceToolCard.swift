@@ -1,7 +1,7 @@
 import AVFoundation
-import BashCutDocument
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// Voiceover in the Tools panel (P1-4): the generator that was the Voice panel. Generates takes from a script and

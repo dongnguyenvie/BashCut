@@ -1,7 +1,7 @@
 import BashCutAgent
 import BashCutAutomation
-import BashCutDocument
 import BashCutPlugin
+import BashCutServices
 import Foundation
 
 /// Plugin skills (#377): what ready plugins ship in `contributes.skills` reaches agents the way project and user

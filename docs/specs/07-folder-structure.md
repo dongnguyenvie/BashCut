@@ -46,13 +46,15 @@ bash-cut/
 │   │   ├── Plugins/               # library BashCutPlugins: CapabilityService, CapabilityAdapter,
 │   │   │                          # PluginOptionPolicy, PluginSecretStore
 │   │   │   └── Capabilities/      # one adapter per capability (transcription, beats, loudness, voice)
-│   │   ├── Services/              # library BashCutDocument: AppServices, JobCenter, ExportQueue,
+│   │   ├── Services/              # library BashCutServices: AppServices, JobCenter, ExportQueue,
 │   │   │                          # ExportPipeline, ProxyQueue, PreviewController (+ PreviewBuildPair,
 │   │   │                          # PreviewSeekQueue, PreviewTiming, PlayerItemReadiness), ExportController,
 │   │   │                          # FileSyncController, AutomationController, SettingsModel,
 │   │   │                          # EditorUIState, ModalCenter, TimelineFormats
+│   │   ├── Editor/                # library BashCutEditor: the project-only parts of document command
+│   │   │                          # handlers (PlanEdit, PlanVoiceLines, PlanMusicBed), tested directly
 │   │   └── Document/              # app target: ProjectDocument, history, `commit`, command handlers
-│   │                              # (ProjectDocument+<Area>.swift)
+│   │                              # (ProjectDocument+<Area>.swift) calling BashCutEditor
 │   ├── Models/                    # small app-only value types
 │   ├── ViewModels/                # @Observable models: agent dock, knowledge, Doctor, plugins, voice…
 │   ├── Views/                     # SwiftUI/AppKit views, one file per screen or panel
@@ -92,7 +94,7 @@ bash-cut/
 ├── Tests/                         # one test target per app library and core plugin
 │   ├── BashCutEngineTests/        # includes __Snapshots__/ golden frames
 │   ├── BashCutStorageTests/  BashCutAutomationTests/  BashCutAgentTests/
-│   ├── BashCutPluginsTests/  BashCutDocumentTests/
+│   ├── BashCutPluginsTests/  BashCutServicesTests/  BashCutEditorTests/
 │   ├── BashCutAudioAnalysisTests/  BashCutVisionAnalysisTests/
 │   └── BashCutTestSupport/        # shared fixtures: generated media, scratch folders, synthetic audio
 │
@@ -150,7 +152,7 @@ package's library products. `scripts/verify.sh xcode [build|test]` regenerates t
 | `BashCutAutomation` | library | `BashCut/Core/Automation` | Command specs, registry, socket, wire format, UI actions |
 | `BashCutAgent` | library | `BashCut/Core/Agent` | Agent providers, model adapters, sessions, credentials |
 | `BashCutPlugins` | library | `BashCut/Core/Plugins` | Capability service and adapters |
-| `BashCutDocument` | library | `BashCut/Core/Services` | Controllers, job center, export and proxy queues |
+| `BashCutServices` | library | `BashCut/Core/Services` | Controllers, job center, export and proxy queues |
 | `BashCutCLI` | executable (`bashcut`) | `CLI/` | Embedded in the app bundle |
 | `BashCutMCP` | executable (`bashcut-mcp`) | `MCPBridge/` | Embedded in the app bundle |
 | `BashCutAudioAnalysis` | library | `Plugins/audio-analysis/Sources/Analysis` | Core plugin audio analysis (loudness, beats, sync, energy) |

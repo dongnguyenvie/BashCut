@@ -1,10 +1,10 @@
 import AppKit
 import BashCutAgent
 import BashCutAutomation
-import BashCutDocument
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// A slash command in a chat-agent tab: one of the app's (the same for every agent), an agent-kit skill, or one the

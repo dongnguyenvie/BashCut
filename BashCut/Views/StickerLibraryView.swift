@@ -1,6 +1,6 @@
 import AVFoundation
-import BashCutDocument
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// The Stickers panel (#64): emoji, image, animated and video-with-alpha stickers from every library scope, with

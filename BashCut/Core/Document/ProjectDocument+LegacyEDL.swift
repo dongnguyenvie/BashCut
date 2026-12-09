@@ -1,7 +1,7 @@
 import AppKit
-import BashCutDocument
 import BashCutImport
 import BashCutProject
+import BashCutServices
 
 extension ProjectDocument {
     func importLegacyEDL() {

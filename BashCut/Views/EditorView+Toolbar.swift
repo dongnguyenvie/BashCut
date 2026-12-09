@@ -1,6 +1,6 @@
 import AppKit
 import BashCutAutomation
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// The window toolbar, drawn in the title bar: the project, undo/redo and format on the left, what the app is

@@ -1,8 +1,8 @@
 import AppKit
 import BashCutAutomation
-import BashCutDocument
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import SwiftUI
 import UniformTypeIdentifiers
 

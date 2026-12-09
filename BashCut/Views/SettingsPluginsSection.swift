@@ -1,7 +1,7 @@
-import BashCutDocument
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// Settings › Plugins: hook and update preferences, then the options of every installed plugin that declares

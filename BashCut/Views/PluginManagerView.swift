@@ -1,6 +1,6 @@
-import BashCutDocument
 import BashCutPlugin
 import BashCutPlugins
+import BashCutServices
 import SwiftUI
 
 struct PluginManagerView: View {

@@ -1,7 +1,7 @@
 import BashCutAutomation
-import BashCutDocument
 import BashCutPlugin
 import BashCutPlugins
+import BashCutServices
 import Foundation
 
 /// Installing one approved plugin: its setup recipes, then placing and trusting its files. Single installs and

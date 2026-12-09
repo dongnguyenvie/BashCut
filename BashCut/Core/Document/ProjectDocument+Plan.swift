@@ -1,4 +1,5 @@
 import BashCutAutomation
+import BashCutEditor
 import BashCutProject
 import Foundation
 
@@ -12,9 +13,7 @@ extension ProjectDocument {
         }
         handleAuthored("project.set-data") { document, arguments, author in
             let key = try arguments.string("key")
-            return try document.setPlanObject(
-                key, arguments, author: author,
-                label: key == "brief" ? "Set brief" : key == "plan" ? "Set edit plan" : "Set \(key)")
+            return try document.setPlanObject(key, arguments, author: author, label: PlanEdit.dataLabel(key))
         }
         handle("review.coverage") { document, _, _ in PlanCoverage.coverage(document.project) }
         handle("script.check") { document, arguments, _ in
@@ -35,11 +34,7 @@ extension ProjectDocument {
     /// Replaces `key` as one undoable edit; null clears it. With merge, objects merge key by key at every depth (null
     /// deletes a key) and arrays or values replace, like `patchItems`.
     func setPlanObject(_ key: String, _ arguments: CommandArguments, author: Author, label: String) throws -> JSONValue {
-        guard let value = arguments["value"] else { throw RPCFailure(-32602, "Give the \(key) as JSON") }
-        var next = value
-        if arguments.bool("merge"), case .object = value, case .object? = project[key] {
-            next = ItemPatch.merge(project[key], value)
-        }
+        let next = try PlanEdit.dataValue(key, arguments, current: project[key])
         do {
             try ProjectPlan.validateNotes(next, key: key)
             let revision = try commit(

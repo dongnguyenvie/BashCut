@@ -1,8 +1,8 @@
 import BashCutAutomation
-import BashCutDocument
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// Delivers editor events to plugin hooks. Hooks are notify-only and never block the editor:

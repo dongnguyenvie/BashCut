@@ -1,4 +1,4 @@
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// The frame every tool in the Tools panel shares (P1-4): title and provider badge, the main fields, "Advanced (n)",

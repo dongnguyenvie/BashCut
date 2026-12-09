@@ -424,7 +424,7 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
   side by side, 30 s each; failures become info issues with `source`; `review.disabledChecks` per project;
   `plugins hooks` lists `reviewChecks`. Tests: `ReviewCheckTests`.
 - Plugin API 12 (#634): `contributes.exportSteps` (`PluginExportStepContribution`, `when: media.data.<path>` over
-  media the timeline uses). `ExportStepRunner` (BashCutDocument) runs matching steps of ready plugins as one
+  media the timeline uses). `ExportStepRunner` (BashCutServices) runs matching steps of ready plugins as one
   `export.steps` job before a final export (`export start` unless `--no-steps`; the Export panel's **Finalise and
   Export**): `PluginCommandRunner` with the plugin's environment plus a revoked-after `.plugin` token, the socket and
   `BASHCUT_CLI`, `::progress`, timeout and cancel; the project is read again and a still-true `when` fails before

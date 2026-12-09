@@ -1,5 +1,5 @@
 import AppKit
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// Open Recent › View All… (⌃R): every remembered project in the command palette's look, searched by name and path

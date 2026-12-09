@@ -1,5 +1,5 @@
 import AppKit
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// Software Update: this BashCut's version and whether a newer release is out, opened from the menus or by itself

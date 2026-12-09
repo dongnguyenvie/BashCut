@@ -1,5 +1,5 @@
 import BashCutAgent
-import BashCutDocument
+import BashCutServices
 import Foundation
 
 /// A lesson's fields as the Knowledge window edits them; `id` is nil for a lesson not saved yet.

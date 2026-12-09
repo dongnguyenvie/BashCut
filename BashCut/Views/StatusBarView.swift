@@ -1,5 +1,5 @@
-import BashCutDocument
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// The status bar (P1-5), in three parts: the selection summary, the project length and a jobs indicator that opens

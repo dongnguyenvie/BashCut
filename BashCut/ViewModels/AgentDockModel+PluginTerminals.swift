@@ -1,9 +1,9 @@
 import BashCutAgent
 import BashCutAutomation
-import BashCutDocument
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// A terminal the dock can open: a built-in provider or a plugin with `agent.terminal`.

@@ -1,7 +1,7 @@
 import AppKit
-import BashCutDocument
 import BashCutEngine
 import BashCutProject
+import BashCutServices
 
 extension ProjectDocument {
     func importColorLUT() {

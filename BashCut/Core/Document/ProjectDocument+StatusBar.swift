@@ -1,5 +1,5 @@
-import BashCutDocument
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// What the status bar says (P1-5): the selection, the project length and the jobs that are running.

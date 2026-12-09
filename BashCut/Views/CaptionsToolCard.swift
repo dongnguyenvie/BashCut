@@ -1,5 +1,5 @@
-import BashCutDocument
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// Auto captions in the Tools panel (P1-4): the form that was in the Text panel. Run on the selected clip (its part of

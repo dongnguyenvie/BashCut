@@ -1,8 +1,8 @@
 import BashCutAutomation
-import BashCutDocument
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// The plugin panels of the open project (plugin API 8, #393/#394/#399): one `PluginViewModel` per plugin view, and

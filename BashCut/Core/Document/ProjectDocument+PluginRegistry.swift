@@ -1,7 +1,7 @@
 import BashCutAutomation
-import BashCutDocument
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// The plugin registry from the editor: panels ask for a provider, automation searches and requests installs.

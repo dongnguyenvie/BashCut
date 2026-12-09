@@ -1,9 +1,9 @@
 import BashCutAutomation
-import BashCutDocument
 import BashCutEngine
 import BashCutImport
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// Library tools and health checks shared by their panels and automation (agent knowledge: ProjectDocument+Knowledge).

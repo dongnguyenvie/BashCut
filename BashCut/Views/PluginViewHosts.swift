@@ -1,6 +1,6 @@
-import BashCutDocument
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// A plugin view on its own (a dock tab, a sheet or a window): a lazy scrolling column, visible while it is on screen.

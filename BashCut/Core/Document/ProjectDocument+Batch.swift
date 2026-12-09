@@ -1,7 +1,7 @@
 import BashCutAutomation
-import BashCutDocument
 import BashCutEngine
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// Batch pipelines (P2-C1): `batch run` checks the pipeline, asks the user to approve the whole batch once and hands

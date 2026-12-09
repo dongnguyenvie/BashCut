@@ -1,8 +1,8 @@
 import AppKit
 import BashCutAutomation
-import BashCutDocument
 import BashCutEngine
 import BashCutProject
+import BashCutServices
 
 /// Colors, fonts and icons for clips: the fill says what the clip is (`ClipKind`), a stripe says which layer role.
 @MainActor enum ClipStyle {

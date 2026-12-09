@@ -1,7 +1,7 @@
 import AppKit
-import BashCutDocument
 import BashCutPlugin
 import BashCutPlugins
+import BashCutServices
 import Foundation
 import UniformTypeIdentifiers
 

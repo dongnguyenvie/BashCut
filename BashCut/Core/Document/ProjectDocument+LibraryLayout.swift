@@ -1,6 +1,6 @@
 import BashCutAutomation
-import BashCutDocument
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// The library panel's width, wide mode and per-panel tile size and grid or list (P1-10).

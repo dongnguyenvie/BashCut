@@ -1,6 +1,6 @@
 import AppKit
 import BashCutAutomation
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// Hosts the timeline canvas in a scroll view with the layer header pinned to the left edge. SwiftUI calls

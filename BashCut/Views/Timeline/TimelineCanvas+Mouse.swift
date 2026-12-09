@@ -1,7 +1,7 @@
 import AppKit
 import BashCutAutomation
-import BashCutDocument
 import BashCutProject
+import BashCutServices
 
 /// Pointer and keyboard handling: scrubbing the playhead, moving and trimming clips, hover feedback,
 /// the clip context menu and timeline keys. Drags update overlays only; the edit is committed on release.

@@ -1,9 +1,9 @@
 import BashCutAgent
 import BashCutAutomation
-import BashCutDocument
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import Foundation
 
 enum ChatEntryKind: String, Codable { case user, assistant, tool, notice, error }

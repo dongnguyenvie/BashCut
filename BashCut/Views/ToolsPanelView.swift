@@ -1,4 +1,4 @@
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// The Tools panel (P1-4): the list of tools on top and the selected tool's card under it. The built-in tools (Auto
