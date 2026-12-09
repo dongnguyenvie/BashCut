@@ -72,6 +72,52 @@ struct ProjectFontsTests {
         #expect(ProjectFonts.files(projectRoot: third).isEmpty)
     }
 
+    @Test("A font with another PostScript name under an existing file name is kept beside it, not overwritten (#708)")
+    func collidingNamesKeepBoth() throws {
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("font-collide-\(UUID().uuidString)")
+        defer {
+            ProjectFonts.activate(projectRoot: nil)
+            try? FileManager.default.removeItem(at: scratch)
+        }
+        let root = scratch.appendingPathComponent("project"), library = scratch.appendingPathComponent("library")
+        for folder in [root, library] { try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
+        let georgia = scratch.appendingPathComponent("Regular.ttf")
+        try FileManager.default.copyItem(at: Self.systemFont, to: georgia)
+        try ProjectFonts.importFont(from: georgia, projectRoot: root)
+        let courier = library.appendingPathComponent("Regular.ttf")
+        try FileManager.default.copyItem(at: URL(fileURLWithPath: "/System/Library/Fonts/Supplemental/Courier New.ttf"), to: courier)
+        #expect(try ProjectFonts.adopt(courier, name: "CourierNewPSMT", projectRoot: root).map(\.postScriptName) == ["CourierNewPSMT"])
+        #expect(Set(ProjectFonts.list(projectRoot: root, installed: false).map(\.postScriptName)) == ["Georgia-Bold", "CourierNewPSMT"])
+        #expect(ProjectFonts.files(projectRoot: root).map(\.lastPathComponent) == ["Regular-2.ttf", "Regular.ttf"])
+        #expect(ProjectFonts.isAvailable("Georgia-Bold") && ProjectFonts.isAvailable("CourierNewPSMT"))
+        // The same bytes again reuse the file.
+        try ProjectFonts.importFont(from: courier, projectRoot: root)
+        #expect(ProjectFonts.files(projectRoot: root).count == 2)
+    }
+
+    @Test("Importing an updated version of a font under the same file name replaces and re-registers it (#708)")
+    func updatedFontReplaces() throws {
+        let scratch = FileManager.default.temporaryDirectory.appendingPathComponent("font-update-\(UUID().uuidString)")
+        defer {
+            ProjectFonts.activate(projectRoot: nil)
+            try? FileManager.default.removeItem(at: scratch)
+        }
+        let root = scratch.appendingPathComponent("project")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let source = scratch.appendingPathComponent("Family.ttf")
+        try FileManager.default.copyItem(at: Self.systemFont, to: source)
+        try ProjectFonts.importFont(from: source, projectRoot: root)
+        var bytes = try Data(contentsOf: source)
+        bytes.append(contentsOf: [0, 0, 0, 0])
+        try bytes.write(to: source)
+        let fonts = try ProjectFonts.importFont(from: source, projectRoot: root)
+        #expect(fonts.map(\.postScriptName) == ["Georgia-Bold"])
+        let files = ProjectFonts.files(projectRoot: root)
+        #expect(files.map(\.lastPathComponent) == ["Family.ttf"])
+        #expect(try Data(contentsOf: files[0]) == bytes)
+        #expect(ProjectFonts.isAvailable("Georgia-Bold"))
+    }
+
     @Test("A name that resolves to the fallback is not available")
     func availability() {
         #expect(ProjectFonts.isAvailable("Arial-BoldMT"))

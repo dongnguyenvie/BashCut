@@ -90,6 +90,8 @@ public enum ProjectFonts {
         let fresh = files.filter { !registered.contains($0) }
         registered = files
         availability.removeAll()
+        coverage.removeAll()
+        alphabets.removeAll()
         lock.unlock()
         for url in stale { CTFontManagerUnregisterFontsForURL(url as CFURL, .process, nil) }
         for url in fresh { CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil) }
@@ -97,7 +99,9 @@ public enum ProjectFonts {
         return files.flatMap(fonts(in:))
     }
 
-    /// Checks `source` is a font file CoreText reads, copies it into `projectRoot/fonts` and registers it.
+    /// Checks `source` is a font file CoreText reads, copies it into `projectRoot/fonts` and registers it. A different
+    /// font under a taken file name gets a free `Name-2.ext`; an updated version of the same font replaces the file.
+    @discardableResult
     public static func importFont(from source: URL, projectRoot: URL) throws -> [Font] {
         guard extensions.contains(source.pathExtension.lowercased()) else {
             throw FontError("Fonts must be .ttf, .otf or .ttc files")
@@ -106,14 +110,42 @@ public enum ProjectFonts {
         guard !found.isEmpty else { throw FontError("\(source.lastPathComponent) is not a font file") }
         let directory = projectRoot.appendingPathComponent(folder, isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let target = directory.appendingPathComponent(source.lastPathComponent)
+        let target = try destination(for: source, fonts: found, in: directory)
         if target.standardizedFileURL != source.standardizedFileURL {
-            if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
-            try FileManager.default.copyItem(at: source, to: target)
+            if !FileManager.default.fileExists(atPath: target.path) {
+                try FileManager.default.copyItem(at: source, to: target)
+            } else if !sameBytes(target, source) {
+                // An updated version of the same font(s): replace it, and let CoreText read the new file.
+                lock.lock()
+                registered.removeAll { $0.standardizedFileURL == target.standardizedFileURL }
+                lock.unlock()
+                CTFontManagerUnregisterFontsForURL(target as CFURL, .process, nil)
+                try FileManager.default.removeItem(at: target)
+                try FileManager.default.copyItem(at: source, to: target)
+            }
         }
         activate(projectRoot: projectRoot)
         return fonts(in: target)
     }
+
+    /// Where `source` goes in `directory`: its own name when free, the file already there when it holds the same
+    /// bytes or the same fonts (an updated version), else the first free `Name-2.ext`, so another font is never overwritten.
+    private static func destination(for source: URL, fonts found: [Font], in directory: URL) throws -> URL {
+        let names = Set(found.map(\.postScriptName))
+        let stem = source.deletingPathExtension().lastPathComponent, ext = source.pathExtension
+        var candidate = directory.appendingPathComponent(source.lastPathComponent)
+        var number = 1
+        while FileManager.default.fileExists(atPath: candidate.path) {
+            if candidate.standardizedFileURL == source.standardizedFileURL || sameBytes(candidate, source)
+                || Set(fonts(in: candidate).map(\.postScriptName)) == names
+            { return candidate }
+            number += 1
+            candidate = directory.appendingPathComponent("\(stem)-\(number)").appendingPathExtension(ext)
+        }
+        return candidate
+    }
+
+    private static func sameBytes(_ a: URL, _ b: URL) -> Bool { FileManager.default.contentsEqual(atPath: a.path, andPath: b.path) }
 
     /// The file in the project's fonts folder that holds `name` (a PostScript name); nil for an installed or unknown
     /// font. A text preset saved to the library keeps this file, so the preset draws the same in another project.
