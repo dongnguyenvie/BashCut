@@ -53,16 +53,7 @@ extension ProjectDocument {
 
     /// The words heard through the clips from stored transcripts, else the caption words.
     func syncWords() async -> (words: [ReviewSync.WordSpan], source: String) {
-        let spans = { (value: JSONValue) in
-            value.object["words"]?.array.compactMap { word -> ReviewSync.WordSpan? in
-                guard let at = word.object["at"]?.int, let end = word.object["end"]?.int else { return nil }
-                return ReviewSync.WordSpan(at: at, end: end, text: word.object["text"]?.string ?? "")
-            } ?? []
-        }
-        let heard = spans(await heardWords(from: 0, to: nil, media: nil))
-        if !heard.isEmpty { return (heard, "transcript") }
-        let captions = spans(TimelineTranscript.wordsJSON(project))
-        return (captions, captions.isEmpty ? "none" : "captions")
+        ProjectReads.syncWords(project, transcripts: await heardTranscripts(media: nil))
     }
 
     func renderDrift() async throws -> JSONValue {

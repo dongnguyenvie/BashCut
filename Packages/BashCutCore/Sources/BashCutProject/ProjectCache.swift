@@ -58,6 +58,22 @@ public enum ProjectCache {
         root(projectRoot: projectRoot).appendingPathComponent(kind.rawValue, isDirectory: true)
     }
 
+    /// Extensions a preview proxy (`proxies/<media id>.<ext>`) can have, in the order they are looked for.
+    public static let proxyExtensions = ["mov", "mp4"]
+
+    /// Whether a media ID can name a cache file: letters, digits, `.`, `_`, `-`, not starting with a dot.
+    public static func isSafeName(_ id: String) -> Bool {
+        !id.isEmpty && !id.hasPrefix(".") && id.range(of: "^[A-Za-z0-9._-]+$", options: .regularExpression) != nil
+    }
+
+    /// The preview proxy of `mediaID` in the project at `projectRoot`, if one exists.
+    public static func proxyFile(for mediaID: String, projectRoot: URL) -> URL? {
+        guard isSafeName(mediaID) else { return nil }
+        let directory = url(.proxies, projectRoot: projectRoot)
+        return proxyExtensions.lazy.map { directory.appendingPathComponent(mediaID).appendingPathExtension($0) }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
     /// A content key for a file: SHA-256 of `namespace`, the size and the first and last mebibyte. A moved or
     /// renamed file keeps its key; an edited one gets a new key. It reads at most two mebibytes.
     /// Keys already read are remembered for the file's path, size and modification date, so asking again (as
@@ -93,8 +109,12 @@ public enum ProjectCache {
     /// The JSON record `<key>.json` of `kind`, or nil when it is missing or does not decode.
     public static func record<Record: Decodable>(_ type: Record.Type, _ kind: Kind, key: String, projectRoot: URL) -> Record? {
         let url = url(kind, projectRoot: projectRoot).appendingPathComponent(key + ".json")
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(type, from: data)
+        guard let data = FileManager.default.contents(atPath: url.path) else { return nil }
+        do {
+            return try JSONDecoder().decode(type, from: data)
+        } catch {
+            return nil
+        }
     }
 
     /// Writes `record` as `<key>.json` of `kind`.

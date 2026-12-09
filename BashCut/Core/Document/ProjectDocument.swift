@@ -493,8 +493,3 @@ struct AutomationBusy: LocalizedError, RPCFailureProviding {
     var errorDescription: String? { rpcFailure.message }
     var rpcFailure: RPCFailure { RPCFailure(-32003, "The editor is busy or has a file conflict; retry later", category: .busyRunning) }
 }
-
-extension Author {
-    /// Agent-authored edits get the ◆ diff markers and the Undo toast.
-    var isAgent: Bool { [.claude, .codex, .model, .agent, .plugin].contains(self) }
-}

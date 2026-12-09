@@ -1,0 +1,1 @@
+- **Fewer swallowed errors, steadier tests**: agent-folder setup and the project cache handle file errors instead of `try?` (ratchet back under its baseline), and the tool-runner background-process test no longer depends on a tight wall-clock bound.

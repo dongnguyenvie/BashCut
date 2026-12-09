@@ -80,7 +80,7 @@ let package = Package(
             .product(name: "SnapshotTesting", package: "swift-snapshot-testing")], exclude: ["__Snapshots__"]),
         .testTarget(name: "BashCutStorageTests", dependencies: ["BashCutStorage", "BashCutTestSupport",
             .product(name: "BashCutProject", package: "BashCutCore")]),
-        .testTarget(name: "BashCutAutomationTests", dependencies: ["BashCutAutomation", "BashCutEngine", "BashCutTestSupport",
+        .testTarget(name: "BashCutAutomationTests", dependencies: ["BashCutAutomation", "BashCutAgent", "BashCutEngine", "BashCutTestSupport",
             .product(name: "BashCutProject", package: "BashCutCore")]),
         .testTarget(name: "BashCutAgentTests", dependencies: ["BashCutAgent", "BashCutTestSupport",
             .product(name: "BashCutProject", package: "BashCutCore"), .product(name: "BashCutPlugin", package: "BashCutCore")]),

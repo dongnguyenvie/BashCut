@@ -13,6 +13,9 @@ public enum CommandReference {
             "Every automation command, \(specs.count) in all. Each is the same command on the CLI (`bashcut …`), as an",
             "MCP tool (`bashcut_<group>_<command>`, same parameter names as JSON-RPC) and over the socket. Modes and",
             "approval are explained in the [automation guide](../guides/automation.md#permission-modes).",
+            "",
+            "Commands marked **Offline: yes** also run without the app as `bashcut --offline [--project PATH] …`, reading",
+            "the saved project file ([offline reads](../guides/automation.md#offline-reads)).",
         ]
         var groups: [String] = []
         for spec in specs where !groups.contains(spec.cliWords[0]) { groups.append(spec.cliWords[0]) }
@@ -22,13 +25,46 @@ public enum CommandReference {
                 lines += ["", "### `\(spec.usage)`", ""] + entry(spec).dropFirst(2)
             }
         }
+        lines += ["", "## Local commands", "",
+            "These run inside the `bashcut` tool itself: no running app, no socket, no MCP tool.", ""]
+        for command in localCommands {
+            lines += ["### `\(command.usage)`", "", command.summary, "", "- Mode: local · Runs: immediately, no app needed"]
+            for flag in command.flags { lines.append("- `\(flag.name)`: \(flag.summary)") }
+            lines.append("")
+        }
+        lines.removeLast()
         return lines.joined(separator: "\n") + "\n"
     }
+
+    /// A subcommand the CLI runs without the app. `usage` must equal the one the implementation prints
+    /// (a test compares it), so the reference cannot drift.
+    public struct LocalCommand: Sendable {
+        public let usage: String
+        public let summary: String
+        public let flags: [(name: String, summary: String)]
+    }
+
+    public static let localCommands: [LocalCommand] = [
+        LocalCommand(
+            usage: "bashcut agent init [--claude] [--codex] [--copy] [--check] [--kit PATH] [DIR]",
+            summary: "Set a folder up for coding agents (instructions file, skills, MCP config) from the agent kit, "
+                + "without the app. DIR defaults to the current folder.",
+            flags: [
+                ("--claude", "set up Claude Code only (neither agent flag means both)"),
+                ("--codex", "set up Codex only"),
+                ("--copy", "copy the kit's skills into the folder instead of referencing the installed kit"),
+                ("--check", "only report whether the folder is set up and current; change nothing"),
+                ("--kit PATH", "use the agent kit in this folder instead of the one shipped with the app"),
+                ("DIR", "the folder to set up"),
+            ])
+    ]
 
     /// One command: usage, description, mode and parameters (`bashcut help GROUP COMMAND` prints it).
     public static func entry(_ spec: CommandSpec) -> [String] {
         var lines = [spec.usage, "", spec.summary, ""]
-        lines.append("- Mode: \(spec.mode.rawValue) · Runs: \(runs(spec.execution)) · MCP: `\(spec.mcpToolName)`")
+        let offline = ProjectReads.offlineMethods.contains(spec.name) ? " · Offline: yes" : ""
+        lines.append(
+            "- Mode: \(spec.mode.rawValue) · Runs: \(runs(spec.execution)) · MCP: `\(spec.mcpToolName)`\(offline)")
         for parameter in spec.parameters {
             lines.append("- `\(parameter.name)`: \(details(parameter)). \(parameter.summary)")
         }

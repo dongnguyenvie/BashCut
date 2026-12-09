@@ -1,0 +1,1 @@
+- **Audio-lane export test no longer fails in a full run**: its stall timer starts when the export is admitted, not while it queues behind other exports.

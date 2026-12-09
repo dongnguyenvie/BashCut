@@ -26,7 +26,7 @@ public struct OriginalMediaSource: MediaSource {
 /// exports and media without a proxy read the original. Proxies must keep the original's frame timing.
 public struct ProxyMediaSource: MediaSource {
     public static let folder = ProjectCache.folder + "/" + ProjectCache.Kind.proxies.rawValue
-    public static let extensions = ["mov", "mp4"]
+    public static let extensions = ProjectCache.proxyExtensions
     private let original = OriginalMediaSource()
 
     public init() {}
@@ -38,14 +38,9 @@ public struct ProxyMediaSource: MediaSource {
 
     /// The proxy file for `media`, if one exists. Media IDs are restricted to safe file-name characters.
     public static func proxyURL(for media: Media, root: URL) -> URL? {
-        guard isSafe(media.id) else { return nil }
-        let directory = root.appendingPathComponent(folder, isDirectory: true)
-        return extensions.lazy.map { directory.appendingPathComponent(media.id).appendingPathExtension($0) }
-            .first { FileManager.default.fileExists(atPath: $0.path) }
+        ProjectCache.proxyFile(for: media.id, projectRoot: root)
     }
 
     /// Whether a media ID can name a proxy file: letters, digits, `.`, `_`, `-`, not starting with a dot.
-    public static func isSafe(_ id: String) -> Bool {
-        !id.isEmpty && !id.hasPrefix(".") && id.range(of: "^[A-Za-z0-9._-]+$", options: .regularExpression) != nil
-    }
+    public static func isSafe(_ id: String) -> Bool { ProjectCache.isSafeName(id) }
 }

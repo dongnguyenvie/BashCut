@@ -153,10 +153,19 @@ struct AudioLaneTests {
             .build(project, root: root, purpose: .preview)
         #expect(snapshot.audioMix.inputParameters.count == 2)
         let file = root.appendingPathComponent("mix.caf")
-        let export = Task { try await Exporter().exportAudio(snapshot, to: file) }
+        // The stall clock starts when the export is admitted (its first progress call), not while it waits in the
+        // `MediaGate.exports` queue behind other tests' exports in a full run (#765).
+        let (admitted, admit) = AsyncStream<Void>.makeStream()
+        let export = Task {
+            try await Exporter().exportAudio(snapshot, to: file) { _ in admit.yield() }
+        }
         let finished = try await withThrowingTaskGroup(of: Bool.self) { group in
             group.addTask { _ = try await export.value; return true }
-            group.addTask { try await Task.sleep(for: .seconds(20)); return false }
+            group.addTask {
+                for await _ in admitted { break }
+                try await Task.sleep(for: .seconds(20))
+                return false
+            }
             let first = try await group.next() ?? false
             group.cancelAll()
             export.cancel()

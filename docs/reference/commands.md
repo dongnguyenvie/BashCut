@@ -6,6 +6,9 @@ Every automation command, 249 in all. Each is the same command on the CLI (`bash
 MCP tool (`bashcut_<group>_<command>`, same parameter names as JSON-RPC) and over the socket. Modes and
 approval are explained in the [automation guide](../guides/automation.md#permission-modes).
 
+Commands marked **Offline: yes** also run without the app as `bashcut --offline [--project PATH] …`, reading
+the saved project file ([offline reads](../guides/automation.md#offline-reads)).
+
 ## context
 
 ### `bashcut context get`
@@ -20,7 +23,7 @@ Read the project path, revision, playhead and selection, and a summary of the ag
 
 Read the whole open project document.
 
-- Mode: read · Runs: immediately · MCP: `bashcut_project_get`
+- Mode: read · Runs: immediately · MCP: `bashcut_project_get` · Offline: yes
 
 ### `bashcut project open <path> [--save-current] [--discard-current]`
 
@@ -135,7 +138,7 @@ List recently opened projects, newest first (Open Recent › View All…): name,
 
 Read the revision, format and tracks (IDs, roles, V1/A1 labels), and scale per video or image item: fit or fill, baseScale, zoom and maxZoom (keyframes), pixelRatio (output pixels per source pixel; over 1 is upscaled) now and at maxZoom, maxZoomNative (the largest zoom before upscaling), shown size, frameCoverage and backdrop (blur, color or null). media lists each media's path, kind, license and provenance as stored.
 
-- Mode: read · Runs: immediately · MCP: `bashcut_timeline_get`
+- Mode: read · Runs: immediately · MCP: `bashcut_timeline_get` · Offline: yes
 - `format`: string, one of json, text. json (default) or a compact text listing
 
 ### `bashcut timeline apply <ops.json> --base-rev <baseRev> [--label <label>] [--dry-run] [--why <why>] [--evidence <evidence>] [--expect-fingerprint <expectFingerprint>]`
@@ -170,7 +173,7 @@ Cut a span of time out of the whole timeline as one undoable edit (op rippleDele
 
 Recent edits from the undo history, newest first: step, label, author, why, evidence, at, the rev each produced and changes {counts, text, truncated}; undone lists what redo would bring back. Edits made before why was recorded have only label and author.
 
-- Mode: read · Runs: immediately · MCP: `bashcut_timeline_changes`
+- Mode: read · Runs: immediately · MCP: `bashcut_timeline_changes` · Offline: yes
 - `limit`: integer, 1…50, default 10. Most edits to list
 - `author`: string. Only this author (user, claude, codex, …), or agent for any agent
 
@@ -239,7 +242,7 @@ Lay the composed edit out on contact sheets without exporting: cells at listed f
 
 List project media. With analysis, each media also has analysis: measured false, or {measured, key, measuredAt, picture, sound, shots at the default cut limit, corrected} from media.analyze, and transcript: transcribed false, or the media.transcript overview from media.transcribe. A described media has description {shots, describedBy, describedAt}; with analysis, its media.description coverage.
 
-- Mode: read · Runs: immediately · MCP: `bashcut_media_list`
+- Mode: read · Runs: immediately · MCP: `bashcut_media_list` · Offline: yes
 - `analysis`: boolean. Add what media.analyze measured and media.transcribe heard
 
 ### `bashcut media import <path> [--kind <kind>] [--place] [--track <track>] [--at-frame <atFrame>] [--origin <origin>] [--license <license>] [--source <source>] [--author <author>] --base-rev <baseRev>`
@@ -917,7 +920,7 @@ Place captions of project media as one undoable edit, from its stored transcript
 
 Where words are said on the timeline: every place the text's words come in order (stored transcripts heard through the clips, else caption words), with at/end frames.
 
-- Mode: read · Runs: immediately · MCP: `bashcut_captions_find`
+- Mode: read · Runs: immediately · MCP: `bashcut_captions_find` · Offline: yes
 - `text`: string, required. Words to find
 
 ### `bashcut captions replace <find> [--with <with>] [--match-case] [--whole-word <wholeWord>] [--dry-run] --base-rev <baseRev>`
@@ -976,7 +979,7 @@ Make captions whose text is the script and whose times come from the speech: eac
 
 Read every word on the caption layers in timeline order: index, text, at/end (frames), atSeconds, endSeconds, item and cue (captions export numbering), timing (transcribed or estimated from word length), gapBefore (frames since the previous word ended) and, for captions made from a media, source {media, clip, start, end} in that media's seconds through the clip heard there now (null when no clip of it plays there: captions do not move with their clips, except through a speed change). count is the words returned, total the words on the caption layers. With heard, the words come from the stored transcripts (media.transcribe) of the media the timeline plays instead: each word inside a clip that plays it, at that clip's frames (trim, speed), with item = the clip, timing source and the provider's confidence/speaker/event/noSpeechProb/avgLogprob/compressionRatio; transcribed and untranscribed list the media.
 
-- Mode: read · Runs: immediately · MCP: `bashcut_transcript_words`
+- Mode: read · Runs: immediately · MCP: `bashcut_transcript_words` · Offline: yes
 - `from`: integer, ≥ 0. Only words ending after this timeline frame
 - `to`: integer, ≥ 0. Only words starting before this timeline frame
 - `media`: string. Only captions made from (or with heard, words of) this media ID
@@ -1030,7 +1033,7 @@ Add an adjustment item: a color grade applied to every layer below it for its fr
 
 Read the project.bashcut.json JSON Schema: every field, its type and range. Generated from the same declarations the app validates with.
 
-- Mode: read · Runs: immediately · MCP: `bashcut_schema_get`
+- Mode: read · Runs: immediately · MCP: `bashcut_schema_get` · Offline: yes
 
 ## clip
 
@@ -2548,3 +2551,19 @@ Copy a .ttf, .otf or .ttc font into the project's fonts folder and use it for th
 
 - Mode: edit · Runs: immediately · MCP: `bashcut_fonts_import`
 - `path`: string, required, path. Font file
+
+## Local commands
+
+These run inside the `bashcut` tool itself: no running app, no socket, no MCP tool.
+
+### `bashcut agent init [--claude] [--codex] [--copy] [--check] [--kit PATH] [DIR]`
+
+Set a folder up for coding agents (instructions file, skills, MCP config) from the agent kit, without the app. DIR defaults to the current folder.
+
+- Mode: local · Runs: immediately, no app needed
+- `--claude`: set up Claude Code only (neither agent flag means both)
+- `--codex`: set up Codex only
+- `--copy`: copy the kit's skills into the folder instead of referencing the installed kit
+- `--check`: only report whether the folder is set up and current; change nothing
+- `--kit PATH`: use the agent kit in this folder instead of the one shipped with the app
+- `DIR`: the folder to set up
