@@ -1,3 +1,4 @@
+import BashCutProject
 import Foundation
 
 /// Sets up Claude Code and Codex *outside* BashCut with the agent kit, like the kit's README does by hand:
@@ -162,30 +163,18 @@ public enum AgentKitSetup {
 
     /// Runs a CLI with no input (so it can never wait on a prompt) for at most two minutes.
     static func run(_ executable: String, _ arguments: [String], _ environment: Environment) async -> Result {
-        await Task.detached {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: executable)
-            process.arguments = arguments
-            var variables = environment.variables
-            variables["PATH"] = environment.path
-            variables["HOME"] = environment.home.path
-            process.environment = variables
-            process.standardInput = FileHandle.nullDevice
-            let output = Pipe()
-            let error = Pipe()
-            process.standardOutput = output
-            process.standardError = error
-            do { try process.run() } catch { return Result(status: -1, output: "", error: error.localizedDescription) }
-            let timeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
-            DispatchQueue.global().asyncAfter(deadline: .now() + 120, execute: timeout)
-            // Read before waiting, so a large output cannot fill the pipe and block the process.
-            let out = output.fileHandleForReading.readDataToEndOfFile()
-            let err = error.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            timeout.cancel()
-            return Result(
-                status: process.terminationStatus, output: String(bytes: out, encoding: .utf8) ?? "",
-                error: String(bytes: err, encoding: .utf8) ?? "")
-        }.value
+        var variables = environment.variables
+        variables["PATH"] = environment.path
+        variables["HOME"] = environment.home.path
+        let result: ToolRunResult
+        do {
+            result = try await ToolRunner.run(executable, arguments, environment: variables, timeout: 120)
+        } catch {
+            return Result(status: -1, output: "", error: error.localizedDescription)
+        }
+        guard result.ending == .exited else {
+            return Result(status: -1, output: result.outputText, error: result.failureDetail())
+        }
+        return Result(status: result.status, output: result.outputText, error: result.errorText)
     }
 }

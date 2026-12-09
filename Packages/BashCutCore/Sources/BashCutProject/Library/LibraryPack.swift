@@ -150,14 +150,8 @@ public enum LibraryPack {
             throw ProjectError.invalid("A pack is a folder with \(manifestName) or a .zip of one")
         }
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        process.arguments = ["-x", "-k", url.path, scratch.path]
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw ProjectError.invalid("Could not unpack \(url.lastPathComponent)") }
+        let unpacked = try ToolRunner.runBlocking("/usr/bin/ditto", ["-x", "-k", url.path, scratch.path], timeout: 600)
+        guard unpacked.succeeded else { throw ProjectError.invalid("Could not unpack \(url.lastPathComponent)") }
         if FileManager.default.fileExists(atPath: scratch.appendingPathComponent(manifestName).path) { return scratch }
         let entries = try FileManager.default.contentsOfDirectory(
             at: scratch, includingPropertiesForKeys: nil, options: .skipsHiddenFiles

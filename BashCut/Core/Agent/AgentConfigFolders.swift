@@ -1,3 +1,4 @@
+import BashCutProject
 import Foundation
 
 /// Where Claude Code (`CLAUDE_CONFIG_DIR`) and Codex (`CODEX_HOME`) keep their login, settings, plugins and MCP
@@ -74,24 +75,14 @@ public struct AgentConfigFolders: Sendable, Equatable {
     public static func loginShellValues(
         shell: String = ProcessInfo.processInfo.environment["SHELL"] ?? "/bin/zsh"
     ) async -> [String: String] {
-        await Task.detached {
-            let marker = "__BASHCUT_AGENT_CONFIG__"
-            let script = "printf '\(marker)%s\\n%s\\n' \"$\(claudeVariable)\" \"$\(codexVariable)\""
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: shell)
-            process.arguments = ["-ilc", script]
-            process.standardInput = FileHandle.nullDevice
-            let output = Pipe()
-            process.standardOutput = output
-            process.standardError = FileHandle.nullDevice
-            do { try process.run() } catch { return [:] }
-            let timeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
-            DispatchQueue.global().asyncAfter(deadline: .now() + 5, execute: timeout)
-            let data = output.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            timeout.cancel()
-            return parse(String(bytes: data, encoding: .utf8) ?? "", marker: marker)
-        }.value
+        let marker = "__BASHCUT_AGENT_CONFIG__"
+        let script = "printf '\(marker)%s\\n%s\\n' \"$\(claudeVariable)\" \"$\(codexVariable)\""
+        do {
+            let result = try await ToolRunner.run(shell, ["-ilc", script], timeout: 5)
+            return parse(result.outputText, marker: marker)
+        } catch {
+            return [:] // The shell cannot start: no values from it.
+        }
     }
 
     /// Profiles may print their own lines; only what follows the marker counts.
