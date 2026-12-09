@@ -37,7 +37,7 @@ struct PluginSkillPackTests {
     }
 
     @Test("Exported skills make a plugin another BashCut discovers, trusts and reads the skills of")
-    func export() throws {
+    func export() async throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let saved = root.appendingPathComponent("saved")
@@ -52,7 +52,7 @@ struct PluginSkillPackTests {
         #expect(found.id == "me.my-skills" && !found.manifest.runsCode && found.manifest.author?.name == "Nolan")
         #expect(PluginSkills.skills(of: found).skills.map(\.name) == ["beat-cut", "hook-check"])
         _ = try PluginFingerprint(plugin: found)
-        #expect(PluginLocalSource.validate(output).problems.isEmpty)
+        #expect(await PluginLocalSource.validate(output).problems.isEmpty)
         // Not into a folder that has files, and nothing is left behind when a skill is bad.
         #expect(throws: PluginError.self) { try PluginSkillPack.export(skills, metadata: nil, to: output) }
         let broken = saved.appendingPathComponent("Bad Name")

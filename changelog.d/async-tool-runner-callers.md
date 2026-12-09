@@ -1,0 +1,1 @@
+- **Plugin staging and library packs no longer block a thread.** `PluginLocalSource.stage`/`validate`, the plugin link and archive unpacking and `LibraryPack.folder` now await the async `ToolRunner.run` instead of `runBlocking`, so unzipping holds no cooperative thread and stops when its task is cancelled. (#728)
