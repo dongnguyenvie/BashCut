@@ -47,6 +47,22 @@ freeze frame, speed, a gap, a transition, picture in picture, captions, locked/h
 music with a beat grid and ducking, SFX and sections. `scripts/sample-project.py` also runs as an end-to-end
 check; when you add something the timeline shows, add it there too.
 
+### Logs
+
+Everything logs through `DebugLog` under subsystem `app.bashcut`, in the categories of `LogCategory` (`app`, `ui`,
+`project`, `edit`, `import`, `export`, `engine`, `review`, `plugins`, `agent`, `batch`, `automation`, `storage`,
+`library`, `cli`, `mcp`). Failures use `DebugLog.error` / `DebugLog.fault`, which stay in the unified log in Release
+builds; paths and user text go in `detail:` or the error, which are private. Collect them with:
+
+```bash
+log show --last 1h --info --predicate 'subsystem == "app.bashcut"'          # everything
+log show --last 1h --predicate 'subsystem == "app.bashcut" AND category == "export" AND messageType >= error'
+```
+
+Private values print as `<private>` unless the log is read on the same Mac with
+`sudo log config --mode "private_data:on"` while reproducing. The debug-only file log is
+`~/Library/Logs/BashCut/debug.log` (`BASHCUT_DEBUG_LOG=1` turns it on in Release).
+
 ### Releases
 
 Release scripts read the Apple account from `.env` (git-ignored; copy `.env.example`). Never put the team ID,

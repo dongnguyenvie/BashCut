@@ -187,7 +187,7 @@ extension ProjectDocument {
                     if document.settings.agentActionsAutoApproved, !creator {
                         document.registry.recordApproval(
                             method: Self.setMethod(kind), author: author, approved: true, automatic: true)
-                        DebugLog.write("approval", "auto-approved \(Self.setMethod(kind)) from \(author) key \(key)")
+                        DebugLog.write(.automation, "auto-approved \(Self.setMethod(kind)) from \(author) key \(key)")
                     } else {
                         let proposal = try store.proposeValue(
                             kind, key: key, value: value, scope: scope, source: source, confirmedBy: details.confirmedBy)

@@ -24,7 +24,7 @@ final class PreviewTiming {
 
     func finish() {
         end()
-        DebugLog.write("preview", summary)
+        DebugLog.write(.engine, summary)
     }
 
     var summary: String {

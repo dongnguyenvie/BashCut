@@ -185,10 +185,10 @@ public final class ModalCenter {
         modal: () -> T
     ) -> T {
         entries.append(Entry(snapshot: snapshot, respond: respond))
-        DebugLog.write("ui", "dialog \(snapshot.kind.rawValue) \(snapshot.name) opened")
+        DebugLog.write(.ui, "dialog \(snapshot.kind.rawValue) \(snapshot.name) opened")
         defer {
             entries.removeAll { $0.snapshot.id == snapshot.id }
-            DebugLog.write("ui", "dialog \(snapshot.name) closed")
+            DebugLog.write(.ui, "dialog \(snapshot.name) closed")
         }
         return modal()
     }

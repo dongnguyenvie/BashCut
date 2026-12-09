@@ -11,9 +11,9 @@ extension ProjectDocument {
         guard fileURL != nil else { return }
         do {
             try agents.knowledgeStore.recordVerdict(verdict)
-            DebugLog.write("verdict", "\(verdict.verdict.rawValue) (\(verdict.signal.rawValue)) \(verdict.subject): \(verdict.label)")
+            DebugLog.write(.automation, "\(verdict.verdict.rawValue) (\(verdict.signal.rawValue)) \(verdict.subject): \(verdict.label)")
         } catch {
-            DebugLog.write("verdict", "not recorded: \(error.localizedDescription)")
+            DebugLog.error(.automation, "verdict not recorded", error: error)
         }
     }
 

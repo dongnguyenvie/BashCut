@@ -170,7 +170,7 @@ final class ProjectDocument {
     /// The project is saved or its changes are dropped: forget it and show the Welcome screen.
     func closeToWelcome() {
         guard let closed = fileURL else { return }
-        DebugLog.write("project", "closed \(closed.path)")
+        DebugLog.write(.project, "closed \(closed.path)")
         reset(Project(name: "Untitled"), url: nil)
         message = String(localized: "Project closed")
     }
@@ -201,7 +201,7 @@ final class ProjectDocument {
             do {
                 try await loadProject(at: url, offerRecovery: true)
             } catch {
-                DebugLog.write("project", "open FAILED \(url.path): \(error.localizedDescription)")
+                DebugLog.error(.project, "open failed", error: error, detail: url.path)
                 message = error.localizedDescription
             }
         }
@@ -213,14 +213,14 @@ final class ProjectDocument {
         let loaded = try await storage.load(url)
         let movedCaches = ProjectCache.prepare(projectRoot: url.deletingLastPathComponent())
         if !movedCaches.isEmpty {
-            DebugLog.write("project", "moved caches into .bashcut/cache: \(movedCaches.joined(separator: ", "))")
+            DebugLog.write(.project, "moved caches into .bashcut/cache: \(movedCaches.joined(separator: ", "))")
         }
         reset(loaded.history.project, url: url)
         replaceHistory(loaded.history)
         fileSync.accept(loaded.diskData)
         logOpened(url, data: loaded.diskData)
         message = loaded.warning ?? ""
-        if let warning = loaded.warning { DebugLog.write("project", "warning: \(warning)") }
+        if let warning = loaded.warning { DebugLog.write(.project, "warning: \(warning)") }
         if offerRecovery, let recovery = loaded.recovery {
             let choice = ModalCenter.shared.alert(
                 "recover-edits", title: String(localized: "Recover unsaved edits?"),
@@ -249,9 +249,9 @@ final class ProjectDocument {
         do {
             try commit(.restore(relinked), label: "Relink media paths", author: .user)
             message = String(localized: "Media paths now go through the footage link; save to keep them")
-            DebugLog.write("project", "relinked media paths through project folder links")
+            DebugLog.write(.project, "relinked media paths through project folder links")
         } catch {
-            DebugLog.write("project", "relink skipped: \(error.localizedDescription)")
+            DebugLog.write(.project, "relink skipped: \(error.localizedDescription)")
         }
     }
 
@@ -380,12 +380,12 @@ extension ProjectDocument {
                 note: note)
         } catch {
             DebugLog.write(
-                "edit", "REJECTED edit by \(author) base=\(baseRevision.map(String.init) ?? "-") "
+                .edit, "REJECTED edit by \(author) base=\(baseRevision.map(String.init) ?? "-") "
                     + "rev=\(before.revision) op=\(Self.describe(operation))")
             throw error
         }
         guard changed else {
-            DebugLog.write("edit", "no-op edit by \(author) rev \(before.revision) op=\(Self.describe(operation))")
+            DebugLog.write(.edit, "no-op edit by \(author) rev \(before.revision) op=\(Self.describe(operation))")
             return (project.revision, false)
         }
         didCommit(from: before, author: author, label: label, coalescing: coalescingKey != nil)
@@ -402,7 +402,7 @@ extension ProjectDocument {
         if let why = note?.why, !why.isEmpty { payload["why"] = .string(why) }
         emitPluginEvent(.editCommitted, payload)
         DebugLog.write(
-            "edit", "edit by \(author) rev \(before.revision)→\(project.revision) op=\(Self.describe(operation))"
+            .edit, "edit by \(author) rev \(before.revision)→\(project.revision) op=\(Self.describe(operation))"
                 + (before.tracks.map(\.id) == project.tracks.map(\.id) ? "" : " layers: \(layoutSummary())"))
         return (project.revision, true)
     }
@@ -415,7 +415,7 @@ extension ProjectDocument {
             let next = try? project.applying(operation).project,
             let format = project.formatForFirstClip(in: next)
         else { return (operation, nil) }
-        DebugLog.write("edit", "first clip sets the canvas to \(format.canvas.rawValue) \(format.width)x\(format.height)")
+        DebugLog.write(.edit, "first clip sets the canvas to \(format.canvas.rawValue) \(format.width)x\(format.height)")
         let ops: [EditOperation] = [operation, .setFormat(width: format.width, height: format.height)]
         return (.group(label: label, author: author, ops: ops), format.canvas)
     }
@@ -461,7 +461,7 @@ extension ProjectDocument {
         recordScopeEdit(scope, before: before)
         emitPluginEvent(
             undo ? .editUndone : .editRedone, editEventPayload(label: undo ? "Undo" : "Redo", author: author, before: before))
-        DebugLog.write("edit", "\(undo ? "undo" : "redo") by \(author) rev \(before.revision)→\(project.revision)")
+        DebugLog.write(.edit, "\(undo ? "undo" : "redo") by \(author) rev \(before.revision)→\(project.revision)")
         return project.revision
     }
 

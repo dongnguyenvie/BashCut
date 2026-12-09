@@ -74,3 +74,15 @@ struct LogPrivacyTests {
         try #require(FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int)
     }
 }
+
+struct LogCategoryTests {
+    @Test("Error and fault logging accepts every category and an error without throwing")
+    func errorShapes() {
+        struct Failure: Error {}
+        for category in LogCategory.allCases {
+            DebugLog.error(category, "test failure", item: "item-1", error: Failure(), detail: "/Users/someone/clip.mov")
+            DebugLog.fault(category, "test fault")
+        }
+        #expect(LogCategory.allCases.count == 16)
+    }
+}

@@ -41,7 +41,7 @@ extension ProjectDocument {
                     var imported = try await Self.importedMedia(url: url, kind: fileKind, projectFPS: project.fps, root: root)
                     let existing = planner.project.existingMedia(like: imported.media)
                     DebugLog.write(
-                        "import", "\(url.lastPathComponent) → \(mediaSummary(imported.media)) timelineFrames=\(imported.frames) "
+                        .`import`, "\(url.lastPathComponent) → \(mediaSummary(imported.media)) timelineFrames=\(imported.frames) "
                             + "target=\(target) at=\(start)" + (existing.map { " reusing \($0.id)" } ?? ""))
                     if let existing {
                         imported.media = existing
@@ -56,9 +56,9 @@ extension ProjectDocument {
                 requestProxiesAfterImport(mediaIDs, author: .user)
                 emitMediaImported(mediaIDs, author: .user)
                 let linked = project.tracks.flatMap(\.items).filter { $0.fields["linkedAudio"] != nil }.count
-                DebugLog.write("import", "done; items with linked audio=\(linked) layers: \(layoutSummary())")
+                DebugLog.write(.`import`, "done; items with linked audio=\(linked) layers: \(layoutSummary())")
             } catch {
-                DebugLog.write("import", "FAILED: \(error.localizedDescription)")
+                DebugLog.error(.`import`, "import failed", error: error)
                 message = error.localizedDescription
             }
         }
@@ -104,7 +104,7 @@ extension ProjectDocument {
             var imported = try await Self.importedMedia(url: url, kind: kind, projectFPS: document.project.fps, root: root)
             let existing = document.project.existingMedia(like: imported.media)
             DebugLog.write(
-                "import", "\(url.lastPathComponent) → \(document.mediaSummary(imported.media)) (automation)"
+                .`import`, "\(url.lastPathComponent) → \(document.mediaSummary(imported.media)) (automation)"
                     + (existing.map { " reusing \($0.id)" } ?? ""))
             var planner = LayerPlanner(document.project)
             let (license, provenance) = Self.mediaRights(arguments)
@@ -205,7 +205,7 @@ extension ProjectDocument {
                 "seconds": .number((imported.media.durationSeconds * 100).rounded() / 100), "existing": .bool(existing != nil),
             ]))
         }
-        DebugLog.write("import", "folder \(folder.lastPathComponent): \(files.count) files, \(added.count) new (automation)")
+        DebugLog.write(.`import`, "folder \(folder.lastPathComponent): \(files.count) files, \(added.count) new (automation)")
         let revision = try commitPlan(planner, label: "Import folder", author: author, baseRevision: try arguments.int("baseRev"))
         let proxies = added.isEmpty ? [] : (try? await requestProxies(mediaIDs: added, author: author)) ?? []
         if !added.isEmpty { emitMediaImported(added, author: author) }

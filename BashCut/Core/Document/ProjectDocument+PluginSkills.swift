@@ -27,16 +27,16 @@ extension ProjectDocument {
         do {
             let ledger = StorageUsage.supportFolder.appendingPathComponent("plugin-skills.json")
             let linked = try AgentKnowledgeStore.syncUserPluginSkills(skills, folders: userFolders, ledger: ledger)
-            DebugLog.write("plugin", "plugin skills linked for the user: \(linked.count) in \(userFolders.count) folders")
+            DebugLog.write(.plugins, "plugin skills linked for the user: \(linked.count) in \(userFolders.count) folders")
         } catch {
-            DebugLog.write("plugin", "plugin skills not linked for the user: \(error.localizedDescription)")
+            DebugLog.error(.plugins, "plugin skills not linked for the user", error: error)
         }
         guard fileURL != nil else { return }
         do {
             let linked = try agents.knowledgeStore.syncPluginSkills(userFolders.isEmpty ? skills : [])
-            DebugLog.write("plugin", "plugin skills linked in the project: \(linked.count)")
+            DebugLog.write(.plugins, "plugin skills linked in the project: \(linked.count)")
         } catch {
-            DebugLog.write("plugin", "plugin skills not linked: \(error.localizedDescription)")
+            DebugLog.error(.plugins, "plugin skills not linked", error: error)
         }
     }
 

@@ -18,7 +18,7 @@ extension ProjectDocument {
 
     /// Opens the search; the panel search field's All assets passes its text.
     func showAssetSearch(_ query: String? = nil) {
-        DebugLog.write("ui", "all assets search")
+        DebugLog.write(.ui, "all assets search")
         if let query { ui.assetSearchQuery = query }
         ui.showAssetSearch = true
     }
@@ -118,7 +118,7 @@ extension ProjectDocument {
         switch onlineSearchTarget {
         case .onlineResources(let plugin):
             guard let view = plugin.manifest.views.first(where: { $0.id == OnlineResources.view }) else { return }
-            DebugLog.write("ui", "search online resources")
+            DebugLog.write(.ui, "search online resources")
             pluginViews.show(plugin, view: view)
             guard !text.isEmpty else { return }
             let model = pluginViews.model(plugin: plugin.id, view: view.id)

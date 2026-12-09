@@ -311,7 +311,7 @@ extension ProjectDocument {
             do {
                 try center.respond(option: option, path: path, dialog: dialog)
             } catch { throw RPCFailure.from(error, fallbackCode: -32602) }
-            DebugLog.write("ui", "dialog \(answered.name) answered \(option ?? path?.path ?? "")")
+            DebugLog.write(.ui, "dialog \(answered.name) answered \(option ?? path?.path ?? "")")
             return .object(["answered": answered.json])
         }
     }
@@ -385,6 +385,6 @@ extension ProjectDocument {
         } else {
             throw RPCFailure(-32602, "Unknown dialog \(name)")
         }
-        DebugLog.write("ui", "dialog \(name) opened")
+        DebugLog.write(.ui, "dialog \(name) opened")
     }
 }

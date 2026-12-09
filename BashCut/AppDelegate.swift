@@ -19,7 +19,7 @@ import SwiftUI
         let executable = Bundle.main.executableURL
         let built = executable.flatMap { try? FileManager.default.attributesOfItem(atPath: $0.path)[.modificationDate] as? Date }
         DebugLog.write(
-            "app", "launch pid=\(ProcessInfo.processInfo.processIdentifier) executable=\(executable?.path ?? "?") "
+            .app, "launch pid=\(ProcessInfo.processInfo.processIdentifier) executable=\(executable?.path ?? "?") "
                 + "built=\(built.map { "\($0)" } ?? "?") log=\(DebugLog.url.path)")
         document.startAutomation()
         let window = NSWindow(
@@ -52,7 +52,7 @@ import SwiftUI
     /// Finder: double-click or "Open With" on a project file, or a project file or folder dropped on the Dock icon.
     func application(_ application: NSApplication, open urls: [URL]) {
         guard let url = urls.first else { return }
-        DebugLog.write("app", "open from Finder \(url.path)")
+        DebugLog.write(.app, "open from Finder \(url.path)")
         if window == nil { pendingOpen = url } else { open(url) }
     }
 

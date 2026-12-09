@@ -71,6 +71,7 @@ extension ProjectDocument {
                 message = String(localized: "Export cancelled")
                 exports.post(ExportNotice(.cancelled, name: name, author: author))
             case .failure(let error):
+                DebugLog.error(.export, "export step failed", error: error, detail: name)
                 message = error.localizedDescription
                 exports.post(ExportNotice(.failed(error.localizedDescription), name: name, author: author))
             }
@@ -79,7 +80,7 @@ extension ProjectDocument {
         ui.showExport = false
         message = String(format: String(localized: "Before exporting: %@…"), steps.map(\.title).joined(separator: ", "))
         exports.post(ExportNotice(.started, name: name, author: author))
-        DebugLog.write("export", "export steps \(job): \(steps.map { "\($0.plugin.id)/\($0.step.id)" }.joined(separator: ", "))")
+        DebugLog.write(.export, "export steps \(job): \(steps.map { "\($0.plugin.id)/\($0.step.id)" }.joined(separator: ", "))")
         return job
     }
 }

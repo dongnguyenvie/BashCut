@@ -35,14 +35,14 @@ extension ProjectDocument {
             do {
                 try MediaConverter.carryTranscript(from: source, to: destination, projectRoot: root)
             } catch {
-                DebugLog.write("convert", "\(mediaID) transcript not carried over: \(error.localizedDescription)")
+                DebugLog.write(.storage, "\(mediaID) transcript not carried over: \(error.localizedDescription)")
             }
             return .object(["media": .string(mediaID), "path": .string(destination.path)])
         }, finished: { [weak self] outcome in
             guard let self, case .success = outcome else { return }
             useConvertedCopy(mediaID: mediaID, copy: destination, root: root, author: author)
         })
-        DebugLog.write("convert", "\(media.id) \(codec) → \(destination.lastPathComponent) (job \(job))")
+        DebugLog.write(.storage, "\(media.id) \(codec) → \(destination.lastPathComponent) (job \(job))")
         result["status"] = .string("converting")
         result["job"] = .string(job)
         return result
@@ -81,10 +81,10 @@ extension ProjectDocument {
             registry.carrySeenRevisions(from: before, to: after)
             let original = URL(fileURLWithPath: media["originalPath"]?.string ?? media.path).lastPathComponent
             message = String(localized: "Converted \(original) so this Mac can play it")
-            DebugLog.write("convert", "\(mediaID) now reads \(media.path)")
+            DebugLog.write(.storage, "\(mediaID) now reads \(media.path)")
             requestProxiesAfterImport([mediaID], author: author)
         } catch {
-            DebugLog.write("convert", "\(mediaID) not relinked: \(error.localizedDescription)")
+            DebugLog.write(.storage, "\(mediaID) not relinked: \(error.localizedDescription)")
             message = error.localizedDescription
         }
     }

@@ -21,7 +21,7 @@ extension ProjectDocument {
     func showTimelineViewer() {
         guard sourceViewer.visible else { return }
         sourceViewer.close()
-        DebugLog.write("ui", "viewer back to the timeline")
+        DebugLog.write(.ui, "viewer back to the timeline")
     }
     func resolvedMediaURL(_ media: Media) -> URL? {
         guard let root = fileURL?.deletingLastPathComponent() else { return nil }

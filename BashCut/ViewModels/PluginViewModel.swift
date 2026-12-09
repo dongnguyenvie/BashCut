@@ -98,7 +98,7 @@ import Foundation
     /// Shows a view where it lives: the plugin's rail panel, its dock tab (opening the dock), a sheet or its window.
     func show(_ plugin: InstalledPlugin, view: PluginViewContribution) {
         let key = plugin.id + "/" + view.id
-        DebugLog.write("ui", "plugin view \(key) in \(view.place.rawValue)")
+        DebugLog.write(.ui, "plugin view \(key) in \(view.place.rawValue)")
         switch view.place {
         case .panel where view.isTool: document.showTool(key)
         case .panel: document.showPluginPanel(plugin.id, view: view.id)
@@ -375,7 +375,7 @@ import Foundation
             dropStreamedRender()
             apply(next, typing: event)
             let applied = DispatchTime.now().uptimeNanoseconds
-            DebugLog.write("plugin", "view \(pluginID)/\(viewID) \(event?.kind.rawValue ?? "render"): plugin "
+            DebugLog.write(.plugins, "view \(pluginID)/\(viewID) \(event?.kind.rawValue ?? "render"): plugin "
                 + "\((answered - started) / 1_000_000) ms, parse+apply \((applied - answered) / 1_000) µs, "
                 + "\(next.nodes.count) components")
             return next

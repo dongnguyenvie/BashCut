@@ -27,16 +27,16 @@ extension ProjectDocument {
         guard self.project.revision == project.revision, fileURL?.deletingLastPathComponent() == root else { return }
         if needsPicture, reviewPicture?.revision != project.revision, let picture = stored.picture {
             reviewPicture = picture
-            DebugLog.write("review", "picture measurement of rev \(project.revision) restored from the cache")
+            DebugLog.write(.review, "picture measurement of rev \(project.revision) restored from the cache")
         }
         if needsLoudness, reviewLoudness?.revision != project.revision, let loudness = stored.loudness {
             reviewLoudness = loudness
-            DebugLog.write("review", "loudness of rev \(project.revision) restored from the cache")
+            DebugLog.write(.review, "loudness of rev \(project.revision) restored from the cache")
         }
         if needsPlugins, reviewPluginIssues?.revision != project.revision, let stored = stored.pluginIssues {
             reviewPluginIssues = ReviewPluginIssues(
                 revision: stored.revision, issues: stored.issues.filter { $0.source.map(running.contains) ?? false })
-            DebugLog.write("review", "plugin check issues of rev \(project.revision) restored from the cache")
+            DebugLog.write(.review, "plugin check issues of rev \(project.revision) restored from the cache")
         }
     }
 
@@ -73,7 +73,7 @@ extension ProjectDocument {
                         pluginIssues: pluginIssues, for: measured, projectRoot: root, workspace: workspace)
                 }
             } catch {
-                DebugLog.write("review", "measurement not stored: \(error.localizedDescription)")
+                DebugLog.error(.review, "measurement not stored", error: error)
             }
         }
     }

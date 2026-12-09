@@ -217,7 +217,7 @@ extension ProjectDocument {
         }
         for var entry in pendingRunEntries + recent {
             entry["rev"] = .integer(project.revision)
-            do { try log.append(entry) } catch { DebugLog.write("runlog", "held entry not logged: \(error)") }
+            do { try log.append(entry) } catch { DebugLog.write(.automation, "held entry not logged: \(error)") }
         }
         pendingRunEntries.removeAll()
     }
@@ -243,7 +243,7 @@ extension ProjectDocument {
             "evidence": .array(evidence.map(JSONValue.string)), "author": .string(author.rawValue),
             "rev": .integer(project.revision), "auto": .bool(true),
         ]
-        do { try log.append(entry) } catch { DebugLog.write("runlog", "auto stage not logged: \(error)") }
+        do { try log.append(entry) } catch { DebugLog.write(.automation, "auto stage not logged: \(error)") }
     }
 
     /// Fills a `skill` entry; false when the kit hook reported a skill that is not BashCut's (nothing is written).
@@ -378,6 +378,6 @@ extension ProjectDocument {
         if event == "requested" { entry["summary"] = .string(String(request.summary.prefix(2_000))) }
         if let note = request.note { entry["note"] = .string(note) }
         if [.approved, .changes, .rejected].contains(request.status) { entry["answeredBy"] = .string("user") }
-        do { try runLog?.append(entry) } catch { DebugLog.write("runlog", "append failed: \(error)") }
+        do { try runLog?.append(entry) } catch { DebugLog.error(.automation, "run log append failed", error: error) }
     }
 }

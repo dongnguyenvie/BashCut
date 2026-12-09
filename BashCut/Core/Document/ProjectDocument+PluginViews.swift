@@ -9,7 +9,7 @@ import Foundation
 extension ProjectDocument {
     /// Shows a plugin's panel in the library column, on `view` when given.
     func showPluginPanel(_ pluginID: String, view: String? = nil) {
-        DebugLog.write("ui", "plugin panel \(pluginID)\(view.map { " view \($0)" } ?? "")")
+        DebugLog.write(.ui, "plugin panel \(pluginID)\(view.map { " view \($0)" } ?? "")")
         if let view { ui.pluginPanelViews[pluginID] = view }
         ui.pluginPanel = pluginID
         ui.showLibraryPanel = true
@@ -17,14 +17,14 @@ extension ProjectDocument {
 
     /// Shows the Tools panel on `id` (a `ToolID`, `<plugin>/<view>` or a tool action's id), revealing the panel column.
     func showTool(_ id: String) {
-        DebugLog.write("ui", "tool \(id)")
+        DebugLog.write(.ui, "tool \(id)")
         ui.selectedTool = id
         showLibraryTab(.tools)
     }
 
     /// Shows a built-in library panel, revealing the panel column if it was hidden.
     func showLibraryTab(_ tab: LibraryTab) {
-        DebugLog.write("ui", "library panel \(ui.libraryTab.rawValue) → \(tab.rawValue)")
+        DebugLog.write(.ui, "library panel \(ui.libraryTab.rawValue) → \(tab.rawValue)")
         ui.libraryTab = tab
         ui.pluginPanel = nil
         ui.showLibraryPanel = true
@@ -43,7 +43,7 @@ extension ProjectDocument {
             var references: [String] = []
             for download in downloads {
                 guard let model = pluginViews.model(key: download.key) else { continue }
-                DebugLog.write("plugin", "drag download \(download.key) \(download.item)")
+                DebugLog.write(.plugins, "drag download \(download.key) \(download.item)")
                 message = String(localized: "Downloading…")
                 do {
                     let answer = try await model.perform(PluginViewEvent(
@@ -80,7 +80,7 @@ extension ProjectDocument {
         let root = fileURL?.deletingLastPathComponent()
         let outputRoot = root.map { $0.appendingPathComponent("generated/plugins/\(caller)/invoke", isDirectory: true) }
             ?? PluginFolders.cache(caller).appendingPathComponent("invoke", isDirectory: true)
-        DebugLog.write("plugin", "invoke \(capability) by \(caller)")
+        DebugLog.write(.plugins, "invoke \(capability) by \(caller)")
         let service = plugins.service
         return try await plugins.running(capability) {
             try await service.invoke(

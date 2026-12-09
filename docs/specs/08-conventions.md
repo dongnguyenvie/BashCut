@@ -27,8 +27,11 @@ timeline format live in [CONTRIBUTING.md](../../CONTRIBUTING.md) and are not rep
 - `guard` for early exits. No force unwraps or force casts.
 - Explicit access control, declared on extensions.
 - Split large types into `TypeName+Area.swift`.
-- Log with `Logger(subsystem: "app.bashcut", category: …)`, never `print`. Paths and user content are logged
-  with `privacy: .private`.
+- Log through `DebugLog` (`BashCut/Core/Automation/DebugLog.swift`), never `print`. It wraps
+  `Logger(subsystem: "app.bashcut", category: …)` with the fixed `LogCategory` set. `DebugLog.write` is debug-only
+  (also to `~/Library/Logs/BashCut/debug.log`); `DebugLog.error` and `.fault` always reach the unified log, Release
+  included. Their event is a fixed phrase and the item an id (public); the error's description and any path or
+  user text (`detail:`) are `privacy: .private`. Never put a path or user text in the event or item.
 - Comments say **why**, not **what**. Write known traps down, for example:
   `// 29.97 fps: keep integer frames; float seconds drift by a frame every ~33 s`.
 - Formatting: `.editorconfig` (4 spaces, LF, UTF-8, final newline). SwiftLint with `.swiftlint.yml` is the lint

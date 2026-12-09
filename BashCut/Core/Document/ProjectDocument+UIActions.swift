@@ -84,7 +84,7 @@ extension ProjectDocument {
 
     // swiftlint:disable:next cyclomatic_complexity
     func perform(_ action: UIAction, author: Author) throws {
-        DebugLog.write("ui", "action \(action.id) by \(author)")
+        DebugLog.write(.ui, "action \(action.id) by \(author)")
         switch action {
         case .undo: _ = try commitUndo(author: author)
         case .redo: _ = try commitRedo(author: author)

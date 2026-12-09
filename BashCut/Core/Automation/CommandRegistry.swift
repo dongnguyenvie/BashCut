@@ -87,8 +87,8 @@ struct FailedRequest {
         audit = { _ in }
     }
 
-    private func log(_ category: String, _ message: @autoclosure () -> String) {
-        if let logger { logger(category, message()) } else { DebugLog.write(category, message()) }
+    private func log(_ category: LogCategory, _ message: @autoclosure () -> String) {
+        if let logger { logger(category.rawValue, message()) } else { DebugLog.write(category, message()) }
     }
 
     /// Registers the handler for a catalogued command. Requests reach it only after spec validation.
@@ -205,7 +205,7 @@ struct FailedRequest {
             audit(AuditEvent(date: Date(), method: request.method, author: author, succeeded: true))
             endActivity(activity, error: nil, result: result)
             log(
-                "rpc", "\(request.method) by \(who) ok in \(Self.milliseconds(since: started)) ms "
+                .automation, "\(request.method) by \(who) ok in \(Self.milliseconds(since: started)) ms "
                     + "params=\(Self.summary(spec.logParameters(arguments.values)))")
             return RPCResponse(id: request.id, result: result)
         } catch {
@@ -218,7 +218,7 @@ struct FailedRequest {
                     message: String(failure.message.prefix(200)), token: request.token))
             if failures.count > Self.failureMemory { failures.removeFirst(failures.count - Self.failureMemory) }
             log(
-                "rpc", "\(CommandCatalog.spec(named: request.method)?.name ?? "unknown command") by \(who) "
+                .automation, "\(CommandCatalog.spec(named: request.method)?.name ?? "unknown command") by \(who) "
                     + "FAILED \(failure.code) in \(Self.milliseconds(since: started)) ms")
             return RPCResponse(id: request.id, error: failure)
         }

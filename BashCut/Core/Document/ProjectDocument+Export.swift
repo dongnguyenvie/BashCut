@@ -88,6 +88,7 @@ extension ProjectDocument {
                 message = String(localized: "Export cancelled")
                 exports.post(ExportNotice(.cancelled, name: name, author: author))
             case .failure(let error):
+                DebugLog.error(.export, "export failed", item: preset.rawValue, error: error, detail: request.output.path)
                 message = error.localizedDescription
                 exports.post(ExportNotice(.failed(error.localizedDescription), name: name, author: author))
                 emitPluginEvent(.exportFailed, [
@@ -99,7 +100,7 @@ extension ProjectDocument {
         ui.showExport = false
         message = queued ? String(localized: "Export queued") : String(localized: "Preparing export…")
         exports.post(ExportNotice(queued ? .queued : .started, name: name, author: author))
-        DebugLog.write("export", "queued \(job) \(preset.rawValue) → \(request.output.path)")
+        DebugLog.write(.export, "queued \(job) \(preset.rawValue) → \(request.output.path)")
         emitPluginEvent(.exportStarted, [
             "job": .string(job), "output": .string(request.output.path), "preset": .string(preset.rawValue),
             "author": .string(author.rawValue),
@@ -124,7 +125,7 @@ extension ProjectDocument {
         let current = project.revision == request.source.revision
         guard request.withoutRoles.isEmpty else {
             // A version without some of the sound is not the edit's mix: its loudness and QC stay out of review.
-            DebugLog.write("export", "done \(outcome.receipt.url.path) without \(request.withoutRoles.sorted().joined(separator: ","))")
+            DebugLog.write(.export, "done \(outcome.receipt.url.path) without \(request.withoutRoles.sorted().joined(separator: ","))")
             emitPluginEvent(.exportFinished, [
                 "output": .string(outcome.receipt.url.path), "preset": .string(request.preset.rawValue),
                 "rev": .integer(request.source.revision),
@@ -140,7 +141,7 @@ extension ProjectDocument {
             measured: request.source)
         lastRender = (outcome.receipt.url, current ? project.revision : request.source.revision)
         measureDelivered(request, url: outcome.receipt.url, revision: current ? project.revision : request.source.revision)
-        DebugLog.write("export", "done \(outcome.receipt.url.path)")
+        DebugLog.write(.export, "done \(outcome.receipt.url.path)")
         emitPluginEvent(.exportFinished, [
             "output": .string(outcome.receipt.url.path), "preset": .string(request.preset.rawValue),
             "rev": .integer(request.source.revision),
@@ -181,9 +182,9 @@ extension ProjectDocument {
                 deliveredQC.append(facts)
                 // The result card counted the issues before this file was measured (black or silent stretches).
                 runPanel.refresh(force: true)
-                DebugLog.write("export", "qc \(preset): drift \(facts.drift ?? 0) black \(facts.black.count) silence \(facts.silence.count)")
+                DebugLog.write(.export, "qc \(preset): drift \(facts.drift ?? 0) black \(facts.black.count) silence \(facts.silence.count)")
             } catch {
-                DebugLog.write("export", "qc failed: \(error.localizedDescription)")
+                DebugLog.error(.export, "delivered QC failed", error: error)
             }
         }
     }

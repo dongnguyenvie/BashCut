@@ -63,18 +63,18 @@ extension AgentDockModel {
     ) {
         if needsFolder, !trust.isTrusted(provider.id, folder: folder) { record(trust, provider, folder: folder) }
         if needsFolder, !trust.isTrusted(provider.id, folder: folder) {
-            DebugLog.write("agents", "\(provider.id.rawValue) still does not trust \(folder.path); the CLI will ask")
+            DebugLog.write(.agent, "\(provider.id.rawValue) still does not trust \(folder.path); the CLI will ask")
         }
         if needsBypass, !trust.acceptsClaudeBypass {
             do { try trust.acceptClaudeBypass() } catch {
-                DebugLog.write("agents", "could not accept Claude bypass mode in \(trust.claudeSettings.path): \(error)")
+                DebugLog.error(.agent, "could not accept Claude bypass mode", error: error, detail: trust.claudeSettings.path)
             }
         }
     }
 
     private func record(_ trust: AgentFolderTrust, _ provider: any AgentProvider, folder: URL) {
         do { try trust.trust(provider.id, folder: folder) } catch {
-            DebugLog.write("agents", "could not record \(provider.id.rawValue) trust for \(folder.path): \(error)")
+            DebugLog.error(.agent, "could not record folder trust", item: provider.id.rawValue, error: error, detail: folder.path)
         }
     }
 

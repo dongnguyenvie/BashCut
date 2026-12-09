@@ -212,7 +212,7 @@ private final class BatchWindowDelegate: NSObject, NSWindowDelegate {
             let id = document.batches.add(pipeline, items: items, awaitingApproval: false)
             runID = id
             document.batches.start(id, host: DocumentBatchHost(document: document, author: .user), author: .user, leave: leave)
-            DebugLog.write("batch", "\(id) started from the batch window: \(items.count) items, \(pipeline.steps.count) steps")
+            DebugLog.write(.batch, "\(id) started from the batch window: \(items.count) items, \(pipeline.steps.count) steps")
         }
     }
 
@@ -237,7 +237,7 @@ private final class BatchWindowDelegate: NSObject, NSWindowDelegate {
             runID = run.id
             document.batches.retry(run.id, items: remaining, host: DocumentBatchHost(document: document, author: .user),
                                    author: .user, leave: leave)
-            DebugLog.write("batch", "\(run.id) retried from the batch window: \(remaining.count) items")
+            DebugLog.write(.batch, "\(run.id) retried from the batch window: \(remaining.count) items")
         }
     }
 

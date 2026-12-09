@@ -121,7 +121,7 @@ extension ProjectDocument {
             holdRunEntry(entry)
             return
         }
-        do { try log.append(entry) } catch { DebugLog.write("runlog", "skill read not logged: \(error)") }
+        do { try log.append(entry) } catch { DebugLog.write(.automation, "skill read not logged: \(error)") }
     }
 
     /// The skills of one origin as `skills list` shows them.

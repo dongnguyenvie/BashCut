@@ -93,7 +93,7 @@ enum ToolList {
             return .init(tools: tools + plugins)
         }
         await server.withMethodHandler(CallTool.self) { request in
-            DebugLog.write("mcp", "tool call")
+            DebugLog.write(.mcp, "tool call")
             do {
                 let arguments = try JSONEncoder().encode(request.arguments ?? [:])
                 if request.name.hasPrefix(PluginActionTools.prefix) {
@@ -107,13 +107,13 @@ enum ToolList {
                         method: "plugins.run", arguments: call, token: AutomationPaths.sessionToken()))
                 }
                 guard let spec = CommandCatalog.specs.first(where: { $0.mcpToolName == request.name }) else {
-                    DebugLog.write("mcp", "unknown tool")
+                    DebugLog.write(.mcp, "unknown tool")
                     return failure(RPCFailure(-32601, "Unknown BashCut tool"))
                 }
                 return result(try MCPBridgeClient.call(
                     method: spec.name, arguments: arguments, token: AutomationPaths.sessionToken()))
             } catch {
-                DebugLog.write("mcp", "tool call failed")
+                DebugLog.error(.mcp, "tool call failed", error: error)
                 return failure(RPCFailure.from(error))
             }
         }

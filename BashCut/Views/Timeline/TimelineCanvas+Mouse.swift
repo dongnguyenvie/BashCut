@@ -274,7 +274,7 @@ extension TimelineCanvas {
     }
 
     private func gestureDropped() {
-        DebugLog.write("timeline", "gesture dropped: revision changed \(dragRevision)→\(document.project.revision)")
+        DebugLog.write(.ui, "gesture dropped: revision changed \(dragRevision)→\(document.project.revision)")
         document.message = String(localized: "Timeline changed during the gesture; try again.")
     }
 
@@ -291,7 +291,7 @@ extension TimelineCanvas {
         guard let frame = dragFrame else { return }
         let point = convert(event.locationInWindow, from: nil)
         let name = drag.slipping ? "slip" : drag.rolling ? "roll" : drag.edge.map { "trim-\($0)" } ?? "move"
-        DebugLog.write("timeline", "\(name) \(drag.item.id) from \(drag.track.id)@\(drag.item.at) to frame \(frame)")
+        DebugLog.write(.ui, "\(name) \(drag.item.id) from \(drag.track.id)@\(drag.item.at) to frame \(frame)")
         guard document.project.revision == dragRevision else { return gestureDropped() }
         if drag.group {
             commitGroupDrag(drag, frame: frame)
