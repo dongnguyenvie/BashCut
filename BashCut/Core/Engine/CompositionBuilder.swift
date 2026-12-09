@@ -150,7 +150,7 @@ public actor CompositionBuilder {
                         throw ProjectError.invalid("No video track in \(media.path)")
                     }
                     let target = try visualLanes.take(
-                        layer: track.id, start: item.at, end: item.end, decoder: asset.decoderKey,
+                        layer: track.id, start: item.at, end: item.end, source: asset.asset.url,
                         composition: composition)
                     let available = isStill ? nil : asset.videoRange
                     if freezeFrame == nil, !isStill, let ramp {
@@ -208,7 +208,7 @@ public actor CompositionBuilder {
                     if let transition = transitionFrom[item.id] {
                         let hold = try visualLanes.take(
                             layer: track.id, start: item.end, end: item.end + transition.duration,
-                            decoder: asset.decoderKey, composition: composition)
+                            source: asset.asset.url, composition: composition)
                         let consumed = max(
                             1, Int((Double(item.duration) / project.fps.value * media.fps.value
                                 * item.speed).rounded(.down)))

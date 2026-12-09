@@ -9,10 +9,11 @@ import Testing
 /// The picture review's measurement (#432) on rendered fixture movies: black, still and moving picture, and cuts.
 struct PictureSamplerTests {
     /// A video-only 160×90, 30 fps movie of `frames` pictures; `shade(index)` is the grey level of picture `index`
-    /// (a horizontal ramp is added unless `flat`).
+    /// (a horizontal ramp is added unless `flat`), shown from frame `at(index)` (sparse times: variable frame rate).
     static func writeMovie(
         to url: URL, frames: Int, flat: Bool = false, width: Int = 160, height: Int = 90,
-        dot: ((Int) -> (x: Int, y: Int))? = nil, metadata: [AVMetadataItem] = [], shade: (Int) -> Int
+        dot: ((Int) -> (x: Int, y: Int))? = nil, metadata: [AVMetadataItem] = [], at: (Int) -> Int = { $0 },
+        shade: (Int) -> Int
     ) async throws {
         let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
         writer.metadata = metadata
@@ -47,7 +48,7 @@ struct PictureSamplerTests {
                 for row in y..<min(height, y + 6) { memset(bytes + row * stride + x * 4, 255, 6 * 4) }
             }
             CVPixelBufferUnlockBaseAddress(buffer, [])
-            guard adaptor.append(buffer, withPresentationTime: CMTime(value: Int64(index), timescale: 30)) else {
+            guard adaptor.append(buffer, withPresentationTime: CMTime(value: Int64(at(index)), timescale: 30)) else {
                 throw writer.error ?? CancellationError()
             }
         }
