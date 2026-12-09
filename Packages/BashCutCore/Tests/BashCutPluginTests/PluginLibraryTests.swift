@@ -133,7 +133,7 @@ struct PluginLibraryTests {
     }
 
     @Test("Packs that reach outside the plugin are refused, with a problem plugins validate reports")
-    func confinement() throws {
+    func confinement() async throws {
         let root = Self.folder()
         defer { try? FileManager.default.removeItem(at: root) }
         let outside = root.appendingPathComponent("outside", isDirectory: true)
@@ -170,7 +170,7 @@ struct PluginLibraryTests {
         #expect(PluginLibrary.items(of: folder).problems.first?.contains("outside the plugin") == true)
 
         // `plugins validate` lists the pack problem with the manifest's own.
-        let report = PluginLocalSource.validate(escaping.directory)
+        let report = await PluginLocalSource.validate(escaping.directory)
         #expect(report.problems.contains { $0.contains("contributes.library") && $0.contains("leak") })
     }
 
@@ -230,10 +230,10 @@ struct PluginLibraryTests {
     }
 
     @Test("The example library plugin in Fixtures validates and lists its Party pack")
-    func fixture() throws {
+    func fixture() async throws {
         let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .appendingPathComponent("../../../../Fixtures/plugins/example.library").standardizedFileURL
-        let report = PluginLocalSource.validate(folder)
+        let report = await PluginLocalSource.validate(folder)
         #expect(report.problems.isEmpty)
         let manifest = try #require(report.manifest)
         let found = PluginLibrary.items(of: InstalledPlugin(manifest: manifest, directory: folder))

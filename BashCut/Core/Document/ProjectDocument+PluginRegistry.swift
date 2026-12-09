@@ -60,7 +60,7 @@ extension ProjectDocument {
         }
         handle("plugins.validate") { document, arguments, _ in
             switch try PluginSourceArgument(arguments) {
-            case .path(let url): return await Task.detached { PluginLocalSource.validate(url).json }.value
+            case .path(let url): return await PluginLocalSource.validate(url).json
             case .link(let link): return await document.plugins.validateLink(link).json
             case nil: throw RPCFailure(-32602, "Give a path or a url")
             }

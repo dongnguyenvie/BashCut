@@ -68,10 +68,10 @@ public actor Exporter {
         writer.startSession(atSourceTime: .zero)
         progress(0)
         let limiter = settings?.limiterCeilingDb.map { LimiterBox(PeakLimiter(ceilingDb: $0, sampleRate: 48000, channels: 2)) }
+        let grid: ConstantFrames?
         do {
-            try await transferSamples(
-                pairs, snapshot: snapshot, reader: reader, writer: writer, limiter: limiter,
-                progress: progress)
+            grid = try await transferSamples(
+                pairs, snapshot: snapshot, reader: reader, writer: writer, limiter: limiter, progress: progress)
         } catch {
             // A stopped transfer cancels the reader and writer itself once no read is in flight; cancelling them
             // here under a still-blocked read crashed the app.
@@ -80,6 +80,8 @@ public actor Exporter {
         }
         // A layer missing up to the end of a span where nothing moved was held there: it counts only now.
         if !audioOnly, let exceeded = snapshot.renderFailures.finish() { throw exceeded }
+        // A picture repeated where its source has frames: they never reached the compositor (#733).
+        if let grid, let exceeded = await HeldPictures.check(grid.repeated, snapshot: snapshot) { throw exceeded }
         writer.endSession(atSourceTime: snapshot.composition.duration)
         await writer.finishWriting()
         guard writer.status == .completed else {
@@ -147,11 +149,13 @@ public actor Exporter {
         _ pairs: [(AVAssetReaderOutput, AVAssetWriterInput)],
         snapshot: CompositionSnapshot, reader: AVAssetReader, writer: AVAssetWriter, limiter: LimiterBox? = nil,
         progress: @escaping @Sendable (Double) -> Void
-    ) async throws {
+    ) async throws -> ConstantFrames? {
         let end = snapshot.composition.duration
+        // The video lane's frame grid, returned for the repeated frames it noted.
+        let videoGrid = pairs.contains { $0.0 is AVAssetReaderVideoCompositionOutput }
+            ? ConstantFrames(end: end, frame: snapshot.videoComposition.frameDuration) : nil
         let lanes = pairs.map { output, input in
-            let grid = output is AVAssetReaderVideoCompositionOutput
-                ? ConstantFrames(end: end, frame: snapshot.videoComposition.frameDuration) : nil
+            let grid = output is AVAssetReaderVideoCompositionOutput ? videoGrid : nil
             return ExportSampleTransfer.Lane(request: { queue, callback in
                 input.requestMediaDataWhenReady(on: queue, using: callback)
             }, ready: { input.isReadyForMoreMediaData }, next: {
@@ -179,6 +183,7 @@ public actor Exporter {
             writer.cancelWriting()
         })
         try await transfer.run()
+        return videoGrid
     }
 }
 
@@ -195,7 +200,10 @@ final class LimiterBox: @unchecked Sendable {
 final class ConstantFrames: @unchecked Sendable {
     let end: CMTime
     let frame: CMTime
+    /// Grid frames that repeated the previous picture (no new composed sample was due); read once the lane finished.
+    private(set) var repeated = IndexSet()
     private var slot = CMTime.zero
+    private var index = 0
     private var held: CMSampleBuffer?
     private var upcoming: CMSampleBuffer?
     private var drained = false
@@ -208,6 +216,7 @@ final class ConstantFrames: @unchecked Sendable {
     func next(_ read: () -> CMSampleBuffer?) -> CMSampleBuffer? {
         guard slot < end else { return nil }
         let due = slot + CMTimeMultiplyByRatio(frame, multiplier: 1, divisor: 2)
+        var fresh = false
         while true {
             if upcoming == nil, !drained {
                 upcoming = read()
@@ -216,14 +225,17 @@ final class ConstantFrames: @unchecked Sendable {
             guard let sample = upcoming, held == nil || sample.presentationTimeStamp <= due else { break }
             held = sample
             upcoming = nil
+            fresh = true
         }
         guard let held else { return nil }
+        if !fresh { repeated.insert(index) }
         var timing = CMSampleTimingInfo(duration: frame, presentationTimeStamp: slot, decodeTimeStamp: .invalid)
         var copy: CMSampleBuffer?
         CMSampleBufferCreateCopyWithNewTiming(
             allocator: nil, sampleBuffer: held, sampleTimingEntryCount: 1, sampleTimingArray: &timing,
             sampleBufferOut: &copy)
         slot = CMTimeAdd(slot, frame)
+        index += 1
         return copy
     }
 }

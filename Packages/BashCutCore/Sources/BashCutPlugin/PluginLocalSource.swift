@@ -86,13 +86,13 @@ public enum PluginLocalSource {
     }
 
     /// Checks `url` without installing anything. Zips are unpacked into a temporary folder that is removed again.
-    public static func validate(_ url: URL) -> PluginValidation {
+    public static func validate(_ url: URL) async -> PluginValidation {
         let temporary = FileManager.default.temporaryDirectory
             .appendingPathComponent("bashcut-validate-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: temporary) }
         var report = PluginValidation()
         do {
-            let (kind, folder, sha256) = try prepare(url, in: temporary, copyFolder: false)
+            let (kind, folder, sha256) = try await prepare(url, in: temporary, copyFolder: false)
             report.kind = kind
             report.sha256 = sha256
             inspect(folder, into: &report)
@@ -104,13 +104,13 @@ public enum PluginLocalSource {
 
     /// Copies (or unpacks) the plugin into a new folder under `stagingParent` and checks it. Throws every problem
     /// `validate` would report.
-    public static func stage(_ url: URL, stagingParent: URL) throws -> StagedLocalPlugin {
+    public static func stage(_ url: URL, stagingParent: URL) async throws -> StagedLocalPlugin {
         let manager = FileManager.default
         try manager.createDirectory(at: stagingParent, withIntermediateDirectories: true)
         let stagingRoot = stagingParent.appendingPathComponent(".add-\(UUID().uuidString)", isDirectory: true)
         try manager.createDirectory(at: stagingRoot, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         do {
-            let (kind, folder, sha256) = try prepare(url, in: stagingRoot, copyFolder: true)
+            let (kind, folder, sha256) = try await prepare(url, in: stagingRoot, copyFolder: true)
             var report = PluginValidation()
             inspect(folder, into: &report)
             guard let manifest = report.manifest, report.problems.isEmpty else {
@@ -120,7 +120,7 @@ public enum PluginLocalSource {
             let named = stagingRoot.appendingPathComponent(manifest.id, isDirectory: true)
             try manager.moveItem(at: folder, to: named)
             try? manager.removeItem(at: stagingRoot.appendingPathComponent("source", isDirectory: true))
-            try? PluginArchiveInstaller.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", named.path])
+            try? await PluginArchiveInstaller.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", named.path])
             return StagedLocalPlugin(
                 plugin: InstalledPlugin(manifest: manifest, directory: named), source: url.standardizedFileURL,
                 kind: kind, sha256: sha256, warnings: report.warnings, stagingRoot: stagingRoot)
@@ -133,7 +133,7 @@ public enum PluginLocalSource {
     /// Finds the plugin folder for `url`: unpacks a zip into `work`, and with `copyFolder` copies a folder there too.
     private static func prepare(
         _ url: URL, in work: URL, copyFolder: Bool
-    ) throws -> (PluginLocalSourceKind, URL, String?) {
+    ) async throws -> (PluginLocalSourceKind, URL, String?) {
         guard let kind = kind(of: url) else {
             if !FileManager.default.fileExists(atPath: url.path) { throw PluginError.invalid("Nothing at \(url.path)") }
             throw PluginError.invalid(
@@ -143,7 +143,7 @@ public enum PluginLocalSource {
         switch kind {
         case .archive:
             let sha256 = try PluginArchiveInstaller.sha256(of: url)
-            return (kind, try PluginArchiveInstaller.unpackSingleFolder(url, into: source), sha256)
+            return (kind, try await PluginArchiveInstaller.unpackSingleFolder(url, into: source), sha256)
         case .folder, .manifest:
             let folder = kind == .manifest ? url.deletingLastPathComponent() : url
             try PluginArchiveInstaller.checkLinks(in: folder)

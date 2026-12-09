@@ -13,7 +13,8 @@ private struct SlowHealthTransport: PluginTransport {
     }
 
     func health(plugin: InstalledPlugin) async -> PluginHealth {
-        try? await Task.sleep(for: .seconds(60))
+        // Far past any loaded run, so a report that waited for this probe would come back checked.
+        try? await Task.sleep(for: .seconds(600))
         return PluginHealth(pluginID: plugin.id, state: .ready, dependencies: [])
     }
 }
@@ -72,10 +73,9 @@ struct CapabilityReportTests {
         let service = CapabilityService(
             roots: PluginRoots(user: sandbox.root.appendingPathComponent("user"), bundled: nil),
             transport: transport, healthTransport: transport)
-        let start = ContinuousClock.now
+        // No wall-clock bound (#727): an unchecked report proves the answer came back without the probe's result.
         let report = await service.checkedCapabilityStatus(
             "audio.beats", projectRoot: sandbox.project, timeout: .milliseconds(100))
-        #expect(ContinuousClock.now - start < .seconds(30))
         #expect(report.available && !report.healthChecked)
     }
 }

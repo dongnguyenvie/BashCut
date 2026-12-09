@@ -94,11 +94,14 @@ public struct SkippedLayer: Sendable, Equatable {
     public var end: Int
     /// The item and media the layer shows, when known.
     public var source: LayerSource?
+    /// The export repeated the layer's last picture here although its source has frames there (`HeldPictures`).
+    public var held: Bool
 
-    public init(start: Int, end: Int, source: LayerSource? = nil) {
+    public init(start: Int, end: Int, source: LayerSource? = nil, held: Bool = false) {
         self.start = start
         self.end = end
         self.source = source
+        self.held = held
     }
 
     /// "Frames 20–29: item a on track v1 drawn without its picture (media m media/a.mov, source frame 26)".
@@ -107,8 +110,8 @@ public struct SkippedLayer: Sendable, Equatable {
         guard let source else { return text + "a layer drawn without its picture (source frame missing)" }
         text += "item \(source.itemID) on track \(source.trackID)"
         if !source.trackName.isEmpty, source.trackName != source.trackID { text += " \"\(source.trackName)\"" }
-        text += " drawn without its picture (media \(source.mediaID) \(source.mediaPath), "
-            + "source frame \(source.sourceFrame(at: start)))"
+        text += held ? " repeated its last picture, its source frames were not decoded (media " : " drawn without its picture (media "
+        text += "\(source.mediaID) \(source.mediaPath), source frame \(source.sourceFrame(at: start)))"
         return text
     }
 }
@@ -136,8 +139,9 @@ public final class RenderFailures: @unchecked Sendable {
         /// The instruction's end: the furthest an open skip can be held.
         var limit: Int
         var source: LayerSource?
+        var held = false
 
-        var layer: SkippedLayer { SkippedLayer(start: start, end: end ?? start + 1, source: source) }
+        var layer: SkippedLayer { SkippedLayer(start: start, end: end ?? start + 1, source: source, held: held) }
     }
 
     private let lock = NSLock()
@@ -229,6 +233,23 @@ public final class RenderFailures: @unchecked Sendable {
         }
         open.removeAll()
         let error = closed.flatMap(exceeded)
+        lock.unlock()
+        if let error { record(error) }
+        return error
+    }
+
+    /// The export repeated the layer on `track`'s last picture over `frames` although its source has new frames there
+    /// (a decode that stopped answering, #733): they count as drawn without the layer. Returns (and records) the error
+    /// to fail the export with when that makes more than `tolerance` frames.
+    public func held(_ frames: Range<Int>, track: Int32, source: LayerSource?) -> RenderFrameError? {
+        guard !frames.isEmpty else { return nil }
+        lock.lock()
+        let entry = Entry(
+            track: track, start: frames.lowerBound, end: frames.upperBound, limit: frames.upperBound, source: source,
+            held: true)
+        entries.append(entry)
+        missing.insert(integersIn: frames)
+        let error = exceeded(entry)
         lock.unlock()
         if let error { record(error) }
         return error

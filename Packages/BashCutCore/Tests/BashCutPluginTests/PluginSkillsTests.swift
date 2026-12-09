@@ -92,7 +92,7 @@ struct PluginSkillsTests {
     }
 
     @Test("Bad skills are reported and left out, the good ones stay")
-    func badSkills() throws {
+    func badSkills() async throws {
         let root = Self.folder()
         defer { try? FileManager.default.removeItem(at: root) }
         let long = String(repeating: "a", count: PluginSkillContribution.maximumDescriptionLength + 1)
@@ -112,7 +112,7 @@ struct PluginSkillsTests {
         #expect(found.problems.contains { $0.contains("skills/wrong-name") && $0.contains("must match the folder") })
         #expect(found.problems.contains { $0.contains("skills/missing") })
         // plugins validate reports them.
-        let report = PluginLocalSource.validate(plugin.directory)
+        let report = await PluginLocalSource.validate(plugin.directory)
         #expect(report.problems.contains { $0.hasPrefix("contributes.skills:") && $0.contains("no-front") })
     }
 

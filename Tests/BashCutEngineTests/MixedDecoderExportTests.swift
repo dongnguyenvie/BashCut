@@ -39,16 +39,18 @@ struct MixedDecoderExportTests {
         #expect(try DeliveredQC.frameTimes(asset, track: track).count == 50)
     }
 
-    @Test("Clips that decode alike share a lane; a different decoder takes another")
+    @Test("Clips of one file share a lane; another file takes another, even when it decodes alike (#733)")
     func lanes() throws {
         let composition = AVMutableComposition()
         var lanes = VideoCompositionLanes()
-        let first = try lanes.take(layer: "v1", start: 0, end: 10, decoder: "avc1", composition: composition)
-        let second = try lanes.take(layer: "v1", start: 10, end: 20, decoder: "avc1", composition: composition)
-        let third = try lanes.take(layer: "v1", start: 20, end: 30, decoder: "hvc1 10 HLG", composition: composition)
-        let fourth = try lanes.take(layer: "v1", start: 30, end: 40, decoder: "avc1", composition: composition)
+        let (one, other) = (URL(fileURLWithPath: "/media/a.mov"), URL(fileURLWithPath: "/media/b.mov"))
+        let first = try lanes.take(layer: "v1", start: 0, end: 10, source: one, composition: composition)
+        let second = try lanes.take(layer: "v1", start: 10, end: 20, source: one, composition: composition)
+        let third = try lanes.take(layer: "v1", start: 20, end: 30, source: other, composition: composition)
+        let fourth = try lanes.take(layer: "v1", start: 30, end: 40, source: one, composition: composition)
+        let fifth = try lanes.take(layer: "v1", start: 40, end: 50, source: other, composition: composition)
         #expect(first.trackID == second.trackID && second.trackID == fourth.trackID)
-        #expect(third.trackID != first.trackID)
+        #expect(third.trackID != first.trackID && fifth.trackID == third.trackID)
     }
 
     /// 30 pictures of 160 × 90: 10-bit HEVC tagged BT.2020 HLG when `hdr`, else 8-bit H.264.

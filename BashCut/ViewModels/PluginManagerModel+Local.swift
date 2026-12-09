@@ -72,7 +72,7 @@ extension PluginManagerModel {
     ) async throws -> InstalledPlugin {
         try checkCanAdd(scope: scope)
         let parent = service.roots.user
-        let staged = try await Task.detached { try PluginLocalSource.stage(url, stagingParent: parent) }.value
+        let staged = try await PluginLocalSource.stage(url, stagingParent: parent)
         if mode == .link, staged.sourceFolder == nil {
             staged.discard()
             throw PluginError.invalid("Only a plugin folder (or its plugin.json) can be linked; a zip is always copied")

@@ -250,11 +250,13 @@ extension ProjectDocument {
         _ = try catalog.store(scope)
         let scratch = FileManager.default.temporaryDirectory
             .appendingPathComponent("bashcut-pack-\(UUID().uuidString)", isDirectory: true)
-        let pack = try await LibraryWorker.shared.run {
-            do { return try LibraryPack.read(try LibraryPack.folder(at: source, scratch: scratch)) } catch {
-                try? FileManager.default.removeItem(at: scratch)
-                throw error
-            }
+        let pack: LibraryPack.Contents
+        do {
+            let folder = try await LibraryPack.folder(at: source, scratch: scratch)
+            pack = try await LibraryWorker.shared.run { try LibraryPack.read(folder) }
+        } catch {
+            try? FileManager.default.removeItem(at: scratch)
+            throw error
         }
         let createdBy = LibraryItem.creator(author: author)
         return try await libraryChange(

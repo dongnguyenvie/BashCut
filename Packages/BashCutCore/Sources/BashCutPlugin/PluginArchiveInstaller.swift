@@ -71,7 +71,7 @@ public struct PluginArchiveInstaller: Sendable {
         let stagingRoot = stagingParent.appendingPathComponent(".download-\(UUID().uuidString)", isDirectory: true)
         try manager.createDirectory(at: stagingRoot, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         do {
-            let plugin = try unpack(archive, into: stagingRoot, entry: entry, version: version)
+            let plugin = try await unpack(archive, into: stagingRoot, entry: entry, version: version)
             return StagedPluginArchive(
                 plugin: plugin, entry: entry, version: version, publisherTrust: publisherTrust, stagingRoot: stagingRoot)
         } catch {
@@ -111,9 +111,9 @@ public struct PluginArchiveInstaller: Sendable {
 
     private func unpack(
         _ archive: URL, into stagingRoot: URL, entry: PluginRegistryEntry, version: PluginRegistryVersion
-    ) throws -> InstalledPlugin {
+    ) async throws -> InstalledPlugin {
         let unpacked = stagingRoot.appendingPathComponent("unpacked", isDirectory: true)
-        let folder = try Self.unpackSingleFolder(archive, into: unpacked)
+        let folder = try await Self.unpackSingleFolder(archive, into: unpacked)
         let manager = FileManager.default
         let manifest: PluginManifest
         do {
@@ -131,15 +131,15 @@ public struct PluginArchiveInstaller: Sendable {
         let named = stagingRoot.appendingPathComponent(manifest.id, isDirectory: true)
         try manager.moveItem(at: folder, to: named)
         try? manager.removeItem(at: unpacked)
-        try? Self.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", named.path])
+        try? await Self.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", named.path])
         let plugin = InstalledPlugin(manifest: manifest, directory: named)
         try plugin.checkEntrypoint()
         return plugin
     }
 
     /// Unpacks a zip into `unpacked` and returns its one plugin folder, after checking it has no links leaving it.
-    static func unpackSingleFolder(_ archive: URL, into unpacked: URL) throws -> URL {
-        try run("/usr/bin/ditto", ["-x", "-k", archive.path, unpacked.path])
+    static func unpackSingleFolder(_ archive: URL, into unpacked: URL) async throws -> URL {
+        try await run("/usr/bin/ditto", ["-x", "-k", archive.path, unpacked.path])
         let items = try FileManager.default.contentsOfDirectory(at: unpacked, includingPropertiesForKeys: [.isDirectoryKey])
             .filter { !$0.lastPathComponent.hasPrefix(".") && $0.lastPathComponent != "__MACOSX" }
         guard items.count == 1, let folder = items.first,
@@ -170,9 +170,9 @@ public struct PluginArchiveInstaller: Sendable {
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    /// Blocks the calling thread (callers run off the main actor) for at most ten minutes.
-    static func run(_ executable: String, _ arguments: [String]) throws {
-        let result = try ToolRunner.runBlocking(executable, arguments, timeout: 600)
+    /// Waits (without holding a thread) for at most ten minutes.
+    static func run(_ executable: String, _ arguments: [String]) async throws {
+        let result = try await ToolRunner.run(executable, arguments, timeout: 600)
         guard result.succeeded else {
             throw PluginError.invalid("Cannot unpack the plugin archive: \(result.failureDetail())")
         }
