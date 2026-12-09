@@ -70,17 +70,6 @@ extension ProjectDocument {
         ], author: author)
     }
 
-    /// Coverage of one media: described false, or the description's shots and share, and against the measured
-    /// shots (`media.analyze`) when there are any.
-    func mediaDescriptionCoverage(_ media: Media) -> JSONValue {
-        guard let description = media.shotDescription else { return .object(["described": .bool(false)]) }
-        let measured = media.isImage ? nil : (try? storedAnalysis(media.id))?.record?.shotSpans()
-        var coverage = description.coverage(duration: media.durationSeconds, measured: measured).object
-        coverage["described"] = .bool(true)
-        for (key, value) in description.summaryJSON.object where key != "shots" { coverage[key] = value }
-        return .object(coverage)
-    }
-
     /// Every media's coverage, the totals ("38/40 measured shots described") and the media not described yet.
     func mediaDescriptionOverview() -> JSONValue {
         var rows: [JSONValue] = []

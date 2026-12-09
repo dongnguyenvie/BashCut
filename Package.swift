@@ -9,6 +9,7 @@ let package = Package(
     products: [.executable(name: "BashCutApp", targets: ["BashCut"]),
                .executable(name: "bashcut", targets: ["BashCutCLI"]),
                .executable(name: "bashcut-mcp", targets: ["BashCutMCP"]),
+               .executable(name: "bashcut-headless", targets: ["BashCutHeadless"]),
                // Core plugin copied into BashCut.app/Contents/Resources/Plugins/bashcut.audio-analysis/bin/bashcut-audio-analysis.
                .executable(name: "bashcut-audio-analysis", targets: ["bashcut-audio-analysis"]),
                .library(name: "BashCutAudioAnalysis", targets: ["BashCutAudioAnalysis"]),
@@ -63,6 +64,9 @@ let package = Package(
             .product(name: "ArgumentParser", package: "swift-argument-parser")], path: "CLI"),
         .executableTarget(name: "BashCutMCP", dependencies: ["BashCutAutomation",
             .product(name: "MCP", package: "swift-sdk")], path: "MCPBridge"),
+        // Hosts one project session without the app (spec 15 §3.4); bundled beside bashcut in Contents/MacOS.
+        .executableTarget(name: "BashCutHeadless", dependencies: ["BashCutSession", "BashCutAutomation", "BashCutEngine",
+            "BashCutStorage", .product(name: "BashCutProject", package: "BashCutCore")], path: "Headless"),
         // Core plugins: separate processes like any plugin, built with the app (Plugins/<name>/).
         .target(name: "BashCutAudioAnalysis", path: "Plugins/audio-analysis/Sources/Analysis"),
         .executableTarget(name: "bashcut-audio-analysis", dependencies: ["BashCutAudioAnalysis"],

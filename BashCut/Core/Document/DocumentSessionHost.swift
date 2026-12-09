@@ -80,6 +80,16 @@ extension ProjectDocument: SessionHost {
         self.message = message
     }
 
+    func contextFields() async -> [String: JSONValue] {
+        [
+            "playhead": .integer(playhead), "selection": selectedID.map(JSONValue.string) ?? .null,
+            "selectedItems": .array(selectedIDs.map(JSONValue.string)),
+            "selectedTrack": selectedTrackID.map(JSONValue.string) ?? .null,
+            "busy": .bool(busy), "knowledge": agents.knowledgeStore.summary().json, "scope": agentScopeJSON,
+            "agentPermissions": agentPermissionsJSON, "workflow": workflowContext,
+        ]
+    }
+
     private func showCanvasMessage(_ canvas: ProjectSetup.Canvas) {
         let name = switch canvas {
         case .portrait: String(localized: "Portrait · 9:16")
@@ -139,4 +149,31 @@ extension ProjectDocument {
         lockWait = nil
         waitingToOpen = nil
     }
+}
+
+/// The session's media reads under the names the document's other handlers use.
+extension ProjectDocument {
+    func analysisSource(_ mediaID: String) throws -> (root: URL, media: Media, url: URL) {
+        try session.analysisSource(mediaID)
+    }
+
+    nonisolated static func sourceURL(_ media: Media, root: URL, workspace: URL?) -> URL? {
+        ProjectSession.sourceURL(media, root: root, workspace: workspace)
+    }
+
+    func storedAnalysis(_ mediaID: String) throws -> (root: URL, record: MediaAnalysis?) {
+        try session.storedAnalysis(mediaID)
+    }
+
+    func storedTranscript(_ mediaID: String) async throws -> SourceTranscript? {
+        try await session.storedTranscript(mediaID)
+    }
+
+    func heardTranscripts(media: String?) async -> [String: SourceTranscript] {
+        await session.heardTranscripts(media: media)
+    }
+
+    func mediaDescriptionCoverage(_ media: Media) -> JSONValue { session.mediaDescriptionCoverage(media) }
+
+    func proxyState(_ media: Media) -> ProxyState { session.proxyState(media) }
 }

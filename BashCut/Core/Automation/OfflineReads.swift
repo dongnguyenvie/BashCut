@@ -32,21 +32,34 @@ public enum OfflineReads {
         UserDefaults(suiteName: appDefaultsDomain)?.string(forKey: workspaceKey).map { URL(fileURLWithPath: $0) }
     }
 
-    /// Runs `method` against the saved project at `file`.
+    /// Where `bashcut --offline` answers a command.
+    public enum Route: Equatable, Sendable {
+        /// In the CLI process, from the saved file (`run`).
+        case local
+        /// In a one-shot `bashcut-headless run`, which opens a project session (spec 15 §3.2, H1+).
+        case headless
+        /// Nowhere without the app.
+        case app
+    }
+
+    public static func route(_ method: String, params: [String: JSONValue]) -> Route {
+        let analysis = method == "media.list" && CommandArguments(params).bool("analysis")
+        if ProjectReads.offlineMethods.contains(method), !analysis { return .local }
+        return CommandCatalog.sessionCommands.contains(method) ? .headless : .app
+    }
+
+    /// Runs `method` against the saved project at `file`. When the app has the project open, object results carry
+    /// `"openIn": "app"`: unsaved changes there are not in the file.
     public static func run(
         _ method: String, params: [String: JSONValue], file: URL, workspace: URL? = appWorkspace()
     ) throws -> JSONValue {
-        guard ProjectReads.offlineMethods.contains(method) else {
+        guard route(method, params: params) == .local else {
             throw RPCFailure(
                 -32000,
-                "\(method) needs the running BashCut app: --offline answers only "
-                    + ProjectReads.offlineMethods.sorted().joined(separator: ", ")
-                    + " until headless sessions land (#756)")
+                "\(method) is not a saved-file read: --offline answers only "
+                    + ProjectReads.offlineMethods.sorted().joined(separator: ", "))
         }
         let arguments = CommandArguments(params)
-        if method == "media.list", arguments.bool("analysis") {
-            throw RPCFailure(-32000, "media.list --analysis needs the running BashCut app until headless sessions land (#756)")
-        }
         let project: Project
         do { project = try Project.decode(Data(contentsOf: file)) } catch {
             throw RPCFailure(-32602, "Could not read the project at \(file.path): \(error.localizedDescription)")
@@ -54,6 +67,7 @@ public enum OfflineReads {
         let result = try answer(method, arguments, project: project, file: file, workspace: workspace)
         guard case .object(var fields) = result else { return result }
         fields["source"] = .string("saved-file")
+        if case .held(let holder) = ProjectLocks.probe(file), holder?.host == .app { fields["openIn"] = .string("app") }
         return .object(fields)
     }
 

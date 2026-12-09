@@ -232,19 +232,36 @@ public final class ProjectSession {
         return session
     }
 
-    /// Registers the handlers of every command this session runs on either host (`CommandSpec.hosts == .any`).
-    /// The app's document registers the rest; each method once.
+    /// Registers every command whose handler lives in the session (`CommandCatalog.sessionCommands`). The app calls
+    /// it before registering its own handlers; a headless host registers nothing else.
     public func registerCommands(on registry: CommandRegistry) {
-        for method in CommandCatalog.sessionCommands.sorted() {
-            guard let handler = sessionHandlers[method] else { continue }
-            registry.register(method) { [unowned self] arguments, author in
-                try await handler(self, arguments, author)
-            }
-        }
+        var commands = SessionCommands(session: self, registry: registry)
+        registerReadCommands(&commands)
+        assert(
+            commands.methods == CommandCatalog.sessionCommands,
+            "session handlers and CommandCatalog.sessionCommands differ: "
+                + "\(commands.methods.symmetricDifference(CommandCatalog.sessionCommands).sorted())")
+    }
+}
+
+/// Registers session handlers on a registry and records which, so they can be checked against the catalog.
+@MainActor struct SessionCommands {
+    typealias Handler = @MainActor (ProjectSession, CommandArguments, Author?) async throws -> JSONValue
+
+    weak var session: ProjectSession?
+    let registry: CommandRegistry
+    private(set) var methods: Set<String> = []
+
+    init(session: ProjectSession, registry: CommandRegistry) {
+        self.session = session
+        self.registry = registry
     }
 
-    typealias SessionHandler = @MainActor (ProjectSession, CommandArguments, Author?) async throws -> JSONValue
-
-    /// The session's command handlers by method, filled as handlers move here (spec 15 §7.1).
-    var sessionHandlers: [String: SessionHandler] { [:] }
+    mutating func handle(_ method: String, _ body: @escaping Handler) {
+        methods.insert(method)
+        registry.register(method) { [weak session] arguments, author in
+            guard let session else { throw RPCFailure(-32000, "Project session closed") }
+            return try await body(session, arguments, author)
+        }
+    }
 }

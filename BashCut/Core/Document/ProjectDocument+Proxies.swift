@@ -5,18 +5,6 @@ import BashCutServices
 import Foundation
 
 extension ProjectDocument {
-    enum ProxyState: String {
-        case none, queued, ready
-    }
-
-    /// Whether `media` has a preview proxy on disk or one being made.
-    func proxyState(_ media: Media) -> ProxyState {
-        guard let root = fileURL?.deletingLastPathComponent() else { return .none }
-        if ProxyMediaSource.proxyURL(for: media, root: root) != nil { return .ready }
-        let label = URL(fileURLWithPath: media.path).lastPathComponent
-        return proxies.active.contains { $0.detail == label } ? .queued : .none
-    }
-
     /// Queues preview proxies for video media: the listed IDs, or every video when nil. Without `force`,
     /// media that already has a proxy or is light enough to preview directly (see `ProxyManager.Policy`)
     /// is skipped. Video this Mac cannot decode is converted instead (`requestConversion`). Returns one status per

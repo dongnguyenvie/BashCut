@@ -44,6 +44,30 @@ import Testing
         #expect(response.error?.data?.object["retryable"] == .bool(false))
     }
 
+    @Test("Moved read handlers answer through the headless registry: context.get reports the headless host")
+    func headlessReads() async throws {
+        let file = try projectFile()
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let (session, host) = try await open(file)
+        defer { session.releaseLock(); withExtendedLifetime(host) {} }
+        session.registerCommands(on: session.registry)
+        let token = session.registry.issueToken(author: .claude)
+        let context = await session.registry.handle(RPCRequest(method: "context.get", token: token))
+        let fields = try #require(context.result?.object)
+        #expect(fields["host"] == .string("headless"))
+        #expect(fields["rev"] == .integer(0))
+        #expect(fields["dirty"] == .bool(false))
+        #expect(fields["playhead"] == .null)
+        #expect(fields["selectedItems"] == .array([]))
+        #expect(fields["agentPermissions"]?.object["edits"] == .bool(true))
+        #expect(fields["agentPermissions"]?.object["autoApprove"] == .bool(false))
+        let timeline = await session.registry.handle(
+            RPCRequest(method: "timeline.get", params: ["format": .string("text")], token: token))
+        #expect(timeline.result?.string?.contains("Session") == true)
+        let media = await session.registry.handle(RPCRequest(method: "media.list", token: token))
+        #expect(media.result == .array([]))
+    }
+
     @Test("A second host on a locked project fails with file_conflict; closing the first frees it")
     func secondHostConflicts() async throws {
         let file = try projectFile()
