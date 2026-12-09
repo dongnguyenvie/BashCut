@@ -1,5 +1,6 @@
 import AppKit
 import BashCutAutomation
+import BashCutEditor
 import BashCutProject
 import BashCutServices
 import Foundation
@@ -85,23 +86,6 @@ extension ProjectDocument {
         item.kind == .look ? try? FilterStack(params: item.params) : nil
     }
 
-    /// The changes that save the sheet's look fields on `item`: its grade and LUT name (keeping other params), and
-    /// without its LUT when the sheet dropped it.
-    static func lookChanges(_ edited: FilterStack, keepsLUT: Bool?, item: LibraryItem) -> [String: JSONValue] {
-        var stack = edited
-        var changes: [String: JSONValue] = [:]
-        if keepsLUT == false {
-            stack.lutName = nil
-            stack.color["lutStrength"] = nil
-            changes["file"] = .null
-        }
-        var params = item.params
-        for key in ["color", "lutName"] { params[key] = nil }
-        params.merge(stack.params) { $1 }
-        changes["params"] = .object(params)
-        return changes
-    }
-
     /// A transition preset's params for the sheet, with `sfx` written `scope:id` so the sound picker finds it, and
     /// `file` standing for the preset's own sound.
     private func editableTransition(_ item: LibraryItem) -> TransitionPreset? {
@@ -109,32 +93,16 @@ extension ProjectDocument {
         if let sfx = preset.sfx {
             preset.sfx = (try? libraryCatalog.item(sfx).reference) ?? sfx
         } else if item.file != nil {
-            preset.sfx = Self.ownTransitionSound
+            preset.sfx = LibraryEdit.ownTransitionSound
         }
         return preset
-    }
-
-    /// The sheet's sound choice for a transition preset's own file.
-    static let ownTransitionSound = "file"
-
-    /// The changes that save the sheet's transition fields on `item`: its params (keeping any others) and, when
-    /// the preset no longer uses its own sound, no file.
-    static func transitionChanges(_ edited: TransitionPreset, item: LibraryItem) -> [String: JSONValue] {
-        var preset = edited
-        if preset.sfx == ownTransitionSound { preset.sfx = nil }
-        var params = item.params
-        for key in ["kind", "duration", "easing", "sfx", "sfxOffset", "sfxVolumeDb"] { params[key] = nil }
-        params.merge(preset.params) { $1 }
-        var changes: [String: JSONValue] = ["params": .object(params)]
-        if item.file != nil, edited.sfx != ownTransitionSound { changes["file"] = .null }
-        return changes
     }
 
     /// The changes the sheet's kind fields (a transition, look, audio, sticker or text preset) make to `item`.
     private static func kindChanges(_ request: LibraryEditorRequest, item: LibraryItem) -> [String: JSONValue] {
         var changes: [String: JSONValue] = [:]
-        if let transition = request.transition { changes.merge(transitionChanges(transition, item: item)) { $1 } }
-        if let look = request.look { changes.merge(lookChanges(look, keepsLUT: request.keepsLUT, item: item)) { $1 } }
+        if let transition = request.transition { changes.merge(LibraryEdit.transitionChanges(transition, item: item)) { $1 } }
+        if let look = request.look { changes.merge(LibraryEdit.lookChanges(look, keepsLUT: request.keepsLUT, item: item)) { $1 } }
         if let audio = request.audio { changes["params"] = .object(audio.params(merging: item.params)) }
         if let sticker = request.sticker { changes["params"] = .object(sticker.params(merging: item.params)) }
         if let text = request.textPreset { changes["params"] = .object(text.params(merging: item.params)) }
@@ -229,7 +197,7 @@ extension ProjectDocument {
         let catalog = libraryCatalog
         _ = try catalog.store(scope)
         let taken = Set(try catalog.items().map(\.id))
-        let slug = Self.libraryID(from: changes["name"]?.string ?? "")
+        let slug = LibraryEdit.id(from: changes["name"]?.string ?? "")
         let base = String((slug.isEmpty ? "\(item.id)-copy" : slug).prefix(60))
         var id = base
         var number = 2
