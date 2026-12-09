@@ -1,4 +1,5 @@
 import BashCutAutomation
+import BashCutEditor
 import BashCutEngine
 import BashCutProject
 import BashCutServices
@@ -49,14 +50,14 @@ extension ProjectDocument {
         let pipeline: BatchPipeline
         let items: [BatchItemSource]
         do {
-            pipeline = try batchPipeline(arguments).resolvingPaths(against: Self.batchBase(arguments))
+            pipeline = try BatchEdit.pipeline(arguments, load: batchPresets.load).resolvingPaths(against: BatchEdit.base(arguments))
             try BatchRunner.check(pipeline) { [plugins] in plugins.action($0) != nil }
             items = try pipeline.items()
         } catch let error as ProjectError { throw RPCFailure(-32602, error.localizedDescription) }
-        let leave = try batchLeaveCurrent(arguments)
+        let leave = try BatchEdit.leave(arguments, dirty: dirty)
         let warnings = await BatchPreflight.check(pipeline, items: items, document: self).map(\.message)
         let id = batches.add(pipeline, items: items, awaitingApproval: !settings.agentActionsAutoApproved)
-        var approvalArguments = Self.batchApprovalArguments(pipeline, items: items)
+        var approvalArguments = BatchEdit.approvalArguments(pipeline, items: items, exports: Self.batchExports(pipeline))
         if !warnings.isEmpty { approvalArguments["warnings"] = warnings.joined(separator: " · ") }
         let approval: PrivilegedRequest
         do {
@@ -91,27 +92,16 @@ extension ProjectDocument {
         guard let run = batches.run(id) else { throw RPCFailure(-32602, "No batch \(id)") }
         let retryable = run.retryableItems
         guard !retryable.isEmpty else { throw RPCFailure(-32602, "Batch \(id) has no failed, cancelled or interrupted items") }
-        var chosen = retryable
-        if let list = arguments.optionalString("items") {
-            let numbers = list.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-            chosen = try numbers.map { text in
-                guard let number = Int(text), retryable.contains(number - 1) else {
-                    throw RPCFailure(-32602, "Item \(text) of batch \(id) cannot be retried; retryable: "
-                                     + retryable.map { String($0 + 1) }.joined(separator: ","))
-                }
-                return number - 1
-            }
-        }
+        let chosen = try BatchEdit.retryItems(arguments, retryable: retryable, batch: id)
         do {
-            try BatchRunner.check(Self.presetCheckCopy(run.pipeline)) { [plugins] in plugins.action($0) != nil }
+            try BatchRunner.check(BatchEdit.presetCheckCopy(run.pipeline)) { [plugins] in plugins.action($0) != nil }
         } catch let error as ProjectError { throw RPCFailure(-32602, error.localizedDescription) }
-        let leave = try batchLeaveCurrent(arguments)
-        let approval = try queuePrivilegedApproval(method: "batch.retry", author: author, arguments: [
-            "batch": run.pipeline.name.map { "\(id) (\($0))" } ?? id,
-            "items": "\(chosen.count): " + chosen.prefix(5).map { run.items[$0].source.name }.joined(separator: ", ")
-                + (chosen.count > 5 ? " +\(chosen.count - 5)" : ""),
-            "steps": run.pipeline.steps.enumerated().map { "\($0 + 1). \($1.label ?? $1.action)" }.joined(separator: " · "),
-        ]) { [weak self] in
+        let leave = try BatchEdit.leave(arguments, dirty: dirty)
+        let approvalArguments = BatchEdit.retryApprovalArguments(
+            batch: id, pipeline: run.pipeline, names: chosen.map { run.items[$0].source.name })
+        let approval = try queuePrivilegedApproval(
+            method: "batch.retry", author: author, arguments: approvalArguments
+        ) { [weak self] in
             guard let self else { throw RPCFailure(-32000, "Editor closed") }
             guard batches.retry(id, items: chosen, host: DocumentBatchHost(document: self, author: author), author: author,
                                 leave: leave)
@@ -125,52 +115,9 @@ extension ProjectDocument {
         ])
     }
 
-    /// The pipeline from `pipeline` or a saved preset, with `inputs` replacing its inputs.
-    private func batchPipeline(_ arguments: CommandArguments) throws -> BatchPipeline {
-        let given = arguments["pipeline"]
-        let preset = arguments.optionalString("preset")
-        guard (given == nil) != (preset == nil) else { throw RPCFailure(-32602, "Give a pipeline or a preset") }
-        do {
-            var pipeline = try given.map(BatchPipeline.init(json:)) ?? batchPresets.load(preset ?? "")
-            if let inputs = arguments.optionalString("inputs") {
-                pipeline.inputs = inputs.split(separator: ",").map { BatchInput(path: $0.trimmingCharacters(in: .whitespaces)) }
-                    .filter { !$0.path.isEmpty }
-            }
-            return pipeline
-        } catch let error as ProjectError { throw RPCFailure(-32602, error.localizedDescription) }
-    }
-
-    /// The folder relative pipeline paths resolve against: `base`, which the CLI sets to the pipeline file's folder.
-    private static func batchBase(_ arguments: CommandArguments) -> URL? {
-        arguments.optionalString("base").map { URL(fileURLWithPath: $0, isDirectory: true) }
-    }
-
-    /// The first item's way out of the open project, checked now so an unsaved project fails the request, not the batch.
-    private func batchLeaveCurrent(_ arguments: CommandArguments) throws -> [String: JSONValue] {
-        if arguments.bool("saveCurrent") { return ["saveCurrent": .bool(true)] }
-        if arguments.bool("discardCurrent") { return ["discardCurrent": .bool(true)] }
-        guard !dirty else {
-            throw RPCFailure(
-                -32602, "The open project has unsaved changes; pass saveCurrent or discardCurrent (CLI --save-current "
-                    + "or --discard-current)")
-        }
-        return [:]
-    }
-
-    static func batchApprovalArguments(_ pipeline: BatchPipeline, items: [BatchItemSource]) -> [String: String] {
-        let files = items.filter { $0.kind == .file }.count
-        let steps = pipeline.steps.enumerated().map { "\($0 + 1). \($1.label ?? $1.action)" }.joined(separator: " · ")
-        var arguments = [
-            "items": "\(items.count): \(files) new from files, \(items.count - files) existing projects",
-            "steps": steps, "on failure": pipeline.onFailure == .stop ? "stop the batch" : "skip the item",
-            "output name": pipeline.outputName,
-        ]
-        if let name = pipeline.name { arguments["pipeline"] = name }
-        if files > 0 { arguments["new projects in"] = pipeline.projectsFolder ?? "the projects folder" }
-        let exports = pipeline.steps.filter { $0.action == BatchRunner.exportAction }
-            .flatMap { BatchRunner.presets($0, pipeline) }
-        if !exports.isEmpty { arguments["exports per item"] = exports.joined(separator: ", ") }
-        return arguments
+    /// The presets each item of `pipeline` exports.
+    static func batchExports(_ pipeline: BatchPipeline) -> [String] {
+        pipeline.steps.filter { $0.action == BatchRunner.exportAction }.flatMap { BatchRunner.presets($0, pipeline) }
     }
 
     /// A run whose approval prompt is gone without starting was refused.
@@ -207,31 +154,13 @@ extension ProjectDocument {
             }
             if let name = arguments.optionalString("get") { return try store.load(name).json }
             if let given = arguments["pipeline"] {
-                var pipeline = try BatchPipeline(json: given)
-                pipeline.name = arguments.optionalString("name") ?? pipeline.name
-                if !arguments.bool("keepInputs") { pipeline.inputs = [] }
-                // The batch window has no pipeline file to resolve against, so the preset keeps absolute paths.
-                pipeline = try pipeline.resolvingPaths(against: Self.batchBase(arguments))
-                try BatchRunner.check(Self.presetCheckCopy(pipeline)) { [plugins] in plugins.action($0) != nil }
+                let pipeline = try BatchEdit.presetToSave(given, arguments: arguments)
+                try BatchRunner.check(BatchEdit.presetCheckCopy(pipeline)) { [plugins] in plugins.action($0) != nil }
                 let url = try store.save(pipeline)
                 return .object(["saved": .string(pipeline.name ?? ""), "path": .string(url.path)])
             }
         } catch let error as ProjectError { throw RPCFailure(-32602, error.localizedDescription) }
-        return .object(["presets": .array(store.list().map { pipeline in
-            .object([
-                "name": pipeline.name.map(JSONValue.string) ?? .null,
-                "steps": .array(pipeline.steps.map { .string($0.label ?? $0.action) }),
-                "outputs": .array(pipeline.template.outputs.map(JSONValue.string)),
-                "inputs": .integer(pipeline.inputs.count),
-            ])
-        }), "folder": .string(store.root.path)])
-    }
-
-    /// A preset may be saved without inputs; it is checked as if it had one.
-    static func presetCheckCopy(_ pipeline: BatchPipeline) -> BatchPipeline {
-        var copy = pipeline
-        if copy.inputs.isEmpty { copy.inputs = [BatchInput(path: "/")] }
-        return copy
+        return BatchEdit.presetsJSON(store.list(), folder: store.root)
     }
 
     /// One export of the open project for an approved batch. The graphics-draft guard applies; the draft-audit

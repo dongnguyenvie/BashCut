@@ -1,4 +1,5 @@
 import BashCutAutomation
+import BashCutEditor
 import BashCutProject
 import Foundation
 
@@ -83,9 +84,7 @@ extension ProjectDocument {
 
     func registerBatchFixCommands() {
         handleAuthored("captions.replace") { document, arguments, author in
-            let replace = CaptionReplace(
-                find: try arguments.string("find"), replacement: arguments["with"]?.string ?? "",
-                matchCase: arguments.bool("matchCase"), wholeWord: arguments.optionalBool("wholeWord") ?? true)
+            let replace = try BatchEdit.captionReplace(arguments)
             do {
                 return try document.replaceInCaptions(
                     replace, dryRun: arguments.bool("dryRun"), author: author, baseRevision: try arguments.int("baseRev"))
@@ -93,15 +92,9 @@ extension ProjectDocument {
         }
         handleAuthored("captions.style") { document, arguments, author in
             let preset = try arguments.optionalString("preset").map { try document.libraryCatalog.item($0) }
-            let style: [String: JSONValue]?
-            switch arguments["style"] {
-            case nil, .null?: style = nil
-            case .object(let fields)?: style = fields
-            default: throw RPCFailure(-32602, "style must be an object of textStyle fields")
-            }
-            let wordStyle = arguments.optionalString("wordStyle").map { $0 == "none" ? JSONValue.null : .string($0) }
+            let fields = try BatchEdit.captionStyle(arguments)
             let result = try document.styleCaptions(
-                preset: preset, style: style, wordStyle: wordStyle, author: author,
+                preset: preset, style: fields.style, wordStyle: fields.wordStyle, author: author,
                 baseRevision: try arguments.int("baseRev"))
             return .object(["rev": .integer(result.revision), "items": .array(result.items.map(JSONValue.string))])
         }

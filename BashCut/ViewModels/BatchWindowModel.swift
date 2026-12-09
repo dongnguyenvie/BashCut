@@ -1,5 +1,6 @@
 import AppKit
 import BashCutAutomation
+import BashCutEditor
 import BashCutProject
 import BashCutServices
 import SwiftUI
@@ -223,7 +224,7 @@ private final class BatchWindowDelegate: NSObject, NSWindowDelegate {
         document.markDeniedBatches()
         guard document.batches.active == nil, let run, !run.retryableItems.isEmpty else { return }
         do {
-            try BatchRunner.check(ProjectDocument.presetCheckCopy(run.pipeline)) { [plugins = document.plugins] in
+            try BatchRunner.check(BatchEdit.presetCheckCopy(run.pipeline)) { [plugins = document.plugins] in
                 plugins.action($0) != nil
             }
         } catch {
