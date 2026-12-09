@@ -102,6 +102,26 @@ struct RenderFrameErrorTests {
         #expect(abs(count - 40) < 1, "\(count)")
     }
 
+    @Test("A real edit with a one-frame gap on an overlay lane exports all frames (#703)")
+    func oneFrameGapOnOverlayExports() async throws {
+        let (directory, base) = try await Self.fixture()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let project = try base.applying(.group(label: "Gap", author: .user, ops: [
+            .delete(item: "a", ripple: false),
+            .insert(track: "v1", item: Item(id: "base", media: "m", at: 0, duration: 40, sourceIn: 6)),
+            .insert(track: "v2", item: Item(id: "a", media: "m", at: 0, duration: 20, sourceIn: 6)),
+            .insert(track: "v2", item: Item(id: "b", media: "m", at: 21, duration: 19)),
+        ])).project
+        let output = directory.appendingPathComponent("export.mp4")
+        let snapshot = try await CompositionBuilder().build(project, root: directory, purpose: .export)
+        let receipt = try await Exporter().export(snapshot, to: output, settings: ExportSettings(preset: .quickDraft))
+        #expect(FileManager.default.fileExists(atPath: output.path))
+        #expect(abs(receipt.duration - 40.0 / 30) < 0.005)
+        let track = try #require(try await AVURLAsset(url: output).loadTracks(withMediaType: .video).first)
+        let frames = try await track.load(.timeRange).duration.seconds * 30
+        #expect(abs(frames - 40) < 1, "\(frames)")
+    }
+
     @Test("A frame drawn without a layer still shows the layer below it")
     func layerBelowStillDraws() async throws {
         let (directory, copy) = try await Self.brokenOverlay()
