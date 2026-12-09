@@ -88,9 +88,12 @@ public actor Exporter {
         try destination.publish()
         completed = true
         progress(1)
+        let skipped = snapshot.renderFailures.skipped
         return ExportReceipt(
             url: url, duration: snapshot.composition.duration.seconds,
-            bytes: (attributes[.size] as? NSNumber)?.int64Value ?? 0)
+            bytes: (attributes[.size] as? NSNumber)?.int64Value ?? 0,
+            skippedFrames: snapshot.renderFailures.skippedCount,
+            warnings: skipped.map { "Layer skipped, export continued. " + ($0.errorDescription ?? "Frame \($0.frame)") })
     }
     private static let measurementPCM: [String: any Sendable] = [
         AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2,

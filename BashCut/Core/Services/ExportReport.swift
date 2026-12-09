@@ -99,6 +99,10 @@ extension ExportReport {
                 "bitrateMbps": receipt.duration > 0
                     ? .number((Double(receipt.bytes) * 8 / receipt.duration / 10_000).rounded() / 100) : .null,
             ]
+            if receipt.skippedFrames > 0 {
+                result["skippedFrames"] = .integer(receipt.skippedFrames)
+                result["warnings"] = .array(receipt.warnings.map(JSONValue.string))
+            }
             if let comparison = comparison {
                 var values: [String: JSONValue] = [
                     "duration": .number(comparison.duration),

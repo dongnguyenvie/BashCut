@@ -45,28 +45,10 @@ struct RenderFrameErrorTests {
         }
     }
 
-    @Test("An export whose layer frame is missing fails naming the item and frames")
+    @Test("An export whose layer frames are missing past the tolerance fails naming the item and frames")
     func exportNamesMissingFrame() async throws {
-        let (directory, base) = try await Self.fixture()
+        let (directory, copy) = try await Self.brokenLane(tolerance: 0)
         defer { try? FileManager.default.removeItem(at: directory) }
-        // A later clip on the same track, so the lane is empty between frame 20 and 30.
-        let project = try base.applying(
-            .insert(track: "v1", item: Item(id: "b", media: "m", at: 30, duration: 10))).project
-        let snapshot = try await CompositionBuilder().build(project, root: directory)
-        let instructions = snapshot.videoComposition.instructions.compactMap { $0 as? FrameInstruction }
-        let first = try #require(instructions.first?.layers.first)
-        // Show item a's lane after it ends: the lane is empty there, so its frames never arrive.
-        let broken = AVMutableVideoComposition()
-        broken.customVideoCompositorClass = BashCutCompositor.self
-        broken.renderSize = snapshot.videoComposition.renderSize
-        broken.frameDuration = snapshot.videoComposition.frameDuration
-        let failures = RenderFailures()
-        broken.instructions = instructions.map {
-            FrameInstruction(range: $0.timeRange, layers: $0.layers.isEmpty ? [first] : $0.layers, failures: failures, fps: 30)
-        }
-        let copy = CompositionSnapshot(
-            composition: snapshot.composition, videoComposition: broken, audioMix: snapshot.audioMix,
-            renderFailures: failures)
         let output = directory.appendingPathComponent("export.mp4")
         do {
             _ = try await Exporter().export(copy, to: output, settings: ExportSettings(preset: .quickDraft))
@@ -78,6 +60,61 @@ struct RenderFrameErrorTests {
             #expect(error.localizedDescription.contains("item a on track v1"), "\(error.localizedDescription)")
         }
         #expect(!FileManager.default.fileExists(atPath: output.path))
+    }
+
+    @Test("A few missing layer frames are drawn without the layer and the export finishes with a warning")
+    func exportSkipsAFewMissingFrames() async throws {
+        let (directory, copy) = try await Self.brokenLane(tolerance: RenderFailures.defaultTolerance)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let output = directory.appendingPathComponent("export.mp4")
+        let receipt = try await Exporter().export(copy, to: output, settings: ExportSettings(preset: .quickDraft))
+        #expect(FileManager.default.fileExists(atPath: output.path))
+        // Frames 20–29 had no picture on item a's lane. Nothing changes over them, so the composition asks for one
+        // picture (frame 20) and holds it for the whole gap.
+        #expect(receipt.skippedFrames == 1)
+        #expect(copy.renderFailures.first == nil)
+        let warning = try #require(receipt.warnings.first)
+        #expect(warning.contains("frame 20"), "\(warning)")
+        #expect(warning.contains("item a on track v1"), "\(warning)")
+        // The whole timeline was written: 40 frames at 30 fps.
+        #expect(abs(receipt.duration - 40.0 / 30) < 0.005)
+        let track = try #require(try await AVURLAsset(url: output).loadTracks(withMediaType: .video).first)
+        let count = try await track.load(.timeRange).duration.seconds * 30
+        #expect(abs(count - 40) < 1, "\(count)")
+    }
+
+    @Test("Skipped frames count once per timeline frame and stop at the tolerance")
+    func skipTolerance() {
+        let failures = RenderFailures(tolerance: 2)
+        let error = { (frame: Int) in RenderFrameError(frame: frame, reason: "source frame missing") }
+        #expect(failures.skip(error(5)))
+        #expect(failures.skip(error(5)))
+        #expect(failures.skip(error(6)))
+        #expect(!failures.skip(error(7)))
+        #expect(failures.skippedCount == 2)
+        #expect(failures.skipped.map(\.frame) == [5, 6])
+    }
+
+    /// Item a (frames 0–20) and b (30–40) on one track, with item a's layer also asked for in the gap, where its
+    /// lane is empty: frames 20–29 never arrive.
+    private static func brokenLane(tolerance: Int) async throws -> (URL, CompositionSnapshot) {
+        let (directory, base) = try await fixture()
+        let project = try base.applying(
+            .insert(track: "v1", item: Item(id: "b", media: "m", at: 30, duration: 10))).project
+        let snapshot = try await CompositionBuilder().build(project, root: directory)
+        let instructions = snapshot.videoComposition.instructions.compactMap { $0 as? FrameInstruction }
+        let first = try #require(instructions.first?.layers.first)
+        let broken = AVMutableVideoComposition()
+        broken.customVideoCompositorClass = BashCutCompositor.self
+        broken.renderSize = snapshot.videoComposition.renderSize
+        broken.frameDuration = snapshot.videoComposition.frameDuration
+        let failures = RenderFailures(tolerance: tolerance)
+        broken.instructions = instructions.map {
+            FrameInstruction(range: $0.timeRange, layers: $0.layers.isEmpty ? [first] : $0.layers, failures: failures, fps: 30)
+        }
+        return (directory, CompositionSnapshot(
+            composition: snapshot.composition, videoComposition: broken, audioMix: snapshot.audioMix,
+            renderFailures: failures))
     }
 
     private static func fixture() async throws -> (URL, Project) {
