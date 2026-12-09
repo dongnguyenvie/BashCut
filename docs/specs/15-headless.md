@@ -1,9 +1,10 @@
 # 15 — Headless BashCut (#753)
 
 **Status: In progress (designed 2026-12-09; owner decisions recorded 2026-12-09, §9).** Phases H0–H3 below are
-#755–#758. H0 (offline reads, #755) has landed; H1–H3 are not built yet. [Implementation
-status](../status/implementation.md) and the [automation guide](../guides/automation.md) describe what exists. The
-`"openIn": "app"` field (§3.2) waits for the H1 lock file.
+#755–#758. H0 (offline reads, #755) has landed; H1 (#756) is landing in steps: the session, lock, `bashcut-headless
+run`, `--offline` forwarding, `"openIn": "app"` and the core reads exist; the remaining reads, review, jobs and export
+are next. H2–H3 are not built yet. [Implementation status](../status/implementation.md) and the [automation
+guide](../guides/automation.md) describe what exists.
 
 ## 1. Problem
 

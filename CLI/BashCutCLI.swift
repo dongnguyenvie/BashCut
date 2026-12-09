@@ -85,8 +85,17 @@ import Foundation
         do {
             invocation = try CommandLineParser.parse(words)
             DebugLog.write(.cli, "offline call \(invocation.spec.name)")
-            result = try OfflineReads.run(
-                invocation.spec.name, params: invocation.params, file: OfflineReads.projectFile(option: projectOption))
+            let file = try OfflineReads.projectFile(option: projectOption)
+            switch OfflineReads.route(invocation.spec.name, params: invocation.params) {
+            case .local:
+                result = try OfflineReads.run(invocation.spec.name, params: invocation.params, file: file)
+            case .headless:
+                throw ExitCode(try forwardToHeadless(invocation, file: file))
+            case .app:
+                throw CommandRegistry.hostUnsupported(invocation.spec.name)
+            }
+        } catch let code as ExitCode {
+            throw code
         } catch {
             DebugLog.error(.cli, "offline command failed", error: error)
             throw report(RPCFailure.from(error, fallbackCode: -32602))
@@ -146,6 +155,27 @@ import Foundation
         } catch {
             throw fail(error.localizedDescription)
         }
+    }
+
+    /// Runs a session command in a one-shot `bashcut-headless run` next to this executable (spec 15 §3.2), which
+    /// prints the result itself, and returns its exit status.
+    private func forwardToHeadless(_ invocation: CommandLineParser.Invocation, file: URL) throws -> Int32 {
+        let me = (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])).resolvingSymlinksInPath()
+        let tool = me.deletingLastPathComponent().appendingPathComponent("bashcut-headless")
+        guard FileManager.default.isExecutableFile(atPath: tool.path) else {
+            throw RPCFailure(-32000, "\(invocation.spec.name) needs bashcut-headless next to \(me.path), or the running app")
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let params = String(bytes: try encoder.encode(JSONValue.object(invocation.params)), encoding: .utf8) ?? "{}"
+        let process = Process()
+        process.executableURL = tool
+        process.arguments = [
+            "run", "--project", file.path, "--format", invocation.format, invocation.spec.name, params,
+        ]
+        try process.run()
+        process.waitUntilExit()
+        return process.terminationStatus
     }
 
     /// The `Contents/Resources` folders of the app this tool ships in, then of an installed app.

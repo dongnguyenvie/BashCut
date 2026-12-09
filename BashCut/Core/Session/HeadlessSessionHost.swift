@@ -49,6 +49,17 @@ import Foundation
         DebugLog.write(.automation, "headless: \(message)")
     }
 
+    public func contextFields() async -> [String: JSONValue] {
+        [
+            "playhead": .null, "selection": .null, "selectedItems": .array([]), "selectedTrack": .null,
+            "busy": .bool(false), "knowledge": .null, "scope": .null, "workflow": .null,
+            "agentPermissions": .object([
+                "edits": .bool(sessionSettings.agentsCanEdit),
+                "autoApprove": .bool(sessionSettings.agentActionsAutoApproved),
+            ]),
+        ]
+    }
+
     private func ensureAgentsCanEdit(_ author: Author) throws {
         guard author.isAgent, !sessionSettings.agentsCanEdit else { return }
         throw RPCFailure(-32001, "Agent edits are off in BashCut Settings; turn them on in the app")

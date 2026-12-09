@@ -263,7 +263,7 @@ public enum CommandHost: String, Sendable {
     }
 
     /// A command a headless host does not run: not retryable; the app runs it.
-    public static func hostUnsupported(_ method: String) -> RPCFailure {
+    public nonisolated static func hostUnsupported(_ method: String) -> RPCFailure {
         RPCFailure(
             -32000, "\(method) needs the BashCut app: open the project in BashCut and run it there",
             category: .hostUnsupported)

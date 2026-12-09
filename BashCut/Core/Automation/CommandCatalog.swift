@@ -400,7 +400,10 @@ extension CommandCatalog {
 extension CommandCatalog {
     /// Commands whose handlers live in the project session, so a headless host runs them too (spec 15 §2.3). A
     /// command joins this list in the same change that moves its handler out of the app.
-    public static let sessionCommands: Set<String> = []
+    public static let sessionCommands: Set<String> = [
+        "captions.export", "captions.find", "context.get", "media.list", "media.resolve-range", "media.transcript",
+        "project.get", "schema.get", "timeline.changes", "timeline.get", "transcript.words",
+    ]
 
     static func withHosts(_ spec: CommandSpec) -> CommandSpec {
         guard sessionCommands.contains(spec.name), spec.hosts != .any else { return spec }

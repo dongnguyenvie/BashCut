@@ -118,4 +118,7 @@ public struct ApprovalOutcome: Sendable {
     func approve(_ request: ApprovalRequest, action: @escaping @MainActor () throws -> Void) throws -> ApprovalOutcome
     /// The status bar in the app; the debug log headless.
     func notify(_ message: String)
+    /// `context.get` fields only the host knows: view state, busy editor, agent scope and permissions, knowledge and
+    /// workflow. A headless host reports the view fields as null.
+    func contextFields() async -> [String: JSONValue]
 }

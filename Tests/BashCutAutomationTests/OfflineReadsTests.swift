@@ -144,7 +144,15 @@ struct OfflineReadsTests {
         #expect(changes.object["edits"]?.array.isEmpty == true)
     }
 
-    @Test("Other commands and media.list --analysis fail clearly under --offline")
+    @Test("Session commands route to bashcut-headless, app-only commands to the app")
+    func routes() {
+        #expect(OfflineReads.route("timeline.get", params: [:]) == .local)
+        #expect(OfflineReads.route("context.get", params: [:]) == .headless)
+        #expect(OfflineReads.route("media.list", params: ["analysis": .bool(true)]) == .headless)
+        #expect(OfflineReads.route("timeline.apply", params: [:]) == .app)
+    }
+
+    @Test("Other commands and media.list --analysis are not saved-file reads")
     func unsupported() throws {
         let saved = try saved()
         defer { try? FileManager.default.removeItem(at: saved.root) }
@@ -153,13 +161,26 @@ struct OfflineReadsTests {
         ] {
             let failure = try #require(throws: RPCFailure.self) { try offline(method, params, saved) }
             #expect(failure.category == .unavailable)
-            #expect(failure.message.contains("needs the running BashCut app"))
+            #expect(failure.message.contains("is not a saved-file read"))
         }
         let missing = saved.root.appendingPathComponent("gone.bashcut.json")
         let failure = try #require(throws: RPCFailure.self) {
             try OfflineReads.run("project.get", params: [:], file: missing, workspace: nil)
         }
         #expect(failure.category == .invalidArguments)
+    }
+
+    @Test("A project open in the app reads with openIn app")
+    func openInApp() throws {
+        let saved = try saved()
+        defer { try? FileManager.default.removeItem(at: saved.root) }
+        #expect(try offline("project.get", [:], saved).object["openIn"] == nil)
+        let lock = try ProjectLocks.acquire(saved.file, holder: ProjectLockHolder(host: .app))
+        #expect(try offline("project.get", [:], saved).object["openIn"] == .string("app"))
+        lock.release()
+        let headless = try ProjectLocks.acquire(saved.file, holder: ProjectLockHolder(host: .headless))
+        defer { headless.release() }
+        #expect(try offline("project.get", [:], saved).object["openIn"] == nil)
     }
 
     @Test("Every offline method is a read command in the catalog")

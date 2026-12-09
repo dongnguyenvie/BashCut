@@ -63,6 +63,26 @@ targets:
         product: BashCutAutomation
       - package: MCPSwiftSDK
         product: MCP
+  BashCutHeadless:
+    type: tool
+    platform: macOS
+    sources: [Headless]
+    settings:
+      base:
+        PRODUCT_NAME: bashcut-headless
+        SKIP_INSTALL: YES
+        CODE_SIGN_ENTITLEMENTS: BashCut/Helper.entitlements
+    dependencies:
+      - package: BashCut
+        product: BashCutSession
+      - package: BashCut
+        product: BashCutAutomation
+      - package: BashCut
+        product: BashCutEngine
+      - package: BashCut
+        product: BashCutStorage
+      - package: BashCutCore
+        product: BashCutProject
   # Core plugin: the provider executable of Plugins/audio-analysis (bin/bashcut-audio-analysis, its plugin.json
   # entrypoint; each core plugin's executable has its own name, or an archive fails on two products named alike),
   # embedded in Contents/Resources/Plugins
@@ -157,6 +177,11 @@ targets:
         copy:
           destination: executables
       - target: BashCutMCP
+        embed: true
+        codeSign: true
+        copy:
+          destination: executables
+      - target: BashCutHeadless
         embed: true
         codeSign: true
         copy:
