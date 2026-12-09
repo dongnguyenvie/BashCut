@@ -1,21 +1,15 @@
 import BashCutAutomation
+import BashCutEditor
 import BashCutProject
 import Foundation
 
 /// Favorites (global, on this Mac) and Recent (per project) in the library panels, `library favorite`, and the
 /// `favorite` mark in `library list` and `library get`.
 extension ProjectDocument {
-    /// The item as `library list` returns it, with `favorite: true|false`.
-    static func favoriteJSON(_ item: LibraryItem, usage: LibraryUsage?, favorites: Set<String>) -> JSONValue {
-        guard case .object(var result) = item.json(usage: usage) else { return .null }
-        result["favorite"] = .bool(favorites.contains(item.reference))
-        return .object(result)
-    }
-
     /// `library favorite <id> [--off]`.
     func setLibraryFavoriteCommand(_ arguments: CommandArguments) async throws -> JSONValue {
         let catalog = libraryCatalog
-        let item = try catalog.item(try arguments.string("id"), scope: Self.scope(arguments))
+        let item = try catalog.item(try arguments.string("id"), scope: LibraryEdit.scope(arguments))
         let on = !arguments.bool("off")
         try await LibraryWorker.shared.run { try catalog.setFavorite(item, on) }
         libraryRevision += 1

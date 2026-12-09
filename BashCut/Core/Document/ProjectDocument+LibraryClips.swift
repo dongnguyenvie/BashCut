@@ -1,5 +1,6 @@
 import AVFoundation
 import BashCutAutomation
+import BashCutEditor
 import BashCutProject
 import BashCutServices
 import Foundation
@@ -70,8 +71,8 @@ extension ProjectDocument {
         } catch {
             throw RPCFailure(-32602, "\(item.reference)'s file is not a movie or image BashCut can read")
         }
-        imported.fields.merge(Self.libraryRights(item)) { _, rights in rights }
-        imported.fields.merge(Self.libraryLabel(item)) { _, label in label }
+        imported.fields.merge(LibraryEdit.rights(item)) { _, rights in rights }
+        imported.fields.merge(LibraryEdit.label(item)) { _, label in label }
         return (project.existingMedia(like: imported) ?? imported, kind)
     }
 

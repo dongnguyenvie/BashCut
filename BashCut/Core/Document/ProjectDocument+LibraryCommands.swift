@@ -1,4 +1,5 @@
 import BashCutAutomation
+import BashCutEditor
 import BashCutProject
 import Foundation
 
@@ -10,25 +11,14 @@ extension ProjectDocument {
     func listLibraryCommand(_ arguments: CommandArguments) throws -> JSONValue {
         let catalog = libraryCatalog
         let usage = try catalog.usage()
-        let favorites = Set(try catalog.favorites())
-        var items = try catalog.items(matching: Self.filter(arguments))
-        if arguments.bool("favorites") { items = items.filter { favorites.contains($0.reference) } }
-        if arguments.bool("recent") {
-            let order = try catalog.recent()
-            items = items.filter { order.contains($0.reference) }.sorted {
-                (order.firstIndex(of: $0.reference) ?? 0) < (order.firstIndex(of: $1.reference) ?? 0)
-            }
-        }
-        let json = { (item: LibraryItem) in Self.favoriteJSON(item, usage: usage[item.reference], favorites: favorites) }
-        let offset = arguments.optionalInt("offset"), limit = arguments.optionalInt("limit")
-        guard offset != nil || limit != nil else { return .array(items.map(json)) }
-        let page = LibraryPage(total: items.count, offset: offset ?? 0, limit: limit)
-        return page.json(items: items[page.range].map(json))
+        return LibraryEdit.list(
+            try catalog.items(matching: LibraryEdit.filter(arguments)), arguments: arguments, usage: usage,
+            favorites: Set(try catalog.favorites()), recent: arguments.bool("recent") ? try catalog.recent() : [])
     }
 
     func saveSelectionCommand(_ arguments: CommandArguments, author: Author) async throws -> JSONValue {
         let kind = LibraryKind(rawValue: try arguments.string("kind")) ?? .look
-        var changes = Self.itemChanges(arguments)
+        var changes = LibraryEdit.itemChanges(arguments)
         let selection = try selectionParams(
             kind, itemID: arguments.optionalString("item"), mediaID: arguments.optionalString("media"))
         changes["params"] = .object(selection.params)
@@ -52,23 +42,17 @@ extension ProjectDocument {
     func updateLibraryItemCommand(_ arguments: CommandArguments, author: Author) async throws -> JSONValue {
         let catalog = libraryCatalog
         let item = try catalog.item(
-            try arguments.string("id"), scope: arguments.optionalString("scope").flatMap(LibraryScope.init(rawValue:)))
-        var changes = Self.itemChanges(arguments)
-        let file = Self.url(arguments, "file")
-        let preview = Self.url(arguments, "preview")
+            try arguments.string("id"), scope: LibraryEdit.scope(arguments))
+        var changes = LibraryEdit.itemChanges(arguments)
+        let file = LibraryEdit.url(arguments, "file")
+        let preview = LibraryEdit.url(arguments, "preview")
         // A new file is measured like library add, and values measured from the old one are dropped.
         var remeasured: [String: JSONValue] = [:]
         if let file {
             let fresh = item.paramsForNewFile(given: changes["params"]?.object)
             if let measured = try await measuredItemParams(item.kind ?? .sticker, fresh.params, file: file) {
                 changes["params"] = .object(measured)
-                remeasured["measured"] = .array(
-                    LibraryItem.fileMeasuredKeys(item.kind).filter { measured[$0] != nil }.map(JSONValue.string))
-                let cleared = fresh.dropped.filter { measured[$0] == nil }
-                if !cleared.isEmpty {
-                    remeasured["cleared"] = .array(cleared.map(JSONValue.string))
-                    if item.kind == .audio { remeasured["note"] = .string("Run library analyze to measure the new file") }
-                }
+                remeasured = LibraryEdit.remeasured(item.kind, measured: measured, dropped: fresh.dropped)
             }
         }
         let finalChanges = changes
@@ -76,31 +60,24 @@ extension ProjectDocument {
             let scope = arguments.optionalString("into").flatMap(LibraryScope.init(rawValue:)) ?? .project
             _ = try catalog.store(scope)
             let createdBy = LibraryItem.creator(author: author)
-            return try await libraryChange(
+            let saved = try await libraryChange(
                 "library.update", scope: scope, author: author, arguments: ["id": item.reference, "as": newID]
             ) {
                 try catalog.copy(
                     item, as: newID, into: scope, changes: finalChanges, createdBy: createdBy, file: file, preview: preview
                 ).json()
-            }.merged(remeasured)
+            }
+            return LibraryEdit.merged(saved, remeasured)
         }
         guard item.scope.isWritable else {
             throw RPCFailure(-32602, "\(item.reference) is read-only; pass --as <new-id> to save an improved copy")
         }
         let store = try catalog.store(item.scope)
-        return try await libraryChange(
+        let saved = try await libraryChange(
             "library.update", scope: item.scope, author: author, arguments: ["id": item.reference]
         ) {
             try store.update(item.id, changes: finalChanges, file: file, preview: preview).json()
-        }.merged(remeasured)
-    }
-}
-
-private extension JSONValue {
-    /// An object result with `extra` keys added; an approval or another shape stays as it is.
-    func merged(_ extra: [String: JSONValue]) -> JSONValue {
-        guard !extra.isEmpty, case .object(var fields) = self, fields["approval"] == nil else { return self }
-        fields.merge(extra) { $1 }
-        return .object(fields)
+        }
+        return LibraryEdit.merged(saved, remeasured)
     }
 }

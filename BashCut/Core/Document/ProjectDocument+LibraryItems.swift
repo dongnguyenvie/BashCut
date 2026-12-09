@@ -1,4 +1,5 @@
 import BashCutAutomation
+import BashCutEditor
 import BashCutProject
 import Foundation
 
@@ -192,7 +193,7 @@ extension ProjectDocument {
         _ method: String, scope: LibraryScope, author: Author, arguments: [String: String],
         action: @escaping @Sendable () throws -> JSONValue
     ) async throws -> JSONValue {
-        guard scope == .user, author != .user else { return try await runLibraryChange(action) }
+        guard LibraryEdit.needsApproval(scope: scope, author: author) else { return try await runLibraryChange(action) }
         let call = ApprovalCall()
         let request = try queuePrivilegedApproval(method: method, author: author, arguments: arguments) { [weak self] in
             // Auto-approved, the change runs below. Approved later, it starts here; errors show like other actions'.
@@ -221,7 +222,7 @@ extension ProjectDocument {
         file: URL? = nil, preview: URL? = nil, author: Author, method: String = "library.add", plugin: String? = nil
     ) async throws -> JSONValue {
         let catalog = libraryCatalog
-        let slug = Self.libraryID(from: name)
+        let slug = LibraryEdit.id(from: name)
         let id = id ?? (slug.isEmpty ? "\(kind.rawValue)-\(UUID().uuidString.prefix(8).lowercased())" : slug)
         var item = LibraryItem(id: id, kind: kind, name: name)
         for (key, value) in changes { item[key] = value == .null ? nil : value }
@@ -316,46 +317,6 @@ extension ProjectDocument {
         return (params, try MediaPathResolver.resolve(sound.path, projectRoot: root, workspaceRoot: settings.workspace))
     }
 
-    static func filter(_ arguments: CommandArguments) -> LibraryCatalog.Filter {
-        var kinds = arguments.optionalString("kind").flatMap(LibraryKind.init(rawValue:)).map { [$0] }
-        if let panel = arguments.optionalString("panel") {
-            let inPanel = LibraryKind.kinds(inPanel: panel)
-            kinds = kinds.map { $0.filter(inPanel.contains) } ?? inPanel
-        }
-        return LibraryCatalog.Filter(
-            kinds: kinds, tag: arguments.optionalString("tag"),
-            scope: arguments.optionalString("scope").flatMap(LibraryScope.init(rawValue:)),
-            creator: arguments.optionalString("createdBy"), pack: arguments.optionalString("pack"),
-            query: arguments.optionalString("query"))
-    }
-
-    /// The item fields `library add` and `library update` take, as changes.
-    static func itemChanges(_ arguments: CommandArguments) -> [String: JSONValue] {
-        var changes: [String: JSONValue] = [:]
-        if let name = arguments.optionalString("name") { changes["name"] = .string(name) }
-        if let tags = arguments.optionalString("tags") {
-            let list = tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
-            changes["tags"] = .array(list.map(JSONValue.string))
-        }
-        for key in ["pack", "source"] { if let value = arguments.optionalString(key) { changes[key] = .string(value) } }
-        // Free text, or a JSON object with an open id (P2-H8).
-        if let license = arguments.optionalString("license") { changes["license"] = LicenseTerms.argument(license) }
-        if let params = arguments["params"] { changes["params"] = params }
-        if let profile = arguments["profile"]?.string { changes["profile"] = profile.isEmpty ? .null : .string(profile) }
-        return changes
-    }
-
-    static func url(_ arguments: CommandArguments, _ key: String) -> URL? {
-        arguments.optionalString(key).map { URL(fileURLWithPath: $0).standardizedFileURL }
-    }
-
-    /// An item ID from a display name: ASCII lowercase letters and digits joined by hyphens.
-    static func libraryID(from name: String) -> String {
-        let folded = name.searchFolded
-        let words = folded.split { !($0.isASCII && ($0.isLetter || $0.isNumber)) }
-        return String(words.joined(separator: "-").prefix(64)).trimmingCharacters(in: CharacterSet(charactersIn: "-"))
-    }
-
     func registerLibraryCommands() {
         registerLibraryReadCommands()
         registerLibraryChangeCommands()
@@ -369,7 +330,7 @@ extension ProjectDocument {
         handle("library.list") { document, arguments, _ in try document.listLibraryCommand(arguments) }
         handle("library.get") { document, arguments, _ in
             let catalog = document.libraryCatalog
-            let item = try catalog.item(try arguments.string("id"), scope: Self.scope(arguments))
+            let item = try catalog.item(try arguments.string("id"), scope: LibraryEdit.scope(arguments))
             guard case .object(var result) = item.json(usage: try catalog.usage()[item.reference], includeHistory: true)
             else { return .null }
             result["favorite"] = .bool(try catalog.favorites().contains(item.reference))
@@ -379,7 +340,7 @@ extension ProjectDocument {
         handle("library.favorite") { document, arguments, _ in try await document.setLibraryFavoriteCommand(arguments) }
         handle("library.stats") { document, arguments, _ in
             let catalog = document.libraryCatalog
-            let kinds = Self.filter(arguments).kinds
+            let kinds = LibraryEdit.filter(arguments).kinds
             return try await LibraryWorker.shared.run { try catalog.stats(kinds: kinds) }
         }
     }
@@ -388,10 +349,10 @@ extension ProjectDocument {
         handleAuthored("library.add") { document, arguments, author in
             if let reference = arguments.optionalString("fromResult") {
                 return try await document.saveLibraryCandidate(
-                    reference, arguments: arguments, changes: Self.itemChanges(arguments), author: author)
+                    reference, arguments: arguments, changes: LibraryEdit.itemChanges(arguments), author: author)
             }
             let kind = LibraryKind(rawValue: try arguments.string("kind")) ?? .sticker
-            var changes = Self.itemChanges(arguments)
+            var changes = LibraryEdit.itemChanges(arguments)
             let source = arguments.optionalString("source").flatMap { $0.hasPrefix("http") ? $0 : nil }
             if let provenance = Provenance.from(
                 origin: arguments.optionalString("origin"), sourceUrl: source, author: arguments.optionalString("author"))
@@ -401,14 +362,14 @@ extension ProjectDocument {
             return try await document.addLibraryItem(
                 kind: kind, name: try arguments.string("name"), id: arguments.optionalString("id"),
                 scope: LibraryScope(rawValue: try arguments.string("scope")) ?? .project,
-                changes: changes, file: Self.url(arguments, "file"),
-                preview: Self.url(arguments, "preview"), author: author)
+                changes: changes, file: LibraryEdit.url(arguments, "file"),
+                preview: LibraryEdit.url(arguments, "preview"), author: author)
         }
         handleAuthored("library.save-selection") { document, arguments, author in
             try await document.saveSelectionCommand(arguments, author: author)
         }
         handleAuthored("library.move") { document, arguments, author in
-            let item = try document.libraryCatalog.item(try arguments.string("id"), scope: Self.scope(arguments))
+            let item = try document.libraryCatalog.item(try arguments.string("id"), scope: LibraryEdit.scope(arguments))
             let scope = LibraryScope(rawValue: try arguments.string("to")) ?? .project
             return try await document.moveLibraryItem(item, to: scope, author: author)
         }
@@ -416,14 +377,14 @@ extension ProjectDocument {
             try await document.updateLibraryItemCommand(arguments, author: author)
         }
         handleAuthored("library.remove") { document, arguments, author in
-            let item = try document.libraryCatalog.item(try arguments.string("id"), scope: Self.scope(arguments))
+            let item = try document.libraryCatalog.item(try arguments.string("id"), scope: LibraryEdit.scope(arguments))
             return try await document.removeLibraryItem(item, author: author)
         }
     }
 
     private func registerLibraryUseCommands() {
         handleAuthored("library.apply") { document, arguments, author in
-            let item = try document.libraryCatalog.item(try arguments.string("id"), scope: Self.scope(arguments))
+            let item = try document.libraryCatalog.item(try arguments.string("id"), scope: LibraryEdit.scope(arguments))
             if item.kind == .brand { return try document.applyBrand(item, arguments: arguments, author: author) }
             guard let target = arguments.optionalString("item") ?? document.selectedID else {
                 throw RPCFailure(-32602, "Select an item or pass --item")
@@ -439,7 +400,7 @@ extension ProjectDocument {
             return .object(["rev": .integer(revision), "item": .string(target), "library": .string(item.reference)])
         }
         handleAuthored("library.place") { document, arguments, author in
-            let item = try document.libraryCatalog.item(try arguments.string("id"), scope: Self.scope(arguments))
+            let item = try document.libraryCatalog.item(try arguments.string("id"), scope: LibraryEdit.scope(arguments))
             let position: StickerPosition?
             do {
                 position = try arguments.optionalString("position").map { try StickerPosition(text: $0, label: "position") }
@@ -472,7 +433,7 @@ extension ProjectDocument {
         handleAuthored("library.export-pack") { document, arguments, _ in
             let catalog = document.libraryCatalog
             let output = URL(fileURLWithPath: try arguments.string("output")).standardizedFileURL
-            let filter = Self.filter(arguments)
+            let filter = LibraryEdit.filter(arguments)
             guard filter.pack != nil || filter.kinds != nil || filter.scope != nil else {
                 throw RPCFailure(-32602, "Choose what to export with --pack, --kind or --scope")
             }
@@ -482,15 +443,7 @@ extension ProjectDocument {
                 try LibraryPack.export(items, name: name, catalog: catalog, to: output)
                 return items
             }
-            return .object([
-                "output": .string(output.path), "name": .string(name), "items": .array(items.map { .string($0.reference) }),
-                // Exported without knowing the licence allows it (P2-H8): no licence, or custom terms.
-                "unknownLicenses": .array(LibraryPack.unknownLicenses(items).map(JSONValue.string)),
-            ])
+            return LibraryEdit.exportResult(output: output, name: name, items: items)
         }
-    }
-
-    static func scope(_ arguments: CommandArguments) -> LibraryScope? {
-        arguments.optionalString("scope").flatMap(LibraryScope.init(rawValue:))
     }
 }

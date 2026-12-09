@@ -1,5 +1,6 @@
 import AVFoundation
 import BashCutAutomation
+import BashCutEditor
 import BashCutEngine
 import BashCutProject
 import BashCutServices
@@ -118,8 +119,8 @@ extension ProjectDocument {
             }
         }
         imported.media[TransitionPreset.soundLibraryField] = .string(item.reference)
-        imported.media.fields.merge(Self.libraryRights(item)) { _, rights in rights }
-        imported.media.fields.merge(Self.libraryLabel(item)) { _, label in label }
+        imported.media.fields.merge(LibraryEdit.rights(item)) { _, rights in rights }
+        imported.media.fields.merge(LibraryEdit.label(item)) { _, label in label }
         return (project.existingMedia(like: imported.media) ?? imported.media, frames)
     }
 

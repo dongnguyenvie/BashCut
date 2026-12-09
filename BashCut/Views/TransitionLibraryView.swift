@@ -1,3 +1,4 @@
+import BashCutEditor
 import BashCutEngine
 import BashCutProject
 import BashCutServices
@@ -206,11 +207,11 @@ struct TransitionPresetFields: View {
         }
         Picker("Sound", selection: Binding(get: { preset.sfx ?? "" }, set: { preset.sfx = $0.isEmpty ? nil : $0 })) {
             Text("None").tag("")
-            if preset.sfx == ProjectDocument.ownTransitionSound {
-                Text("Its own sound").tag(ProjectDocument.ownTransitionSound)
+            if preset.sfx == LibraryEdit.ownTransitionSound {
+                Text("Its own sound").tag(LibraryEdit.ownTransitionSound)
             }
             ForEach(sounds, id: \.reference) { LibraryView.title($0).tag($0.reference) }
-            if let sfx = preset.sfx, sfx != ProjectDocument.ownTransitionSound, !sounds.contains(where: { $0.reference == sfx }) {
+            if let sfx = preset.sfx, sfx != LibraryEdit.ownTransitionSound, !sounds.contains(where: { $0.reference == sfx }) {
                 Text(verbatim: sfx).tag(sfx)
             }
         }
