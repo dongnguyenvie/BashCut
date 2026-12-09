@@ -1,6 +1,6 @@
 # 15 — Headless BashCut (#753)
 
-**Status: Planned (design only, 2026-12-09).** Phases H0–H3 below are filed as their own issues. Nothing here is
+**Status: Planned (design only, 2026-12-09).** Phases H0–H3 below are #755–#758. Nothing here is
 built yet; [implementation status](../status/implementation.md) and the [automation guide](../guides/automation.md)
 stay correct until a phase lands.
 
@@ -239,10 +239,10 @@ Sizes: S ≈ a day, M ≈ a few days, L ≈ a week or more, including tests.
 
 | Phase | Scope | Size | Depends on |
 |---|---|---|---|
-| **H0** Read-only offline CLI | `bashcut --offline` for the pure read subset (§3.2), shared static read functions used by app and CLI, `"source": "saved-file"` | S | — |
-| **H1** `ProjectSession` + read/export handlers | `ProjectSession`, `SessionHost`, `CommandSpec.hosts`, registry checks, `host_unsupported`; project lock in storage, app and host; `bashcut-headless run`; read, review, jobs and export handlers moved; export policy (§5); `bashcut --offline` forwards to the host | L | H0 |
-| **H2** `bashcut-mcp --headless` | `bashcut-headless serve`, the MCP bridge spawning it, shutdown on stdin close or parent death; edit handlers and capability handlers (plugin service in the host) moved | M | H1 |
-| **H3** Headless batch | `HeadlessBatchHost`, `bashcut-headless batch run`, `bashcut --offline batch …`, separate run store, `project.create` one-shot | M | H2 |
+| **H0** Read-only offline CLI (#755) | `bashcut --offline` for the pure read subset (§3.2), shared static read functions used by app and CLI, `"source": "saved-file"` | S | — |
+| **H1** `ProjectSession` + read/export handlers (#756) | `ProjectSession`, `SessionHost`, `CommandSpec.hosts`, registry checks, `host_unsupported`; project lock in storage, app and host; `bashcut-headless run`; read, review, jobs and export handlers moved; export policy (§5); `bashcut --offline` forwards to the host | L | H0 |
+| **H2** `bashcut-mcp --headless` (#757) | `bashcut-headless serve`, the MCP bridge spawning it, shutdown on stdin close or parent death; edit handlers and capability handlers (plugin service in the host) moved | M | H1 |
+| **H3** Headless batch (#758) | `HeadlessBatchHost`, `bashcut-headless batch run`, `bashcut --offline batch …`, separate run store, `project.create` one-shot | M | H2 |
 
 ### 7.1 Handler migration order
 
