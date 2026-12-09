@@ -1,0 +1,1 @@
+- **Command reference lists local CLI subcommands**: `bashcut agent init` and its flags are in docs/reference/commands.md, and a test keeps them in sync.

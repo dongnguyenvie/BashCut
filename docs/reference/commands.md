@@ -2548,3 +2548,19 @@ Copy a .ttf, .otf or .ttc font into the project's fonts folder and use it for th
 
 - Mode: edit · Runs: immediately · MCP: `bashcut_fonts_import`
 - `path`: string, required, path. Font file
+
+## Local commands
+
+These run inside the `bashcut` tool itself: no running app, no socket, no MCP tool.
+
+### `bashcut agent init [--claude] [--codex] [--copy] [--check] [--kit PATH] [DIR]`
+
+Set a folder up for coding agents (instructions file, skills, MCP config) from the agent kit, without the app. DIR defaults to the current folder.
+
+- Mode: local · Runs: immediately, no app needed
+- `--claude`: set up Claude Code only (neither agent flag means both)
+- `--codex`: set up Codex only
+- `--copy`: copy the kit's skills into the folder instead of referencing the installed kit
+- `--check`: only report whether the folder is set up and current; change nothing
+- `--kit PATH`: use the agent kit in this folder instead of the one shipped with the app
+- `DIR`: the folder to set up
