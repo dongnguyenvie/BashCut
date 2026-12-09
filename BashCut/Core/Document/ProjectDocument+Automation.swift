@@ -358,10 +358,7 @@ extension ProjectDocument {
                 try FileManager.default.copyItem(at: capture.url, to: url)
                 path = url.path
             }
-            return .object([
-                "path": .string(path), "frame": .integer(capture.frame),
-                "width": .integer(capture.width), "height": .integer(capture.height),
-            ])
+            return capture.json(path: path)
         }
     }
 

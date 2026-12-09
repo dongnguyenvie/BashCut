@@ -78,6 +78,8 @@ public actor Exporter {
             releasedByTransfer = true
             throw error
         }
+        // A layer missing up to the end of a span where nothing moved was held there: it counts only now.
+        if !audioOnly, let exceeded = snapshot.renderFailures.finish() { throw exceeded }
         writer.endSession(atSourceTime: snapshot.composition.duration)
         await writer.finishWriting()
         guard writer.status == .completed else {
@@ -88,12 +90,10 @@ public actor Exporter {
         try destination.publish()
         completed = true
         progress(1)
-        let skipped = snapshot.renderFailures.skipped
         return ExportReceipt(
             url: url, duration: snapshot.composition.duration.seconds,
             bytes: (attributes[.size] as? NSNumber)?.int64Value ?? 0,
-            skippedFrames: snapshot.renderFailures.skippedCount,
-            warnings: skipped.map { "Layer skipped, export continued. " + ($0.errorDescription ?? "Frame \($0.frame)") })
+            skippedFrames: snapshot.renderFailures.skippedCount, warnings: snapshot.renderFailures.warnings)
     }
     private static let measurementPCM: [String: any Sendable] = [
         AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2,

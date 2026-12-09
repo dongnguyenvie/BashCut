@@ -82,7 +82,8 @@ extension ProjectDocument {
                     request.output.path, "\(preset.rawValue) export finished",
                     normalizeAudio ? "loudness measured and normalized" : "loudness not measured (no normalize-audio)",
                 ], author: author)
-                exports.post(ExportNotice(.finished, name: name, author: author))
+                exports.post(ExportNotice(
+                    .finished, name: name, author: author, skippedFrames: outcome.receipt.skippedFrames))
             case .failure(let error) where JobCenter.isCancellation(error):
                 message = String(localized: "Export cancelled")
                 exports.post(ExportNotice(.cancelled, name: name, author: author))
@@ -128,7 +129,7 @@ extension ProjectDocument {
                 "output": .string(outcome.receipt.url.path), "preset": .string(request.preset.rawValue),
                 "rev": .integer(request.source.revision),
             ])
-            message = String(localized: "Export complete")
+            message = Self.exportCompleteMessage(outcome.receipt)
             if !exports.isRunning, opensReport(author) { ui.showExportReport = true }
             return
         }
@@ -144,9 +145,15 @@ extension ProjectDocument {
             "output": .string(outcome.receipt.url.path), "preset": .string(request.preset.rawValue),
             "rev": .integer(request.source.revision),
         ])
-        message = String(localized: "Export complete")
+        message = Self.exportCompleteMessage(outcome.receipt)
         // Keep the report for later when more exports are waiting.
         if !exports.isRunning, opensReport(author) { ui.showExportReport = true }
+    }
+
+    /// "Export complete", and how many frames lost a layer whose picture was missing when any did.
+    static func exportCompleteMessage(_ receipt: ExportReceipt) -> String {
+        guard receipt.skippedFrames > 0 else { return String(localized: "Export complete") }
+        return String(localized: "Export complete — \(receipt.skippedFrames) frames drawn without a layer")
     }
 
     /// Only the user's own export opens the report sheet. An agent's export shows the toast (its Report button opens

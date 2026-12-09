@@ -141,10 +141,12 @@ public struct ExportReceipt: Sendable, Equatable {
     public let url: URL
     public let duration: Double
     public let bytes: Int64
-    /// Timeline frames written without one of their layers (its source picture was missing), and the first of
-    /// them named; empty when every layer drew.
-    public var skippedFrames = 0
-    public var warnings: [String] = []
+    /// Timeline frames written without at least one of their layers (its source picture was missing); 0 when every
+    /// layer drew.
+    public let skippedFrames: Int
+    /// One line per lane and span drawn without its picture ("Frames 20–29: item a on track v1 drawn without its
+    /// picture (…)"); empty when every layer drew.
+    public let warnings: [String]
 
     public init(url: URL, duration: Double, bytes: Int64, skippedFrames: Int = 0, warnings: [String] = []) {
         self.url = url

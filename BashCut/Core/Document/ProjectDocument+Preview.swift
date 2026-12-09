@@ -10,6 +10,18 @@ extension ProjectDocument {
         let frame: Int
         let width: Int
         let height: Int
+        /// The layers drawn without their picture in this frame ("Frame 20: item a on track v1 drawn without its
+        /// picture (…)"): the preview draws on without a layer whose source has no frame there; empty when all drew.
+        var warnings: [String] = []
+
+        /// The `ui.frame` result, with the image at `path`; `warnings` only when a layer was left out.
+        func json(path: String) -> JSONValue {
+            var result: [String: JSONValue] = [
+                "path": .string(path), "frame": .integer(frame), "width": .integer(width), "height": .integer(height),
+            ]
+            if !warnings.isEmpty { result["warnings"] = .array(warnings.map(JSONValue.string)) }
+            return .object(result)
+        }
     }
 
     /// The viewer frame for agents (Ask's attach button and `ui frame`) as a bounded PNG in `.bashcut/cache/agent-context`.
@@ -51,6 +63,8 @@ extension ProjectDocument {
         try data.write(to: url, options: .atomic)
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
         MediaStills.prune(directory, keeping: 10)
-        return AgentFrame(url: url, frame: frame, width: image.width, height: image.height)
+        return AgentFrame(
+            url: url, frame: frame, width: image.width, height: image.height,
+            warnings: snapshot.renderFailures.skips(at: frame).map(\.description))
     }
 }

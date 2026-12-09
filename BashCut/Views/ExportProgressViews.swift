@@ -142,6 +142,9 @@ struct ExportToast: View {
             Text(reason).font(.caption).foregroundStyle(.secondary).lineLimit(2)
         case .queued:
             Text("Starts after the current export").font(.caption).foregroundStyle(.secondary)
+        case .finished where notice.skippedFrames > 0:
+            Label("\(notice.skippedFrames) frames drawn without a layer", systemImage: "exclamationmark.triangle.fill")
+                .font(.caption).foregroundStyle(.orange)
         default:
             if notice.author != .user {
                 Text(String(format: String(localized: "Started by %@"), notice.author.rawValue.capitalized))

@@ -88,24 +88,79 @@ public struct RenderFrameError: LocalizedError, Sendable, Equatable {
     }
 }
 
-/// The first frames a composition failed to render; shared by all of one build's instructions, read by the exporter
-/// and preview when AVFoundation reports only a generic failure.
+/// A video layer drawn without its picture over timeline frames `start..<end`: its source had no frame there.
+public struct SkippedLayer: Sendable, Equatable {
+    public var start: Int
+    public var end: Int
+    /// The item and media the layer shows, when known.
+    public var source: LayerSource?
+
+    public init(start: Int, end: Int, source: LayerSource? = nil) {
+        self.start = start
+        self.end = end
+        self.source = source
+    }
+
+    /// "Frames 20–29: item a on track v1 drawn without its picture (media m media/a.mov, source frame 26)".
+    public var description: String {
+        var text = end - start > 1 ? "Frames \(start)–\(end - 1): " : "Frame \(start): "
+        guard let source else { return text + "a layer drawn without its picture (source frame missing)" }
+        text += "item \(source.itemID) on track \(source.trackID)"
+        if !source.trackName.isEmpty, source.trackName != source.trackID { text += " \"\(source.trackName)\"" }
+        text += " drawn without its picture (media \(source.mediaID) \(source.mediaPath), "
+            + "source frame \(source.sourceFrame(at: start)))"
+        return text
+    }
+}
+
+/// One build's render log, shared by all of its instructions: the first frames the compositor failed to render
+/// (read by the exporter and frame grabs when AVFoundation reports only a generic failure), and the video layers it
+/// drew without their picture.
+///
+/// A cut a hair off the source's frame grid (a 0.01 s gap, a clip ending one frame past its last picture) leaves a
+/// lane without a picture for a frame or two; the compositor then draws the frame without that layer (the layers
+/// below, else black) instead of failing. What counts is missing timeline time, not compositor calls: where nothing
+/// changes (no tweening, no new source frame) AVFoundation composes one picture and holds it until its next call, so
+/// with `holdsSkips` a skip at frame F lasts until the next composed frame, at most to the instruction's end. More
+/// than `tolerance` such frames is a broken lane (a whole clip unreadable): the render fails naming the item, where
+/// skipping began and how many frames were already drawn without a layer.
 public final class RenderFailures: @unchecked Sendable {
-    /// Layer frames that may be missing before a render fails. A cut a hair off the source's frame grid (a 0.01 s
-    /// gap, a clip ending one frame past its last picture) leaves a lane without a picture for a frame or two; the
-    /// compositor draws that frame without the layer (the layers below, else black) instead of stopping the export.
-    /// More than this is a broken lane (a whole clip unreadable), which still fails naming the item.
+    /// Timeline frames an export may draw without one of their layers before it fails.
     public static let defaultTolerance = 12
+
+    /// A lane skipped from `start`; `end` is nil while the picture drawn there may still be held (export only).
+    private struct Entry {
+        var track: Int32
+        var start: Int
+        var end: Int?
+        /// The instruction's end: the furthest an open skip can be held.
+        var limit: Int
+        var source: LayerSource?
+
+        var layer: SkippedLayer { SkippedLayer(start: start, end: end ?? start + 1, source: source) }
+    }
 
     private let lock = NSLock()
     private var recorded: [RenderFrameError] = []
-    private var skippedFirst: [RenderFrameError] = []
-    private var skippedFrames: Set<Int> = []
+    private var entries: [Entry] = []
+    /// Indexes of `entries` still open (their picture may still be held); checked on every composed frame.
+    private var open: Set<Int> = []
+    /// Timeline frames drawn without at least one layer; two lanes missing on one frame count once.
+    private var missing = IndexSet()
     public let tolerance: Int
+    /// Whether a skipped picture is held until the next composed frame (an export reads its frames in order) instead
+    /// of counting only its own frame (preview and frame grabs jump around the timeline).
+    public let holdsSkips: Bool
 
-    public init(tolerance: Int = RenderFailures.defaultTolerance) {
+    public init(tolerance: Int = RenderFailures.defaultTolerance, holdsSkips: Bool = true) {
         self.tolerance = tolerance
+        self.holdsSkips = holdsSkips
     }
+
+    /// The log of a preview build: a missing layer picture never stops playback or a frame grab (the frame is drawn
+    /// without the layer every time, however many were skipped before), and each skip covers only the frame asked,
+    /// so `skips(at:)` tells a grab whether its own frame lost a layer.
+    public static func preview() -> RenderFailures { RenderFailures(tolerance: .max, holdsSkips: false) }
 
     func record(_ error: RenderFrameError) {
         lock.lock()
@@ -113,33 +168,107 @@ public final class RenderFailures: @unchecked Sendable {
         if recorded.count < 8 { recorded.append(error) }
     }
 
-    /// Notes a layer drawn without its source frame; false once more than `tolerance` timeline frames were skipped
-    /// (the frame must then fail). The same frame asked again (preview, a retried read) counts once.
-    func skip(_ error: RenderFrameError) -> Bool {
+    /// A composed frame at `frame` begins: open skips end here (their picture was held until now), at most at their
+    /// instruction's end. Returns the error to fail this frame with once more than `tolerance` frames were skipped.
+    func advance(to frame: Int) -> RenderFrameError? {
         lock.lock()
         defer { lock.unlock() }
-        let isNew = skippedFrames.insert(error.frame).inserted
-        guard skippedFrames.count <= tolerance else {
-            if isNew { skippedFrames.remove(error.frame) }
-            return false
+        guard !open.isEmpty else { return nil }
+        var closed: Entry?
+        for index in open.sorted() where entries[index].start != frame {
+            let start = entries[index].start
+            let end = start < frame ? max(start + 1, min(frame, entries[index].limit)) : start + 1
+            entries[index].end = end
+            missing.insert(integersIn: start..<end)
+            open.remove(index)
+            closed = entries[index]
         }
-        if isNew, skippedFirst.count < 8 { skippedFirst.append(error) }
-        return true
+        return closed.flatMap(exceeded)
     }
 
-    /// Pictures drawn without one of their layers, by timeline frame (a span where nothing moves is one picture).
+    /// Notes the layer on `track` drawn without its source frame at `error.frame`. Returns nil to go on drawing the
+    /// frame without it, else the error to fail the frame with (more than `tolerance` frames skipped). `holdTo` is
+    /// the instruction's end frame when the picture may be held there (no tweening); nil when every frame is composed.
+    func skip(_ error: RenderFrameError, track: Int32, holdTo limit: Int?) -> RenderFrameError? {
+        lock.lock()
+        defer { lock.unlock() }
+        let frame = error.frame
+        let held = holdsSkips ? limit.map { max($0, frame + 1) } : nil
+        let index: Int
+        if let known = entries.lastIndex(where: { $0.track == track && $0.start <= frame && frame < ($0.end ?? $0.start + 1) }) {
+            // Asked again (a retried read, a preview scrub): already noted.
+            index = known
+        } else if let previous = entries.lastIndex(where: { $0.track == track && $0.end == frame }),
+            entries[previous].source?.itemID == error.source?.itemID
+        {
+            // The lane's skip goes on: one entry, one warning.
+            entries[previous].end = held == nil ? frame + 1 : nil
+            entries[previous].limit = held ?? frame + 1
+            index = previous
+        } else {
+            entries.append(Entry(
+                track: track, start: frame, end: held == nil ? frame + 1 : nil, limit: held ?? frame + 1,
+                source: error.source))
+            index = entries.count - 1
+        }
+        if entries[index].end == nil { open.insert(index) }
+        missing.insert(frame)
+        return exceeded(entries[index])
+    }
+
+    /// The export read its last frame: open skips were held to their instruction's end. Returns (and records) the
+    /// error to fail the export with when that makes more than `tolerance` frames.
+    public func finish() -> RenderFrameError? {
+        lock.lock()
+        var closed: Entry?
+        for index in open.sorted() {
+            let start = entries[index].start, end = max(start + 1, entries[index].limit)
+            entries[index].end = end
+            missing.insert(integersIn: start..<end)
+            closed = entries[index]
+        }
+        open.removeAll()
+        let error = closed.flatMap(exceeded)
+        lock.unlock()
+        if let error { record(error) }
+        return error
+    }
+
+    /// The failure once more than `tolerance` frames are missing, naming `entry`'s item and where skipping began.
+    /// Called with the lock held.
+    private func exceeded(_ entry: Entry) -> RenderFrameError? {
+        let count = missing.count
+        guard count > tolerance else { return nil }
+        return RenderFrameError(
+            frame: entry.start,
+            reason: "source frame missing (\(count) frame\(count == 1 ? "" : "s") already drawn without a layer, "
+                + "first at frame \(missing.first ?? entry.start); an export allows \(tolerance))",
+            source: entry.source)
+    }
+
+    /// Timeline frames drawn without at least one of their layers (lanes missing on the same frame count once).
     public var skippedCount: Int {
         lock.lock()
         defer { lock.unlock() }
-        return skippedFrames.count
+        return missing.count
     }
 
-    /// The first skipped layer frames, with the item and media they belong to.
-    public var skipped: [RenderFrameError] {
+    /// Each lane drawn without its picture, by span, in the order met; a lane's consecutive frames are one entry. Not
+    /// capped: an export stops past `tolerance` frames, so it keeps at most that many entries per lane, and a preview
+    /// keeps one per missing (frame, lane) it was asked for.
+    public var skipped: [SkippedLayer] {
         lock.lock()
         defer { lock.unlock() }
-        return skippedFirst
+        return entries.map(\.layer)
     }
+
+    /// The layers drawn without their picture at timeline `frame`.
+    public func skips(at frame: Int) -> [SkippedLayer] {
+        skipped.filter { $0.start <= frame && frame < $0.end }
+    }
+
+    /// One line per skipped lane and span, for an export's warnings.
+    public var warnings: [String] { skipped.map(\.description) }
 
     public var first: RenderFrameError? {
         lock.lock()

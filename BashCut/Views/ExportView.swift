@@ -242,6 +242,19 @@ struct ExportReportView: View {
                     row("Normalization gain", Text(gain.formatted(.number.sign(strategy: .always()))) + Text(" dB"))
                 }
                 row("SRT", Text(report.includedSubRip ? "Included" : "Not included"))
+                if report.receipt.skippedFrames > 0 {
+                    row("Frames without a layer", Label(
+                        "\(report.receipt.skippedFrames) frames drawn without a layer",
+                        systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange))
+                }
+            }
+            if !report.receipt.warnings.isEmpty {
+                // A layer's source had no picture there (a cut a hair off its frame grid): what was left out, where.
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(report.receipt.warnings.enumerated()), id: \.offset) { _, warning in
+                        Text(verbatim: warning)
+                    }
+                }.font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             }
             if let comparison = report.comparison {
                 Divider()
