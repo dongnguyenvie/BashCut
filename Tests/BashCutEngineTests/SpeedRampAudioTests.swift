@@ -23,7 +23,7 @@ struct SpeedRampAudioTests {
         ])).project
         let built = try await CompositionBuilder().build(project, root: root)
         let track = try #require(built.composition.tracks(withMediaType: .audio).first)
-        let samples = try decode(built)
+        let samples = try await Self.decoded(built)
         #expect(track.segments.filter { !$0.isEmpty }.count == 1)
         #expect(samples.allSatisfy { $0.isFinite })
         #expect(abs(Double(samples.count) / 48_000 - project.fps.time(180).seconds) < 2 / 48_000.0)
@@ -72,7 +72,7 @@ struct SpeedRampAudioTests {
         ])).project
         let renderedItem = try #require(project.tracks.flatMap(\.items).first)
         let expected = renderedItem.timelineFrames(atSourceSeconds: silence - media.fps.time(30).seconds, fps: project.fps) / project.fps.value
-        let samples = try decode(try await CompositionBuilder().build(project, root: root))
+        let samples = try await Self.decoded(try await CompositionBuilder().build(project, root: root))
         var lastSound = 0.0
         for start in stride(from: 0, to: samples.count - 480, by: 480) {
             let window = samples[start..<(start + 480)]
@@ -94,7 +94,7 @@ struct SpeedRampAudioTests {
             .addMedia(media), .insert(track: "a3", item: Item(id: "a", media: "m", at: 0, duration: 180)),
             .setSpeedCurve(item: "a", curve: try #require(SpeedCurve.preset("hero")), keepDuration: true)
         ])).project
-        let samples = try decode(try await CompositionBuilder().build(project, root: root))
+        let samples = try await Self.decoded(try await CompositionBuilder().build(project, root: root))
         for start in [48_000, 120_000, 216_000] {
             let window = samples[start..<(start + 24_000)]
             let crossings = zip(window, window.dropFirst()).filter { $0 < 0 && $1 >= 0 }.count
@@ -117,7 +117,7 @@ struct SpeedRampAudioTests {
         let project = try Project(name: "Extreme").applying(.group(label: "Fixture", author: .user, ops: [
             .addMedia(media), .insert(track: "a3", item: item), .setSpeedCurve(item: "a", curve: curve, keepDuration: true)
         ])).project
-        let samples = try decode(try await CompositionBuilder().build(project, root: root))
+        let samples = try await Self.decoded(try await CompositionBuilder().build(project, root: root))
         #expect(abs(Double(samples.count) / 48_000 - project.fps.time(30).seconds) < 2 / 48_000.0)
         #expect(samples.allSatisfy { $0.isFinite && abs($0) < 0.3 })
         let window = samples[9_600..<38_400]
@@ -127,7 +127,12 @@ struct SpeedRampAudioTests {
         #expect(sqrt(window.reduce(0.0) { $0 + Double($1 * $1) } / Double(window.count)) > 0.08)
     }
 
-    private func decode(_ snapshot: CompositionSnapshot) throws -> [Float] {
+    /// Decodes on the blocking-read queue, off the cooperative pool (#737).
+    private static func decoded(_ snapshot: CompositionSnapshot) async throws -> [Float] {
+        try await TestFixtures.offPool { try decode(snapshot) }
+    }
+
+    private static func decode(_ snapshot: CompositionSnapshot) throws -> [Float] {
         let reader = try AVAssetReader(asset: snapshot.composition)
         let output = AVAssetReaderAudioMixOutput(audioTracks: snapshot.composition.tracks(withMediaType: .audio), audioSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 1,

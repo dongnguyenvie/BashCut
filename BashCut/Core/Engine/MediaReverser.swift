@@ -230,25 +230,30 @@ private final class AudioSource: @unchecked Sendable {
         let basic = description.flatMap { CMAudioFormatDescriptionGetStreamBasicDescription($0)?.pointee }
         sampleRate = basic.map { $0.mSampleRate > 0 ? $0.mSampleRate : 48_000 } ?? 48_000
         channels = max(1, min(2, Int(basic?.mChannelsPerFrame ?? 2)))
-        let reader = try AVAssetReader(asset: asset)
-        reader.timeRange = CMTimeRange(start: start, end: end)
-        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: channels,
-            AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false,
-            AVLinearPCMIsBigEndianKey: false,
-        ])
-        reader.add(output)
-        guard reader.startReading() else { throw ReverseError(reader.error?.localizedDescription ?? "Cannot read sound") }
-        var interleaved: [Float] = []
-        while let buffer = output.copyNextSampleBuffer() {
-            guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
-            let length = CMBlockBufferGetDataLength(block)
-            var chunk = [Float](repeating: 0, count: length / MemoryLayout<Float>.size)
-            chunk.withUnsafeMutableBytes { raw in
-                guard let base = raw.baseAddress else { return }
-                _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: base)
+        let (sampleRate, channels) = (sampleRate, channels)
+        let interleaved = try await BlockingIO.run { cancellation throws -> [Float] in
+            let reader = try AVAssetReader(asset: asset)
+            reader.timeRange = CMTimeRange(start: start, end: end)
+            let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+                AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: channels,
+                AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false,
+                AVLinearPCMIsBigEndianKey: false,
+            ])
+            reader.add(output)
+            guard reader.startReading() else { throw ReverseError(reader.error?.localizedDescription ?? "Cannot read sound") }
+            var interleaved: [Float] = []
+            while let buffer = output.copyNextSampleBuffer() {
+                guard let block = CMSampleBufferGetDataBuffer(buffer) else { continue }
+                let length = CMBlockBufferGetDataLength(block)
+                var chunk = [Float](repeating: 0, count: length / MemoryLayout<Float>.size)
+                chunk.withUnsafeMutableBytes { raw in
+                    guard let base = raw.baseAddress else { return }
+                    _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: base)
+                }
+                interleaved += chunk
+                try cancellation.check()
             }
-            interleaved += chunk
+            return interleaved
         }
         // Reverse whole frames so channels stay in place.
         let count = interleaved.count / channels

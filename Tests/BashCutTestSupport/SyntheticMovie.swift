@@ -37,7 +37,9 @@ public enum SyntheticMovie {
         guard writer.startWriting(), reader.startReading() else { throw writer.error ?? reader.error ?? failure("Cannot start") }
         writer.startSession(atSourceTime: .zero)
         do {
-            try await append(writer: writer, video: video, pixels: pixels, audio: audio, source: source)
+            // The feed blocks on the tone reader and waits for the writer, so it runs off the cooperative pool (#737).
+            let parts = WriterParts(writer: writer, video: video, pixels: pixels, audio: audio, source: source)
+            try await TestFixtures.offPool { try append(parts) }
             guard reader.status == .completed else { throw reader.error ?? failure("Incomplete audio") }
             writer.endSession(atSourceTime: duration)
             await writer.finishWriting()
@@ -52,13 +54,17 @@ public enum SyntheticMovie {
         }
     }
 
-    private static func append(writer: AVAssetWriter, video: AVAssetWriterInput,
-                               pixels: AVAssetWriterInputPixelBufferAdaptor, audio: AVAssetWriterInput,
-                               source: AVAssetReaderTrackOutput) async throws {
+    /// The writer and its inputs, used only by the feed on the blocking-read queue until it returns.
+    private struct WriterParts: @unchecked Sendable {
+        let writer: AVAssetWriter, video: AVAssetWriterInput, pixels: AVAssetWriterInputPixelBufferAdaptor
+        let audio: AVAssetWriterInput, source: AVAssetReaderTrackOutput
+    }
+
+    private static func append(_ parts: WriterParts) throws {
+        let (writer, video, pixels, audio, source) = (parts.writer, parts.video, parts.pixels, parts.audio, parts.source)
         var frame = 0, audioFinished = false
         let deadline = ContinuousClock.now + .seconds(30)
         while frame < 60 || !audioFinished {
-            try Task.checkCancellation()
             guard writer.status == .writing, ContinuousClock.now < deadline else {
                 throw writer.error ?? failure("Writer stalled")
             }
@@ -82,7 +88,7 @@ public enum SyntheticMovie {
                 advanced = true
             }
             // Only yield under backpressure. This short fixture never sleeps between ready samples.
-            if !advanced { try await Task.sleep(for: .milliseconds(1)) }
+            if !advanced { Thread.sleep(forTimeInterval: 0.001) }
         }
     }
 
