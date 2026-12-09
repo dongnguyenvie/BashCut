@@ -2606,6 +2606,18 @@
         "vi": { "stringUnit": { "state": "translated", "value": "Xuất OTIO…" } }
       }
     },
+    "Export FCPXML…": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Export FCPXML…" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xuất FCPXML…" } }
+      }
+    },
+    "FCPXML exported": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "FCPXML exported" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã xuất FCPXML" } }
+      }
+    },
     "OTIO exported": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "OTIO exported" } },

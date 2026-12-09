@@ -419,7 +419,8 @@ struct TimelineFormatsTests {
         #expect(TimelineFormats.exporter("otio")?.fileExtension == "otio")
         #expect(TimelineFormats.exporter("srt")?.fileExtension == "srt")
         #expect(TimelineFormats.importer("legacy-edl")?.fileExtensions == ["json"])
-        #expect(TimelineFormats.exporter("fcpxml") == nil)
+        #expect(TimelineFormats.exporter("fcpxml")?.fileExtension == "fcpxml")
+        #expect(TimelineFormats.exporter("xmeml") == nil)
     }
 }
 

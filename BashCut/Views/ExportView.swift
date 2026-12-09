@@ -100,6 +100,10 @@ struct ExportView: View {
                     document.exportOTIO()
                     dismiss()
                 }
+                Button("Export FCPXML…") {
+                    document.exportFCPXML()
+                    dismiss()
+                }
                 Spacer()
                 Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
                 Button { start() } label: {

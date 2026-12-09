@@ -675,6 +675,14 @@ Request an OpenTimelineIO export; the user approves it in the app first.
 - `name`: string, required. Output base name without an extension
 - `directory`: string. Output folder, relative to the project; defaults to its render folder
 
+### `bashcut export fcpxml --name <name> [--output-dir <directory>]`
+
+Request a Final Cut Pro XML (FCPXML 1.11) export for Final Cut Pro or DaVinci Resolve; the user approves it in the app first. Writes the main track as the primary storyline (cuts, gaps, speed as a time map, transitions as Cross Dissolve named by kind), other layers on lanes, markers and text as titles; times are exact rational seconds. Media is referenced by file URL, not copied.
+
+- Mode: privileged · Runs: after the user approves in the app · MCP: `bashcut_export_fcpxml`
+- `name`: string, required. Output base name without an extension
+- `directory`: string. Output folder, relative to the project; defaults to its render folder
+
 ## plugins
 
 ### `bashcut plugins list [--category <category>] [--health] [--plugin <plugin>] [--views]`

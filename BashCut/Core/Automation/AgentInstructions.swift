@@ -5,7 +5,7 @@ extension CommandCatalog {
     /// Commands for the user, the app's own panels or plugin views, not for agents: still callable, but left out of
     /// the agent instructions to keep them short (flexibility audit, D10/D12/D13/A13).
     public static let hiddenFromAgents: Set<String> = [
-        "project.close", "project.recents", "project.folder", "media.proxy", "export.otio", "edl.import",
+        "project.close", "project.recents", "project.folder", "media.proxy", "export.otio", "export.fcpxml", "edl.import",
         "plugins.hooks", "plugins.proposal", "plugins.updates", "plugins.validate", "plugins.install", "plugins.replace",
         "plugins.reload", "plugins.remove", "plugins.setup", "plugins.set", "plugins.show-view",
         "plugins.view", "plugins.view-event", "plugins.invoke", "storage.get", "storage.clear",
