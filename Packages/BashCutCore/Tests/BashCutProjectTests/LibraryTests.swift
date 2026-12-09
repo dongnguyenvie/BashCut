@@ -303,7 +303,7 @@ struct LibraryTests {
     }
 
     @Test("Zipped packs unpack from their root or one top folder")
-    func zippedPack() throws {
+    func zippedPack() async throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         let catalog = catalog()
         try catalog.add(Self.fire, into: .user)
@@ -315,10 +315,10 @@ struct LibraryTests {
         process.arguments = ["-c", "-k", "--keepParent", out.path, zip.path]
         try process.run()
         process.waitUntilExit()
-        let unpacked = try LibraryPack.folder(at: zip, scratch: folder.appendingPathComponent("scratch"))
+        let unpacked = try await LibraryPack.folder(at: zip, scratch: folder.appendingPathComponent("scratch"))
         #expect(try LibraryPack.read(unpacked).items.map(\.id) == ["fire"])
-        #expect(throws: ProjectError.self) {
-            try LibraryPack.folder(at: try file("notes.txt", "x"), scratch: folder.appendingPathComponent("scratch2"))
+        await #expect(throws: ProjectError.self) {
+            try await LibraryPack.folder(at: try file("notes.txt", "x"), scratch: folder.appendingPathComponent("scratch2"))
         }
     }
 

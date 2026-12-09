@@ -140,7 +140,7 @@ public enum LibraryPack {
     }
 
     /// The pack folder at `url`: the folder itself, or a .zip unpacked into `scratch` (its root or one top folder).
-    public static func folder(at url: URL, scratch: URL) throws -> URL {
+    public static func folder(at url: URL, scratch: URL) async throws -> URL {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory) else {
             throw ProjectError.invalid("No pack at \(url.path)")
@@ -150,7 +150,7 @@ public enum LibraryPack {
             throw ProjectError.invalid("A pack is a folder with \(manifestName) or a .zip of one")
         }
         try FileManager.default.createDirectory(at: scratch, withIntermediateDirectories: true)
-        let unpacked = try ToolRunner.runBlocking("/usr/bin/ditto", ["-x", "-k", url.path, scratch.path], timeout: 600)
+        let unpacked = try await ToolRunner.run("/usr/bin/ditto", ["-x", "-k", url.path, scratch.path], timeout: 600)
         guard unpacked.succeeded else { throw ProjectError.invalid("Could not unpack \(url.lastPathComponent)") }
         if FileManager.default.fileExists(atPath: scratch.appendingPathComponent(manifestName).path) { return scratch }
         let entries = try FileManager.default.contentsOfDirectory(

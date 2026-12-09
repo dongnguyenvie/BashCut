@@ -25,7 +25,7 @@ public struct PluginLinkResolver: Sendable {
         let work = Self.workFolder()
         defer { try? FileManager.default.removeItem(at: work) }
         let (folder, origin) = try await fetch(link, into: work)
-        let staged = try PluginLocalSource.stage(folder, stagingParent: stagingParent)
+        let staged = try await PluginLocalSource.stage(folder, stagingParent: stagingParent)
         return StagedLocalPlugin(
             plugin: staged.plugin, source: link.url, kind: .archive, sha256: origin.sha256, warnings: staged.warnings,
             stagingRoot: staged.stagingRoot, origin: origin)
@@ -37,7 +37,7 @@ public struct PluginLinkResolver: Sendable {
         defer { try? FileManager.default.removeItem(at: work) }
         do {
             let (folder, origin) = try await fetch(link, into: work)
-            var report = PluginLocalSource.validate(folder)
+            var report = await PluginLocalSource.validate(folder)
             report.kind = .archive
             report.sha256 = origin.sha256
             report.origin = origin
@@ -80,7 +80,7 @@ public struct PluginLinkResolver: Sendable {
         if let expected = link.sha256, expected != sha256 {
             throw PluginError.invalid("The download does not match the expected SHA-256 (got \(sha256))")
         }
-        let top = try PluginArchiveInstaller.unpackSingleFolder(archive, into: work.appendingPathComponent("unpacked"))
+        let top = try await PluginArchiveInstaller.unpackSingleFolder(archive, into: work.appendingPathComponent("unpacked"))
         var folder = top
         if let path {
             folder = top.appendingPathComponent(path, isDirectory: true).standardizedFileURL
