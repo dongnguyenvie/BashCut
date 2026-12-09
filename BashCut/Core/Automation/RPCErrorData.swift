@@ -27,6 +27,8 @@ public enum RPCErrorCategory: String, Sendable, CaseIterable {
     case graphicsDraft = "graphics_draft"
     /// A workflow guard: review done, G5 or a final export while a stage the plan requires is still pending.
     case stagePending = "stage_pending"
+    /// The command needs the BashCut app; a headless host does not run it (spec 15 §2.3).
+    case hostUnsupported = "host_unsupported"
     case internalError = "internal"
 
     /// Whether the same request can succeed later without changing it.

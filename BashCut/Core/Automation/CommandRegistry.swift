@@ -39,8 +39,17 @@ struct FailedRequest {
     let token: String?
 }
 
+/// The process a registry serves (spec 15 §2.3): the app runs every command, a headless host only `.any` ones.
+public enum CommandHost: String, Sendable {
+    case app, headless
+}
+
 @MainActor public final class CommandRegistry {
     public typealias Handler = @MainActor (CommandArguments, Author?) async throws -> JSONValue
+    public let host: CommandHost
+    /// Off when the user turned agent edits off in the app's settings (a headless host reads them, spec 15 §3.5):
+    /// edit and privileged requests then fail with `permission`.
+    public var allowsEdits = true
     private var handlers: [String: Handler] = [:]
     private var tokens: [String: Author] = [:]
     /// Tokens that have not read the project since it was switched, with the new project's name.
@@ -77,12 +86,14 @@ struct FailedRequest {
     public var onActivity: (@MainActor (CommandActivity) -> Void)?
     /// The project revision as of each token's last successful command.
     private var seenRevision: [String: Int] = [:]
-    public init(audit: @escaping @Sendable (AuditEvent) -> Void = { _ in }) {
+    public init(host: CommandHost = .app, audit: @escaping @Sendable (AuditEvent) -> Void = { _ in }) {
+        self.host = host
         logger = nil
         self.audit = audit
     }
 
-    init(logger: @escaping @Sendable (String, String) -> Void) {
+    init(host: CommandHost = .app, logger: @escaping @Sendable (String, String) -> Void) {
+        self.host = host
         self.logger = logger
         audit = { _ in }
     }
@@ -92,13 +103,27 @@ struct FailedRequest {
     }
 
     /// Registers the handler for a catalogued command. Requests reach it only after spec validation.
+    /// Each method once: registering a moved handler again on the app side is a bug (spec 15 §2.3). A headless
+    /// registry takes only `.any` commands.
     public func register(_ method: String, handler: @escaping Handler) {
-        assert(CommandCatalog.spec(named: method) != nil, "\(method) is not in CommandCatalog.specs")
+        let spec = CommandCatalog.spec(named: method)
+        assert(spec != nil, "\(method) is not in CommandCatalog.specs")
+        assert(handlers[method] == nil, "\(method) is registered twice")
+        assert(host == .app || spec?.hosts == .any, "\(method) needs the app; a headless registry cannot take it")
+        guard host == .app || spec?.hosts == .any else { return }
         handlers[method] = handler
     }
 
-    /// Catalogued commands that have no handler yet.
-    public var unhandledCommands: [String] { CommandCatalog.specs.map(\.name).filter { handlers[$0] == nil } }
+    /// Whether `method` has a handler here.
+    public func handles(_ method: String) -> Bool { handlers[method] != nil }
+
+    /// Catalogued commands this registry's host runs that have no handler yet.
+    public var unhandledCommands: [String] {
+        CommandCatalog.specs.filter { host == .app || $0.hosts == .any }.map(\.name).filter { handlers[$0] == nil }
+    }
+
+    /// The methods with a handler, sorted.
+    public var handledCommands: [String] { handlers.keys.sorted() }
 
     public func issueToken(author: Author) -> String {
         let token = UUID().uuidString + UUID().uuidString
@@ -173,23 +198,8 @@ struct FailedRequest {
         let who = author.map { "\($0)" } ?? "anonymous"
         let activity = startActivity(request, author: author)
         do {
-            guard request.jsonrpc == "2.0" else { throw RPCFailure(-32600, "JSON-RPC 2.0 required") }
-            guard let spec = CommandCatalog.spec(named: request.method), let handler = handlers[request.method]
-            else {
-                throw RPCFailure(-32601, "Unknown command: \(request.method)")
-            }
-            if Self.mode(of: spec, request) != .read {
-                guard author != nil else {
-                    throw RPCFailure(-32001, "A live agent session token is required")
-                }
-                if let token = request.token, let name = switchedProject[token],
-                    !Self.switchIndependent.contains(request.method)
-                {
-                    throw RPCFailure(
-                        -32002, "The open project changed to \"\(name)\". Read it first (context get or timeline get), "
-                            + "then retry with its revision.")
-                }
-            }
+            let (spec, handler) = try resolve(request)
+            if Self.mode(of: spec, request) != .read { try checkWriteAccess(request, author: author) }
             if Self.projectReads.contains(request.method), let token = request.token {
                 switchedProject.removeValue(forKey: token)
             }
@@ -222,6 +232,41 @@ struct FailedRequest {
                     + "FAILED \(failure.code) in \(Self.milliseconds(since: started)) ms")
             return RPCResponse(id: request.id, error: failure)
         }
+    }
+
+    /// The spec and handler of a well-formed request this registry's host runs.
+    private func resolve(_ request: RPCRequest) throws -> (CommandSpec, Handler) {
+        guard request.jsonrpc == "2.0" else { throw RPCFailure(-32600, "JSON-RPC 2.0 required") }
+        guard let spec = CommandCatalog.spec(named: request.method) else {
+            throw RPCFailure(-32601, "Unknown command: \(request.method)")
+        }
+        guard host == .app || spec.hosts == .any else { throw Self.hostUnsupported(request.method) }
+        guard let handler = handlers[request.method] else {
+            throw RPCFailure(-32601, "Unknown command: \(request.method)")
+        }
+        return (spec, handler)
+    }
+
+    /// An edit or privileged request needs a live token, agent edits turned on, and a read after a project switch.
+    private func checkWriteAccess(_ request: RPCRequest, author: Author?) throws {
+        guard author != nil else {
+            throw RPCFailure(-32001, "A live agent session token is required")
+        }
+        guard allowsEdits || author == .user else {
+            throw RPCFailure(-32001, "Agent edits are off in BashCut Settings; turn them on in the app")
+        }
+        if let token = request.token, let name = switchedProject[token], !Self.switchIndependent.contains(request.method) {
+            throw RPCFailure(
+                -32002, "The open project changed to \"\(name)\". Read it first (context get or timeline get), "
+                    + "then retry with its revision.")
+        }
+    }
+
+    /// A command a headless host does not run: not retryable; the app runs it.
+    public static func hostUnsupported(_ method: String) -> RPCFailure {
+        RPCFailure(
+            -32000, "\(method) needs the BashCut app: open the project in BashCut and run it there",
+            category: .hostUnsupported)
     }
 
     private func startActivity(_ request: RPCRequest, author: Author?) -> CommandActivity? {
