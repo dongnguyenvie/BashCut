@@ -24,6 +24,23 @@ extension ProjectDocument {
         } catch { message = error.localizedDescription }
     }
 
+    func exportFCPXML() {
+        guard let fileURL else {
+            message = String(localized: "Save the project before exporting")
+            return
+        }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.init(filenameExtension: "fcpxml")].compactMap { $0 }
+        panel.nameFieldStringValue = project.name + ".fcpxml"
+        panel.directoryURL = fileURL.deletingLastPathComponent().appendingPathComponent("render")
+        guard let url = ModalCenter.shared.save(panel, name: "export-fcpxml") else { return }
+        do {
+            let exporter = FinalCutProXMLExporter(mediaRoot: fileURL.deletingLastPathComponent())
+            try TimelineFormats.write(project, with: exporter, to: url, allowReplace: true)
+            message = String(localized: "FCPXML exported")
+        } catch { message = error.localizedDescription }
+    }
+
     /// The Export sheet: one queued export per checked output (#593), named `name-<preset>` when there are several.
     func startExport(
         name: String, presets: [ExportPreset], directory: URL, includeSubRip: Bool,

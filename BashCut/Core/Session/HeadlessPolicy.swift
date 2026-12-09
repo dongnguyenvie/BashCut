@@ -7,7 +7,7 @@ import Foundation
 public struct HeadlessPolicy: Sendable, Equatable {
     /// The methods a flag or policy file may allow. Approving `batch.run` or `batch.retry` covers the batch's export
     /// steps (#758).
-    public static let allowable: Set<String> = ["export.start", "export.otio", "batch.run", "batch.retry"]
+    public static let allowable: Set<String> = ["export.start", "export.otio", "export.fcpxml", "batch.run", "batch.retry"]
 
     /// `.bashcut/headless-policy.json`: plain JSON the app's Export settings switch writes, or the user by hand.
     public struct File: Codable, Sendable, Equatable {
@@ -95,8 +95,8 @@ public struct HeadlessPolicy: Sendable, Equatable {
     /// when nothing is left allowed.
     public static func setAllowsExports(_ allows: Bool, projectRoot: URL) throws {
         var file = try read(projectRoot: projectRoot) ?? File(allow: [])
-        file.allow.removeAll { $0 == "export.start" || $0 == "export.otio" }
-        if allows { file.allow += ["export.start", "export.otio"] }
+        file.allow.removeAll { $0 == "export.start" || $0 == "export.otio" || $0 == "export.fcpxml" }
+        if allows { file.allow += ["export.start", "export.otio", "export.fcpxml"] }
         if file.outputs.isEmpty { file.outputs = ["render/"] }
         try write(file.allow.isEmpty ? nil : file, projectRoot: projectRoot)
     }

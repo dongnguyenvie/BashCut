@@ -6,7 +6,7 @@ import Foundation
 /// The timeline formats BashCut can write and read. Adding a format means adding its exporter or
 /// importer here.
 public enum TimelineFormats {
-    public static let exporters: [any TimelineExporter] = [OpenTimelineIOExporter(), SubRipExporter()]
+    public static let exporters: [any TimelineExporter] = [OpenTimelineIOExporter(), FinalCutProXMLExporter(), SubRipExporter()]
     public static let importers: [any TimelineImporter] = [LegacyEDLFormat()]
 
     public static func exporter(_ id: String) -> (any TimelineExporter)? { exporters.first { $0.id == id } }

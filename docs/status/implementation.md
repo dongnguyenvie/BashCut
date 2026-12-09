@@ -20,7 +20,7 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
 | M3 Text, captions, export | Mostly done | Export queue (E-1) done; no bundled transcription provider; first all-in-app vlog not yet recorded |
 | M4 Audio and voice | Partial | Ducking, loudness, voice takes, beats, framing, music/SFX library done; voice cloning open |
 | M5 Color, transitions, review | Mostly done | LUTs, transitions, review (severity, fixes, loudness, text safe area, hook), resume and handoff done; picture checks open |
-| M6 Extensions | Partial | OTIO export, voiceover recording, constant speed, ramps, keyframes done; effects, Demucs open |
+| M6 Extensions | Partial | OTIO and FCPXML (Final Cut, Resolve) export, voiceover recording, constant speed, ramps, keyframes done; effects, Demucs open |
 
 ## Implemented
 
@@ -765,7 +765,7 @@ and fails above 50 ms.
   deferred (#390).
 - **M3–M6:** bundled transcription provider and real-engine acceptance, music/SFX library with BPM and license
   badges, voice cloning, expanded legacy effect/overlay/SFX import, effect recipes, keyframes,
-  Demucs, and more interchange validation. Resolve remains reserved.
+  Demucs, and more interchange validation. FCPXML export (#783) covers the Final Cut and Resolve handoff; a Resolve-specific path remains reserved.
 - **Review and loudness:** coverage uses explicit speech tags and voiceover timing; dead air is found from layer
   coverage, not measured audio, and untagged audio is not transcribed. Picture checks sample the rendered timeline only on `review.measure` (two frames a second, small grey thumbnails), kept for the session; plugin `review.check` providers (API 9) also run only there, each for at most 30 s. Export loudness is measured only when normalization is on (the core `bashcut.audio-analysis` plugin provides it).
 - **Editing scope:** ripple affects the edited track and its linked counterpart only. Source insert/overwrite
