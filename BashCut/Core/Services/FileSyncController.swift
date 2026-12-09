@@ -144,3 +144,16 @@ extension StorageError: RPCFailureProviding {
     /// A save refused because the file changed on disk is a file conflict (P2-G2), not bad arguments.
     public var rpcFailure: RPCFailure { FileConflictError(localizedDescription).rpcFailure }
 }
+
+extension ProjectLockedError: RPCFailureProviding {
+    /// Another host has the project open (spec 15 §4): a file conflict, retryable once that host closes it.
+    public var rpcFailure: RPCFailure {
+        var data: [String: JSONValue] = ["lockFile": .string(file.path)]
+        if let holder {
+            data["holder"] = .object([
+                "host": .string(holder.host.rawValue), "pid": .integer(Int(holder.pid)), "state": .string(holder.state.rawValue),
+            ])
+        }
+        return RPCFailure(-32003, localizedDescription, category: .fileConflict, data: data)
+    }
+}

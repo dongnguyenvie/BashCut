@@ -60,22 +60,27 @@ public struct CommandParameter: Sendable {
 /// arguments from it, the MCP bridge publishes it as a tool and agent instructions are rendered from it.
 public struct CommandSpec: Sendable {
     public enum Execution: Sendable { case immediate, job, approval }
+    /// Where a command can run (spec 15 §2.3): `.any` commands have their handler in the project session, so a
+    /// headless host runs them too; `.app` ones need the running app.
+    public enum Hosts: String, Sendable { case any, app }
 
     public let name: String
     public let mode: CommandMode
     public let summary: String
     public let parameters: [CommandParameter]
     public let execution: Execution
+    public let hosts: Hosts
 
     public init(
         _ name: String, _ mode: CommandMode, _ summary: String, parameters: [CommandParameter] = [],
-        execution: Execution = .immediate
+        execution: Execution = .immediate, hosts: Hosts = .app
     ) {
         self.name = name
         self.mode = mode
         self.summary = summary
         self.parameters = parameters
         self.execution = execution
+        self.hosts = hosts
     }
 
     public var mcpToolName: String { "bashcut_" + name.replacingOccurrences(of: ".", with: "_") }

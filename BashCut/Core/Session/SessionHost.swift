@@ -1,0 +1,121 @@
+import BashCutAutomation
+import BashCutPlugins
+import BashCutProject
+import BashCutServices
+import Foundation
+
+/// Which process hosts a `ProjectSession` (spec 15 §2.2).
+public enum SessionHostKind: String, Sendable {
+    case app, headless
+}
+
+/// What the editor shows, for handlers that read the playhead or selection. A headless host has none.
+public struct SessionViewState: Sendable, Equatable {
+    public var playhead: Int
+    public var selection: String?
+    public var selectedItems: [String]
+    public var selectedTrack: String?
+
+    public init(playhead: Int, selection: String?, selectedItems: [String], selectedTrack: String?) {
+        self.playhead = playhead
+        self.selection = selection
+        self.selectedItems = selectedItems
+        self.selectedTrack = selectedTrack
+    }
+}
+
+/// An edit on its way into history, as the session hands it to its host before applying it.
+public struct SessionEdit {
+    public var operation: EditOperation
+    public let label: String
+    public let author: Author
+    public let baseRevision: Int?
+    public let coalescingKey: String?
+    public let note: EditNote?
+}
+
+/// What the host made of an edit: the operation to apply (the app may group it with a canvas change) and whatever
+/// the host needs back once it landed (the app's scope decision).
+public struct PreparedEdit {
+    public var operation: EditOperation
+    public var context: Any?
+
+    public init(_ operation: EditOperation, context: Any? = nil) {
+        self.operation = operation
+        self.context = context
+    }
+}
+
+/// A change that entered history.
+public struct SessionCommit {
+    public enum Kind: Sendable { case edit, undo, redo }
+
+    public let kind: Kind
+    public let label: String
+    public let author: Author
+    public let before: Project
+    /// The applied operation, for `.edit`.
+    public let operation: EditOperation?
+    public let coalescing: Bool
+    public let note: EditNote?
+    /// `PreparedEdit.context`, or what `prepareStep` returned.
+    public let context: Any?
+}
+
+/// A privileged command waiting for approval (spec 15 §5).
+public struct ApprovalRequest: Sendable {
+    public let method: String
+    public let author: Author
+    /// Shown to the user in the app's approval sheet; values longer than 1000 characters are cut there.
+    public let arguments: [String: String]
+
+    public init(method: String, author: Author, arguments: [String: String]) {
+        self.method = method
+        self.author = author
+        self.arguments = arguments
+    }
+}
+
+/// How a privileged request was answered: run at once (`autoApproved`, with the policy that allowed it) or waiting
+/// for the user in the app.
+public struct ApprovalOutcome: Sendable {
+    public let id: UUID
+    public let autoApproved: Bool
+    /// `app-settings`, `flag` or `project` when a headless policy approved it; nil in the app.
+    public let policy: String?
+
+    public init(id: UUID = UUID(), autoApproved: Bool, policy: String? = nil) {
+        self.id = id
+        self.autoApproved = autoApproved
+        self.policy = policy
+    }
+
+    public func json(output: URL) -> JSONValue {
+        .object([
+            "approval": .string(autoApproved ? "approved" : "pending"), "requestId": .string(id.uuidString),
+            "output": .string(output.path),
+        ])
+    }
+}
+
+/// What differs between the app and a headless host, asked by the session and its command handlers instead of a
+/// window (spec 15 §2.2).
+@MainActor public protocol SessionHost: AnyObject {
+    var kind: SessionHostKind { get }
+    /// The agent switches and default folders: both hosts read the app's defaults.
+    var sessionSettings: SessionSettings { get }
+    /// Capability providers; nil until a phase wires them headless.
+    var capabilities: CapabilityService? { get }
+    /// Playhead and selection; nil headless.
+    var viewState: SessionViewState? { get }
+    /// Checks an edit before it is applied (scope guard, busy editor, agent edit switch) and may change it.
+    func prepareEdit(_ edit: SessionEdit) throws -> PreparedEdit
+    /// Checks an undo or redo before it runs; the result comes back in `SessionCommit.context`.
+    func prepareStep(undo: Bool, author: Author) throws -> Any?
+    /// Runs after a change entered history: the app rebuilds the preview, marks agent changes and tells plugins.
+    func sessionDidCommit(_ commit: SessionCommit)
+    /// Shows a privileged request for approval, or runs `action` at once when a setting or policy allows it.
+    func approve(_ request: ApprovalRequest, action: @escaping @MainActor () throws -> Void) throws -> ApprovalOutcome
+    /// The status bar in the app; the debug log headless.
+    func notify(_ message: String)
+}

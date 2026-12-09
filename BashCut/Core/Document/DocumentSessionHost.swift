@@ -1,0 +1,142 @@
+import BashCutAutomation
+import BashCutPlugins
+import BashCutProject
+import BashCutServices
+import BashCutSession
+import BashCutStorage
+import Foundation
+
+/// The app as its session's host (spec 15 §2.2): the scope guard, the busy editor and the first clip's canvas before
+/// an edit; the agent diff, verdicts, preview, plugin events and the debug log after it; the approval sheet.
+extension ProjectDocument: SessionHost {
+    /// What `prepareEdit`/`prepareStep` decided, for `sessionDidCommit`.
+    private struct EditContext {
+        var scope: AgentScopeDecision
+        var canvas: ProjectSetup.Canvas?
+    }
+
+    /// Written into the lock file the app holds.
+    static var lockHolder: ProjectLockHolder { ProjectLockHolder(host: .app) }
+
+    var kind: SessionHostKind { .app }
+    var sessionSettings: SessionSettings { SessionSettings(settings) }
+    var capabilities: CapabilityService? { plugins.service }
+    var viewState: SessionViewState? {
+        SessionViewState(playhead: playhead, selection: selectedID, selectedItems: selectedIDs, selectedTrack: selectedTrackID)
+    }
+
+    func prepareEdit(_ edit: SessionEdit) throws -> PreparedEdit {
+        let scope = try checkAgentScope(
+            edit.operation, label: edit.label, author: edit.author, baseRevision: edit.baseRevision,
+            coalescingKey: edit.coalescingKey)
+        let (operation, canvas) = withFirstClipCanvas(edit.operation, label: edit.label, author: edit.author)
+        try ensureEditable(author: edit.author)
+        return PreparedEdit(operation, context: EditContext(scope: scope, canvas: canvas))
+    }
+
+    func prepareStep(undo: Bool, author: Author) throws -> Any? {
+        try ensureEditable(author: author)
+        let scope = try checkAgentScopeStep(undo: undo, author: author)
+        if undo { recordUndoVerdict(by: author, before: project) }
+        return EditContext(scope: scope, canvas: nil)
+    }
+
+    func sessionDidCommit(_ commit: SessionCommit) {
+        let before = commit.before, author = commit.author
+        if author.isAgent {
+            markAgentChanges(from: before, author: author, label: commit.label)
+            message = author.rawValue.capitalized + ": " + commit.label
+        } else {
+            recordNextEditVerdict(by: author, label: commit.label, before: before)
+            clearAgentChange()
+        }
+        rebuild(coalescing: commit.coalescing)
+        let context = commit.context as? EditContext
+        recordScopeEdit(context?.scope ?? AgentScopeDecision(), before: before)
+        var payload = editEventPayload(label: commit.label, author: author, before: before)
+        switch commit.kind {
+        case .edit:
+            if let canvas = context?.canvas { showCanvasMessage(canvas) }
+            if let why = commit.note?.why, !why.isEmpty { payload["why"] = .string(why) }
+            emitPluginEvent(.editCommitted, payload)
+            let operation = commit.operation.map(ProjectSession.describe) ?? "edit"
+            DebugLog.write(
+                .edit, "edit by \(author) rev \(before.revision)→\(project.revision) op=\(operation)"
+                    + (before.tracks.map(\.id) == project.tracks.map(\.id) ? "" : " layers: \(layoutSummary())"))
+        case .undo, .redo:
+            let undo = commit.kind == .undo
+            emitPluginEvent(undo ? .editUndone : .editRedone, payload)
+            DebugLog.write(.edit, "\(undo ? "undo" : "redo") by \(author) rev \(before.revision)→\(project.revision)")
+        }
+    }
+
+    func approve(_ request: ApprovalRequest, action: @escaping @MainActor () throws -> Void) throws -> ApprovalOutcome {
+        let queued = try queuePrivilegedApproval(
+            method: request.method, author: request.author, arguments: request.arguments, action: action)
+        return ApprovalOutcome(id: queued.id, autoApproved: queued.autoApproved)
+    }
+
+    func notify(_ message: String) {
+        self.message = message
+    }
+
+    private func showCanvasMessage(_ canvas: ProjectSetup.Canvas) {
+        let name = switch canvas {
+        case .portrait: String(localized: "Portrait · 9:16")
+        case .landscape: String(localized: "Landscape · 16:9")
+        case .square: String(localized: "Square · 1:1")
+        }
+        message = String(format: String(localized: "Canvas set to %@ to match the first clip"), name)
+    }
+
+    /// The lock for a file the app just created or imported. Nobody else should hold it; if somebody does, or the
+    /// volume cannot lock, the project still opens, unlocked, and the debug log says so.
+    func lockForNewFile(_ url: URL) -> ProjectLock? {
+        if let held = session.heldLock(for: url) { return held }
+        do {
+            let lock = try ProjectStorage.lock(url, holder: Self.lockHolder)
+            if !lock.isEnforced { DebugLog.write(.project, "the file system does not lock; \(url.path) is not locked") }
+            return lock
+        } catch {
+            DebugLog.write(.project, "could not lock \(url.path): \(error.localizedDescription)")
+            return nil
+        }
+    }
+}
+
+// MARK: - A project another host has open
+
+extension ProjectDocument {
+    /// The project is open in a headless session (or another app): offer to open it once that session closes it
+    /// (spec 15 §4). Waiting checks the lock every second and stops when another project is opened.
+    func offerOpenWhenUnlocked(_ url: URL, locked: ProjectLockedError) {
+        let holder = locked.holder
+        var title = String(localized: "This project is open in another BashCut session")
+        if let holder, holder.host == .headless {
+            title = String(format: String(localized: "This project is open in a headless BashCut session (pid %d)"), Int(holder.pid))
+        }
+        let detail = holder?.state == .finishingExports ? String(localized: "It is finishing an export.") : nil
+        let choice = ModalCenter.shared.alert(
+            "project-locked", title: title, message: detail,
+            buttons: [ModalOption("wait", String(localized: "Open when it finishes")), ModalOption("cancel", String(localized: "Cancel"))])
+        guard choice == "wait" else { return }
+        message = String(format: String(localized: "Waiting for %@ to close"), url.deletingLastPathComponent().lastPathComponent)
+        waitingToOpen = url
+        lockWait = Task { [weak self] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                guard case .free = ProjectLocks.probe(url) else { continue }
+                self?.cancelLockWait()
+                self?.openProject(at: url)
+                return
+            }
+        }
+    }
+
+    /// Stops waiting for a locked project: Cancel in the Welcome screen, or another project opened.
+    func cancelLockWait() {
+        lockWait?.cancel()
+        lockWait = nil
+        waitingToOpen = nil
+    }
+}

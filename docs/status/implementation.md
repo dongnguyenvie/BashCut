@@ -363,6 +363,14 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
   and stored transcripts, without the app or a lock; results carry `"source": "saved-file"`. The app's handlers call
   the same `ProjectReads` functions. Verified by `OfflineReadsTests` (including app/offline equality) and a CLI smoke
   run. Headless sessions (#756) are next.
+- Project session and lock (#756, headless H1, first step): `ProjectSession` (target `BashCutSession`) owns history and
+  the edit choke point, save and autosave, jobs, exports, proxies and review state; `ProjectDocument` holds one and
+  is its `SessionHost` (scope guard, busy editor, agent diff, preview, plugin events, approval sheet), and
+  `HeadlessSessionHost` reads the app's agent settings without writing them. Opening a project takes an `flock` on
+  `.bashcut/session.lock` (`ProjectStorage.lock`); a project a headless session holds makes the app offer Open when it
+  finishes (waiting in the Welcome screen until the lock frees), and `project.open` fails with `file_conflict`. `CommandSpec.hosts` marks what a headless registry runs;
+  anything else fails there with `host_unsupported`. No handler has moved yet. Verified by `ProjectLockTests` and
+  `ProjectSessionTests`.
 - Batch-fix actions (#598, P2-C3): `captions replace`, `captions style` and `music replace` (core
   `CaptionReplace`, `captionStyleOperations`, `musicReplacePlan`), each one undoable edit and a valid batch step;
   brand kits (`library apply`) and re-export (the `export` step) already were. Core `BatchStepCatalog` lists the

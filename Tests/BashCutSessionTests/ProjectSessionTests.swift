@@ -1,0 +1,115 @@
+import BashCutAutomation
+import BashCutEngine
+import BashCutProject
+import BashCutServices
+import BashCutStorage
+import Foundation
+import Testing
+
+@testable import BashCutSession
+
+@MainActor struct ProjectSessionTests {
+    private func projectFile() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("bashcut-session-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = folder.appendingPathComponent(ProjectStorage.projectFileName)
+        try Project(name: "Session").data().write(to: file)
+        return file
+    }
+
+    private func open(
+        _ file: URL, settings: SessionSettings = SessionSettings(agentsCanEdit: true, agentActionsAutoApproved: false)
+    ) async throws -> (ProjectSession, HeadlessSessionHost) {
+        let host = HeadlessSessionHost(settings: settings)
+        let registry = CommandRegistry(host: .headless)
+        let session = try await ProjectSession.open(file, host: host, engine: AVFoundationRenderEngine(), registry: registry)
+        return (session, host)
+    }
+
+    @Test("A headless registry handles exactly the commands both hosts run, and refuses app-only ones as host_unsupported")
+    func headlessRegistry() async throws {
+        let file = try projectFile()
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let (session, _) = try await open(file)
+        defer { session.releaseLock() }
+        session.registerCommands(on: session.registry)
+        let any = CommandCatalog.specs.filter { $0.hosts == .any }.map(\.name).sorted()
+        #expect(session.registry.handledCommands == any)
+        #expect(Set(any) == CommandCatalog.sessionCommands)
+        #expect(session.registry.unhandledCommands.isEmpty)
+        let appOnly = try #require(CommandCatalog.specs.first { $0.hosts == .app })
+        let response = await session.registry.handle(RPCRequest(method: appOnly.name))
+        #expect(response.error?.code == -32000)
+        #expect(response.error?.category == .hostUnsupported)
+        #expect(response.error?.data?.object["retryable"] == .bool(false))
+    }
+
+    @Test("A second host on a locked project fails with file_conflict; closing the first frees it")
+    func secondHostConflicts() async throws {
+        let file = try projectFile()
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let (first, _) = try await open(file)
+        #expect(first.lock?.isHeld == true)
+        #expect(first.project.name == "Session")
+        do {
+            _ = try await open(file)
+            Issue.record("A second session must not open a locked project")
+        } catch {
+            let failure = RPCFailure.from(error)
+            #expect(failure.code == -32003)
+            #expect(failure.category == .fileConflict)
+            #expect(failure.data?.object["holder"]?.object["host"] == .string("headless"))
+        }
+        first.releaseLock()
+        let (second, _) = try await open(file)
+        second.releaseLock()
+    }
+
+    @Test("Agent edits follow the app's setting: on, they commit and save; off, they fail with permission")
+    func agentEditSetting() async throws {
+        let file = try projectFile()
+        defer { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
+        let (session, host) = try await open(file)
+        let result = try session.commitEdit(.setFormat(width: 1280, height: 720), label: "Landscape", author: .claude)
+        #expect(result.changed)
+        #expect(session.dirty)
+        try await session.save()
+        #expect(!session.dirty)
+        #expect(try Project.decode(Data(contentsOf: file)).width == 1280)
+        try session.commitUndo(author: .claude)
+        #expect(session.project.width != 1280)
+        session.releaseLock()
+        withExtendedLifetime(host) {}
+
+        let (locked, lockedHost) = try await open(file, settings: SessionSettings(agentsCanEdit: false, agentActionsAutoApproved: true))
+        defer { locked.releaseLock(); withExtendedLifetime(lockedHost) {} }
+        #expect(throws: RPCFailure.self) {
+            try locked.commitEdit(.setFormat(width: 720, height: 720), label: "Square", author: .claude)
+        }
+        // The user's own edits are not agent edits.
+        #expect(try locked.commitEdit(.setFormat(width: 720, height: 720), label: "Square", author: .user).changed)
+    }
+
+    @Test("Headless approval: the app's auto-approve setting runs the action with policy app-settings; off fails")
+    func approval() throws {
+        let request = ApprovalRequest(method: "export.start", author: .claude, arguments: [:])
+        let approving = HeadlessSessionHost(settings: SessionSettings(agentsCanEdit: true, agentActionsAutoApproved: true))
+        var ran = false
+        let outcome = try approving.approve(request) { ran = true }
+        #expect(ran && outcome.autoApproved && outcome.policy == "app-settings")
+        let asking = HeadlessSessionHost(settings: SessionSettings(agentsCanEdit: true, agentActionsAutoApproved: false))
+        do {
+            _ = try asking.approve(request) { Issue.record("must not run") }
+            Issue.record("approval must fail without auto-approve")
+        } catch { #expect(RPCFailure.from(error).category == .permission) }
+    }
+
+    @Test("Flags only narrow the app's settings")
+    func narrowing() {
+        let settings = SessionSettings(agentsCanEdit: true, agentActionsAutoApproved: true)
+        #expect(settings.narrowed(noEdits: true).agentsCanEdit == false)
+        #expect(settings.narrowed(noAutoApprove: true).agentActionsAutoApproved == false)
+        let off = SessionSettings(agentsCanEdit: false, agentActionsAutoApproved: false)
+        #expect(off.narrowed() == off)
+    }
+}
