@@ -1,0 +1,3 @@
+# scripts/*.sh source scripts/lib/*.sh through "# shellcheck source=lib/<name>.sh" directives.
+source-path=SCRIPTDIR
+external-sources=true

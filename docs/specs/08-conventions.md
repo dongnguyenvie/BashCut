@@ -8,8 +8,9 @@ timeline format live in [CONTRIBUTING.md](../../CONTRIBUTING.md) and are not rep
 
 - **English everywhere in the repo:** code, identifiers, comments, commit messages, `AGENTS.md` and `docs/`.
 - **UI:** English is the development language; Vietnamese ships as a localization. Strings live in
-  `BashCut/Resources/Localizable.xcstrings` and both `Localizable.strings` files. The language follows the
-  system or the choice in Settings.
+  `BashCut/Resources/Localizable.xcstrings` (English and Vietnamese in one catalog; Info.plist strings in
+  `en.lproj`/`vi.lproj` `InfoPlist.strings`). `scripts/check-string-catalog.py` checks that every key has a
+  Vietnamese string with the same format arguments. The language follows the system or the choice in Settings.
 - **Strings:** use `String(localized:)` without interpolation. When a value is needed, use
   `String(format: String(localized: "…%@"), value)`. Add a translator comment where the context is not obvious.
 - **User content is never translated:** captions, voiceover text, section names and file names.
@@ -160,7 +161,9 @@ first errors on failure. A missing tool is a failure, never a pass. Raw `xcodebu
 - [Conventional Commits](https://www.conventionalcommits.org/), subject at most 72 characters, scope naming the
   area, for example `engine`, `timeline`, `media`, `text`, `audio`, `voice`, `color`, `agent`, `automation`,
   `plugins`, `document`, `storage`, `review`, `export`, `interchange`, `import`, `ui`, `deps`, `build`, `docs`.
-- Every meaningful change adds a line under `[Unreleased]` in [CHANGELOG.md](../../CHANGELOG.md).
+- Every meaningful change adds a fragment, `changelog.d/<short-slug>.md`, holding its one bullet; a release folds
+  the fragments under `[Unreleased]` in [CHANGELOG.md](../../CHANGELOG.md) with `scripts/changelog.py release`.
+  Branches never edit `CHANGELOG.md` directly.
 - Never commit `BashCut.xcodeproj`, `Configs/Secrets.xcconfig`, `.env` files, `build/`, `.build/`, generated test
   media or secrets.
 

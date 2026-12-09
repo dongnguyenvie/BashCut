@@ -39,6 +39,7 @@ done
 # The version comes from Configs/Version.xcconfig, like the Xcode build; plugin registry checks compare against it.
 version="$(version_setting MARKETING_VERSION)"
 build_number="$(version_setting CURRENT_PROJECT_VERSION)"
+# shellcheck disable=SC2016 # $(PRODUCT_NAME) and the like are Xcode settings in Info.plist, matched literally.
 sed -e 's/$(PRODUCT_BUNDLE_IDENTIFIER)/app.bashcut/' -e 's/$(PRODUCT_NAME)/BashCut/' \
     -e "s/\$(MARKETING_VERSION)/${version:-0.0.0}/" -e "s/\$(CURRENT_PROJECT_VERSION)/${build_number:-1}/" \
     BashCut/Info.plist >"$bundle/Info.plist"

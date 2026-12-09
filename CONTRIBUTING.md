@@ -36,6 +36,12 @@ Fixtures/make-media.sh           # once: generates Fixtures/media/test.mp4 (ffmp
 scripts/sample-project.py        # sample project with every timeline case, built and checked through the CLI
 ```
 
+Every pull request and push to `main` runs the cheap Linux checks in `.github/workflows/checks.yml`:
+`git diff --check`, `actionlint`, `shellcheck` on `scripts/**/*.sh` (settings in `.shellcheckrc`),
+`scripts/check-string-catalog.py` and `scripts/changelog.py check`. Run the same before pushing with
+`brew install shellcheck actionlint`. Building and testing stay in `scripts/verify.sh` (the manual
+`ci.yml` workflow runs it on macOS).
+
 To try a change by hand, open the [sample project](docs/guides/sample-project.md): it has linked clips, a LUT,
 freeze frame, speed, a gap, a transition, picture in picture, captions, locked/hidden/muted layers, voiceover,
 music with a beat grid and ducking, SFX and sections. `scripts/sample-project.py` also runs as an end-to-end
@@ -51,6 +57,16 @@ scripts/deploy-testflight.sh     # archive for the Mac App Store and upload to T
 scripts/build-release.sh         # Developer ID: notarized zip + dmg (--pkg for a pkg) in build/release/
 scripts/create-dmg.sh <app>      # one step of build-release.sh, runnable alone (also create-pkg.sh)
 ```
+
+Before tagging a version, fold the changelog fragments into `CHANGELOG.md` and commit the result, so the tag
+points at a changelog that lists the release:
+
+```bash
+scripts/changelog.py release 0.0.26   # moves changelog.d/*.md to the top of [Unreleased], deletes them
+git add CHANGELOG.md changelog.d && git commit -m "chore: changelog for 0.0.26"
+```
+
+`scripts/build-release.sh` warns while fragments are still waiting.
 
 Shared shell helpers live in `scripts/lib/` (sourced, never run); `scripts/ci/test-script-lib.sh` tests them under
 the system bash 3.2 and runs in `scripts/verify.sh test`.
@@ -72,8 +88,13 @@ Rules that every change keeps:
 - Edits go through `EditOperation` and `Project.applying`; a new operation case also gets a codec sample in
   `EditOperationCodecTests.samples` and a round trip in `UndoRedoRoundTripTests` (a test fails until it has).
 - Every UI action and dialog is reachable from the CLI/MCP (see "Add a command" below).
-- English code and docs; user-facing strings go in `Localizable.xcstrings` and both `Localizable.strings`.
-- Conventional Commits; record meaningful changes in `CHANGELOG.md`.
+- English code and docs; user-facing strings go in `BashCut/Resources/Localizable.xcstrings` with English and
+  Vietnamese (`scripts/check-string-catalog.py` fails on a missing `vi` string or mismatched `%@`/`%lld`
+  arguments; `scripts/verify.sh test` and CI run it). Info.plist strings go in both `InfoPlist.strings`.
+- Conventional Commits; record a meaningful change as a fragment, `changelog.d/<short-slug>.md`, holding its one
+  CHANGELOG bullet (`- **Headline.** Details`, continuation lines indented two spaces). Do not edit `CHANGELOG.md`
+  itself: every branch editing its top conflicted with every other. `scripts/changelog.py check` validates the
+  fragments (CI and `scripts/verify.sh test` run it).
 
 ## Add an agent provider (terminal program)
 

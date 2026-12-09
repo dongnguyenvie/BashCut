@@ -13,6 +13,7 @@ bash-cut/
 ├── CONTRIBUTING.md                # build layout and one-file extension templates
 ├── README.md
 ├── CHANGELOG.md                   # [Unreleased] section, one line per meaningful change
+├── changelog.d/                   # one fragment per unreleased change, folded in by scripts/changelog.py
 ├── Package.swift                  # single source of targets (app, CLI, MCP, libraries, tests, bench)
 ├── Package.resolved               # committed lockfile
 ├── project.yml                    # XcodeGen; BashCut.xcodeproj is generated and not committed
@@ -57,7 +58,7 @@ bash-cut/
 │   ├── Views/                     # SwiftUI/AppKit views, one file per screen or panel
 │   └── Resources/
 │       ├── Localizable.xcstrings  # English (development language) + Vietnamese
-│       └── en.lproj/  vi.lproj/   # InfoPlist.strings, Localizable.strings
+│       └── en.lproj/  vi.lproj/   # InfoPlist.strings
 │
 ├── CLI/BashCutCLI.swift           # executable `bashcut` (swift-argument-parser)
 ├── MCPBridge/BashCutMCP.swift     # executable `bashcut-mcp` (MCP Swift SDK, stdio)

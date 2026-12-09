@@ -16,7 +16,9 @@
 set -euo pipefail
 # shellcheck source=lib/common.sh
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/common.sh"
+# shellcheck source=lib/signing.sh
 source "$BASHCUT_LIB_DIR/signing.sh"
+# shellcheck source=lib/notarize.sh
 source "$BASHCUT_LIB_DIR/notarize.sh"
 
 version=""
@@ -54,6 +56,12 @@ echo "  Signing:   ${identity% (*}"
 echo "  Notarize:  $($notarize && echo yes || echo no)"
 echo "  Packages:  zip, dmg$($make_pkg && echo ", pkg" || true)"
 echo "  Output:    $output"
+# Fragments still in changelog.d/ belong in CHANGELOG.md before the release is tagged (CONTRIBUTING.md › Releases).
+pending=(changelog.d/*.md)
+if [[ -e "${pending[0]}" ]]; then
+    echo "warning: ${#pending[@]} changelog fragment(s) not folded in; run scripts/changelog.py release $version" \
+        "and commit before tagging" >&2
+fi
 if $dry_run; then
     echo "Dry run: nothing was built."
     exit 0

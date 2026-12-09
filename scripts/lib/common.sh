@@ -12,7 +12,7 @@ BASHCUT_LIB_COMMON_SOURCED=1
 
 BASHCUT_LIB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$BASHCUT_LIB_DIR/../.." && pwd)"
-cd "$REPO_ROOT"
+cd "$REPO_ROOT" || return 1
 
 # Exports BASHCUT_* keys from an env file without executing it. Values already in the environment win, so a
 # one-off `BASHCUT_RELEASE_IDENTITY=... scripts/build-release.sh` overrides the file.

@@ -80,8 +80,9 @@ expect_plist LSApplicationCategoryType public.app-category.video
 [[ -f "$app/Contents/Resources/AppIcon.icns" ]] || { echo "error: AppIcon.icns is missing" >&2; exit 1; }
 for executable in BashCutApp bashcut bashcut-mcp; do
     [[ -x "$app/Contents/MacOS/$executable" ]] || { echo "error: missing executable $executable" >&2; exit 1; }
-    codesign -d --entitlements :- "$app/Contents/MacOS/$executable" 2>/dev/null \
-        | grep -q '<key>com.apple.security.app-sandbox</key><true/>' \
+    # Not piped: under pipefail, grep -q exiting at the first match can fail codesign with SIGPIPE.
+    entitlements="$(codesign -d --entitlements :- "$app/Contents/MacOS/$executable" 2>/dev/null || true)"
+    grep -q '<key>com.apple.security.app-sandbox</key><true/>' <<<"$entitlements" \
         || { echo "error: App Sandbox is not enabled for $executable" >&2; exit 1; }
 done
 

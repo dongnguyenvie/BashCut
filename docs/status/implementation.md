@@ -449,7 +449,7 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
 
 ### Localization
 
-- English and Vietnamese resources for current controls (`Localizable.xcstrings` plus both `Localizable.strings`),
+- English and Vietnamese resources for current controls (`Localizable.xcstrings`, plus `InfoPlist.strings` in `en.lproj` and `vi.lproj`),
   with an interface-language override in Settings.
 
 ## M0 engine acceptance on real DJI footage (2026-10-02)
