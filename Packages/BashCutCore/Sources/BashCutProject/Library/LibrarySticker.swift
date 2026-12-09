@@ -260,12 +260,12 @@ public enum StickerPosition: Sendable, Equatable {
 
 // MARK: Emoji stickers
 
-extension LibrarySticker {
+public extension LibrarySticker {
     /// `textStyle` fields that place an emoji sticker like an image sticker: `size` of the frame width wide (the
     /// sticker's own, else `defaultSize`) with its centre at `position` (the sticker's own, else the centre) on a
     /// `width`×`height` frame. An emoji is about as wide and tall as its font size, and sits a little above the baseline.
     /// Without these an emoji took its text preset's size and place, which is where the captions are.
-    public func emojiTextStyle(
+    func emojiTextStyle(
         size: Double? = nil, position: StickerPosition? = nil, width: Int, height: Int
     ) throws -> [String: JSONValue] {
         let size = size ?? self.size ?? Self.defaultSize

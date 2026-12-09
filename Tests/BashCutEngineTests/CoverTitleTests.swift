@@ -1,8 +1,8 @@
+@testable import BashCutEngine
 import BashCutProject
 import CoreGraphics
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 /// Titles on cover stills (#443).
 struct CoverTitleTests {

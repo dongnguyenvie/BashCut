@@ -344,9 +344,9 @@ extension CommandCatalog {
     ]
 }
 
-extension CommandCatalog {
+public extension CommandCatalog {
     /// The IDs of `library analyze`: one ID, or several separated by commas (duplicates dropped, order kept).
-    public static func libraryIDs(_ value: String) throws -> [String] {
+    static func libraryIDs(_ value: String) throws -> [String] {
         var seen = Set<String>()
         let ids = value.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty && seen.insert($0).inserted }

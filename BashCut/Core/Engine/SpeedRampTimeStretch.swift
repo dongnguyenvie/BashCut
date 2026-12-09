@@ -1,5 +1,5 @@
-@preconcurrency import AVFoundation
 import Accelerate
+@preconcurrency import AVFoundation
 import BashCutProject
 
 /// Waveform-similarity overlap-add with bounded source-position search, shared across all channels.

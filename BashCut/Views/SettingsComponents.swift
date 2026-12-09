@@ -220,8 +220,8 @@ struct SettingsPlainRow<Content: View>: View {
     }
 }
 
-extension View {
-    fileprivate func settingsRowStyle() -> some View {
+fileprivate extension View {
+    func settingsRowStyle() -> some View {
         padding(.horizontal, 12).padding(.vertical, 8).frame(minHeight: 40)
             .overlay(alignment: .top) { Divider().padding(.leading, 12) }
     }

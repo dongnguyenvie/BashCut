@@ -245,7 +245,8 @@ private final class AudioSource: @unchecked Sendable {
             let length = CMBlockBufferGetDataLength(block)
             var chunk = [Float](repeating: 0, count: length / MemoryLayout<Float>.size)
             chunk.withUnsafeMutableBytes { raw in
-                _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: raw.baseAddress!)
+                guard let base = raw.baseAddress else { return }
+                _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: base)
             }
             interleaved += chunk
         }
@@ -282,8 +283,9 @@ private final class AudioSource: @unchecked Sendable {
             offsetToData: 0, dataLength: bytes, flags: kCMBlockBufferAssureMemoryNowFlag, blockBufferOut: &block)
         guard let block else { throw ReverseError("Out of memory while reversing sound") }
         samples.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
             _ = CMBlockBufferReplaceDataBytes(
-                with: raw.baseAddress! + offset * channels * 4, blockBuffer: block, offsetIntoDestination: 0, dataLength: bytes)
+                with: base + offset * channels * 4, blockBuffer: block, offsetIntoDestination: 0, dataLength: bytes)
         }
         var buffer: CMSampleBuffer?
         CMAudioSampleBufferCreateReadyWithPacketDescriptions(

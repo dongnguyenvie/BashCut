@@ -91,7 +91,7 @@ extension Project {
     }
 }
 
-extension Media {
+public extension Media {
     /// Made by an `image.generate` provider (#550): review asks for the disclosure label over it.
-    public var isGenerated: Bool { self["generated"] == .bool(true) }
+    var isGenerated: Bool { self["generated"] == .bool(true) }
 }

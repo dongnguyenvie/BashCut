@@ -1,7 +1,7 @@
+@testable import BashCutProject
 import BashCutProjectFixtures
 import Foundation
 import Testing
-@testable import BashCutProject
 
 struct HistoryAvailabilityTests {
     @Test("Undo availability follows history without materializing snapshot arrays")

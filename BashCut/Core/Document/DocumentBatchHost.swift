@@ -1,7 +1,7 @@
+import AppKit
 import BashCutAutomation
 import BashCutDocument
 import BashCutEngine
-import AppKit
 import BashCutProject
 import Foundation
 import UserNotifications

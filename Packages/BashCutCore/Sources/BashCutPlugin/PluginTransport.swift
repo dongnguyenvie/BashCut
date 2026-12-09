@@ -51,8 +51,8 @@ public protocol PluginTransport: Sendable {
     func health(plugin: InstalledPlugin) async -> PluginHealth
 }
 
-extension PluginTransport {
-    public func call(
+public extension PluginTransport {
+    func call(
         plugin: InstalledPlugin, method: String, provider: String?, params: JSONValue,
         progress: PluginProgressHandler?
     ) async throws -> JSONValue {
@@ -60,7 +60,7 @@ extension PluginTransport {
     }
 
     // swiftlint:disable:next function_parameter_count
-    public func call(
+    func call(
         plugin: InstalledPlugin, method: String, provider: String?, params: JSONValue,
         progress: PluginProgressHandler?, host: PluginHostChannel
     ) async throws -> JSONValue {

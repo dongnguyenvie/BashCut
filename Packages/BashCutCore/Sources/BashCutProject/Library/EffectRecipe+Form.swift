@@ -3,8 +3,8 @@ import Foundation
 /// The recipe editor's form (a row per step, beside the JSON): each step's `op` and its other fields as text, read
 /// from and written back to the same params `library update --params` saves. Only `steps` changes; `parameters` and
 /// other keys stay as they are, and an older `{patch}` preset becomes one patch step.
-extension EffectRecipe {
-    public struct FormField: Sendable, Equatable {
+public extension EffectRecipe {
+    struct FormField: Sendable, Equatable {
         public var key: String
         /// The value as typed: a string as it is, anything else as compact JSON.
         public var text: String
@@ -15,7 +15,7 @@ extension EffectRecipe {
         }
     }
 
-    public struct FormStep: Sendable, Equatable {
+    struct FormStep: Sendable, Equatable {
         public var op: String
         public var fields: [FormField]
 
@@ -36,7 +36,7 @@ extension EffectRecipe {
     }
 
     /// The steps of `params` as form rows, fields in key order.
-    public static func formSteps(_ params: [String: JSONValue]) -> [FormStep] {
+    static func formSteps(_ params: [String: JSONValue]) -> [FormStep] {
         let steps: [[String: JSONValue]]
         if case .array(let list)? = params["steps"] {
             steps = list.map(\.object)
@@ -53,11 +53,11 @@ extension EffectRecipe {
     }
 
     /// Step fields that always hold text, so a title such as "2026" is not read as a number.
-    public static let formTextKeys: Set<String> = ["preset", "sfx", "text", "textPreset", "wordStyle", "ease"]
+    static let formTextKeys: Set<String> = ["preset", "sfx", "text", "textPreset", "wordStyle", "ease"]
 
     /// `params` with its steps replaced by the form's. An empty field stays an empty string, so the form keeps it to
     /// fill in (the check names it until it is).
-    public static func params(_ params: [String: JSONValue], steps: [FormStep]) -> [String: JSONValue] {
+    static func params(_ params: [String: JSONValue], steps: [FormStep]) -> [String: JSONValue] {
         var params = params
         params["patch"] = nil
         params["steps"] = .array(steps.map { step in
@@ -72,7 +72,7 @@ extension EffectRecipe {
     }
 
     /// A field's text: a string as it is, anything else as compact JSON.
-    public static func formText(_ value: JSONValue) -> String {
+    static func formText(_ value: JSONValue) -> String {
         switch value {
         case .string(let text): return text
         default:
@@ -84,7 +84,7 @@ extension EffectRecipe {
 
     /// The value typed `text` stands for: JSON when it reads as a number, true/false, null, an object, an array or a
     /// quoted string, else the text as a string (a "$name" parameter reference, a word).
-    public static func formValue(_ text: String) -> JSONValue {
+    static func formValue(_ text: String) -> JSONValue {
         (try? JSONDecoder().decode(JSONValue.self, from: Data(text.utf8))) ?? .string(text)
     }
 }

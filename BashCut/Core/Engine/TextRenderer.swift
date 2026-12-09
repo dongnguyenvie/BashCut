@@ -442,10 +442,10 @@ private struct WordColoring {
     }
 }
 
-extension ProjectFonts {
+public extension ProjectFonts {
     /// The font a text item draws with (its `textStyle.font`, else its preset's) and the characters of its text that
     /// font has no glyphs for (P1-E1); nil when every character is covered or the font itself is missing.
-    public static func missingGlyphs(_ item: Item) -> (font: String, characters: String)? {
+    static func missingGlyphs(_ item: Item) -> (font: String, characters: String)? {
         let look = CaptionStyle(item)
         // Each line with its own font (`textStyle.lines`) is checked against that font.
         for (index, text) in item.text.components(separatedBy: "\n").enumerated() {

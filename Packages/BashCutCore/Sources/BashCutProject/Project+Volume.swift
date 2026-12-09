@@ -1,14 +1,14 @@
 import Foundation
 
 /// Clip gain (`clip volume`, Inspector › Volume): `volumeDb` on a clip and its linked partner.
-extension Project {
+public extension Project {
     /// The clip gain in dB an item's `volumeDb` accepts.
-    public static let volumeDbRange: ClosedRange<Double> = -120...24
+    static let volumeDbRange: ClosedRange<Double> = -120...24
 
     /// `setProperties` of `volumeDb` for several items at once, to apply as one group: each clip with sound and its
     /// linked partner (picture and sound keep the same gain). A partner of a clip already listed is not repeated;
     /// unknown items and items without sound (text, images, graphics) are left out and returned as `skipped`.
-    public func volumeOperations(_ ids: [String], db: Double) throws -> (operations: [EditOperation], skipped: [String]) {
+    func volumeOperations(_ ids: [String], db: Double) throws -> (operations: [EditOperation], skipped: [String]) {
         guard db.isFinite, Self.volumeDbRange.contains(db) else {
             throw ProjectError.invalid("Volume must be between \(Self.volumeDbRange.lowerBound) and \(Self.volumeDbRange.upperBound) dB")
         }

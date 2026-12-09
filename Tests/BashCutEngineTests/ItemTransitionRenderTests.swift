@@ -1,10 +1,10 @@
 import AVFoundation
+@testable import BashCutEngine
 import BashCutProject
 import BashCutTestSupport
 import CoreImage
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 /// Transition kinds as an item's own entrance and exit (`enter`, `exit`), drawn inside the item's frame.
 struct ItemTransitionRenderTests {

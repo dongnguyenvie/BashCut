@@ -138,17 +138,17 @@ extension AgentKnowledgeStore {
     }
 }
 
-extension KnowledgeEntry {
+public extension KnowledgeEntry {
     /// A memo's or skill's text; nil for lessons and values.
-    public var text: String? {
+    var text: String? {
         if case .text(let text) = self { return text }
         return nil
     }
 }
 
-extension KnowledgeChange {
+public extension KnowledgeChange {
     /// The change as a unified diff of `before` and `after` (see `KnowledgeEntry.diffText`).
-    public var diff: String {
+    var diff: String {
         KnowledgeDiff.unified(before?.diffText ?? "", after?.diffText ?? "")
     }
 }

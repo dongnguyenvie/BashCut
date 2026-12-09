@@ -6,11 +6,11 @@ import Foundation
 // - Items never overlap on one layer; overlapping content lives on separate layers.
 // - Audio media never sits on a visual layer; audio layers take audio media or video media with sound.
 
-extension Track {
-    public var isVisual: Bool { kind != "audio" }
+public extension Track {
+    var isVisual: Bool { kind != "audio" }
 
     /// Whether `[at, at + duration)` is free on this layer, ignoring `ignoring` item IDs.
-    public func isFree(at: Int, duration: Int, ignoring: Set<String> = []) -> Bool {
+    func isFree(at: Int, duration: Int, ignoring: Set<String> = []) -> Bool {
         let end = at + duration
         return !items.contains { !ignoring.contains($0.id) && $0.at < end && at < $0.end }
     }

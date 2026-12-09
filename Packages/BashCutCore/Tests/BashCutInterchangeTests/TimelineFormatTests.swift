@@ -1,8 +1,8 @@
-import Foundation
-import Testing
 @testable import BashCutImport
 @testable import BashCutInterchange
 @testable import BashCutProject
+import Foundation
+import Testing
 
 @Suite("Timeline formats")
 struct TimelineFormatTests {

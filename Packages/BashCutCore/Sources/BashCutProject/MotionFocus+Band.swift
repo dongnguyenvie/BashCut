@@ -195,15 +195,15 @@ extension MotionFocus {
     }
 }
 
-extension MotionFocus.Region {
+public extension MotionFocus.Region {
     /// `[x, y, width, height]`, for results.
-    public var json: JSONValue { .array([x, y, width, height].map(JSONValue.number)) }
+    var json: JSONValue { .array([x, y, width, height].map(JSONValue.number)) }
 }
 
-extension Project {
+public extension Project {
     /// The focus framing of `rect` (source pixels) for a picture `item` on track `trackID`, inside `within`'s band at
     /// `local` frames into the item (`auto`: the band left visible there), and the band it framed into.
-    public func focusFraming(
+    func focusFraming(
         _ rect: MotionFocus.Region, item: Item, track trackID: String, within: MotionFocus.Within, at local: Int
     ) throws -> (framing: MotionFocus.Framing, band: MotionFocus.Region) {
         guard let media = media.first(where: { $0.id == item.mediaID }), let mediaWidth = media.width,

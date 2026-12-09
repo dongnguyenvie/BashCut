@@ -69,15 +69,15 @@ public struct CaptionReplace: Sendable, Equatable {
     }
 }
 
-extension Project {
+public extension Project {
     /// Text items on caption layers, in timeline order.
-    public var captionItems: [Item] {
+    var captionItems: [Item] {
         tracks.filter { $0.kind == TrackKind.text && $0.role == TrackRole.captions }.flatMap(\.items)
             .sorted { $0.at < $1.at }
     }
 
     /// One `setProperties` per caption `replace` changes, and the changes.
-    public func captionReplaceOperations(_ replace: CaptionReplace) throws -> (ops: [EditOperation], changes: [CaptionReplace.Change]) {
+    func captionReplaceOperations(_ replace: CaptionReplace) throws -> (ops: [EditOperation], changes: [CaptionReplace.Change]) {
         var operations: [EditOperation] = []
         var changes: [CaptionReplace.Change] = []
         for item in captionItems {
@@ -89,14 +89,14 @@ extension Project {
     }
 }
 
-extension Project {
+public extension Project {
     /// The textStyle fields `captions style` takes: the declared ones and `lines`.
-    public static let captionStyleFields = Set(ItemProperty.all.filter { $0.group == "textStyle" }.map(\.key))
+    static let captionStyleFields = Set(ItemProperty.all.filter { $0.group == "textStyle" }.map(\.key))
         .union(["lines"])
 
     /// One `setProperties` per caption restyling it (`captions style`): `preset` first (as `library apply`), then
     /// `style` merged into its textStyle (null removes a field), then `wordStyle` (null: words all at once).
-    public func captionStyleOperations(
+    func captionStyleOperations(
         preset: LibraryTextPreset? = nil, style: [String: JSONValue]? = nil, wordStyle: JSONValue? = nil
     ) throws -> [EditOperation] {
         guard preset != nil || style != nil || wordStyle != nil else {

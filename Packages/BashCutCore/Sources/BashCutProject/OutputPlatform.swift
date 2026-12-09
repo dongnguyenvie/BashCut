@@ -90,10 +90,15 @@ public struct OutputPlatform: Sendable, Equatable, Identifiable {
     /// The bitrate below which the platform does not re-compress, when known (P1-F2).
     public var bitrateMbps: Double? { facts["bitrateMbps"]?.value.double }
 
-    public static var tiktok: OutputPlatform { named("tiktok")! }
-    public static var reels: OutputPlatform { named("reels")! }
-    public static var shorts: OutputPlatform { named("shorts")! }
-    public static var youtube: OutputPlatform { named("youtube")! }
+    private static func builtIn(_ id: String) -> OutputPlatform {
+        guard let platform = named(id) else { preconditionFailure("the built-in platform table always has \(id)") }
+        return platform
+    }
+
+    public static var tiktok: OutputPlatform { builtIn("tiktok") }
+    public static var reels: OutputPlatform { builtIn("reels") }
+    public static var shorts: OutputPlatform { builtIn("shorts") }
+    public static var youtube: OutputPlatform { builtIn("youtube") }
 
     /// The platforms of the table in use.
     public static var all: [OutputPlatform] { PlatformData.current.platforms.map(OutputPlatform.init) }
@@ -115,14 +120,14 @@ public struct OutputPlatform: Sendable, Equatable, Identifiable {
     }
 }
 
-extension Project {
+public extension Project {
     /// The export presets this project is made for (`output.presets`), first one primary; set by the user, a recipe
     /// skill or the format menu. Empty when none were chosen.
-    public var outputPresets: [String] { self["output"]?.object["presets"]?.array.compactMap(\.string) ?? [] }
+    var outputPresets: [String] { self["output"]?.object["presets"]?.array.compactMap(\.string) ?? [] }
 
     /// The loudness an export of `preset` is normalized to and reviewed against (P0-K2): the project's
     /// `output.targets` for that preset, else the preset's platform, else the project's mix target.
-    public func loudnessTarget(preset: String, platform: OutputPlatform?) -> (lufs: Double, truePeak: Double) {
+    func loudnessTarget(preset: String, platform: OutputPlatform?) -> (lufs: Double, truePeak: Double) {
         let own = self["output"]?.object["targets"]?.object[preset]?.object ?? [:]
         return (
             own["integratedLUFS"]?.double ?? platform?.targetLUFS ?? targetLUFS,

@@ -1,9 +1,9 @@
 import AVFoundation
+@testable import BashCutEngine
 import BashCutProject
 import BashCutTestSupport
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 struct ExportEncodingTests {
     @Test("H264 exports put metadata before media, retain rational FPS and bound keyframe spacing")

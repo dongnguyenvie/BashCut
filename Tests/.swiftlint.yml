@@ -1,0 +1,4 @@
+# Tests assert on values they just built; a nil there should fail the test at its line, not add a guard.
+# Production code stays force-unwrap free (see the root .swiftlint.yml).
+disabled_rules:
+  - force_unwrapping

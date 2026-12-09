@@ -1,5 +1,5 @@
-@preconcurrency import Dispatch
 import Darwin
+@preconcurrency import Dispatch
 import Foundation
 
 public final class ProjectFileMonitor: @unchecked Sendable {

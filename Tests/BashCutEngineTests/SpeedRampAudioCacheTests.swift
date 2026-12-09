@@ -1,9 +1,9 @@
 import AVFoundation
+@testable import BashCutEngine
 import BashCutProject
 import BashCutTestSupport
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 struct SpeedRampAudioCacheTests {
     private func project(root: URL) throws -> Project {

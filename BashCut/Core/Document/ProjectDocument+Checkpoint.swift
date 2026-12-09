@@ -310,7 +310,7 @@ extension ProjectDocument {
             guard let gate = WorkflowGate(id: id), let mode = arguments.optionalString("mode").flatMap(WorkflowGate.Mode.init)
             else { throw RPCFailure(-32602, "Give a gate (G1…G5 or a name) and a mode (ask, notify, skip)") }
             let current = settings.gateMode(gate)
-            if author != .user, order.firstIndex(of: mode)! < order.firstIndex(of: current)! {
+            if author != .user, (order.firstIndex(of: mode) ?? 0) < (order.firstIndex(of: current) ?? 0) {
                 throw RPCFailure(-32001, "Only the user can loosen a gate (Settings → Agents → Workflow gates)")
             }
             settings.setGateMode(gate, mode)
@@ -336,7 +336,8 @@ extension ProjectDocument {
         let root = fileURL?.deletingLastPathComponent()
         let attachments = (arguments.optionalString("attach") ?? "").split(separator: ",").map { part -> URL in
             let path = part.trimmingCharacters(in: .whitespaces)
-            return path.hasPrefix("/") || root == nil ? URL(fileURLWithPath: path) : root!.appendingPathComponent(path)
+            guard let root, !path.hasPrefix("/") else { return URL(fileURLWithPath: path) }
+            return root.appendingPathComponent(path)
         }
         if let missing = attachments.first(where: { !FileManager.default.fileExists(atPath: $0.path) }) {
             throw RPCFailure(-32602, "Attachment not found: \(missing.path)")

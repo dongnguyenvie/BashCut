@@ -1,6 +1,6 @@
+@testable import BashCutProject
 import BashCutProjectFixtures
 import Testing
-@testable import BashCutProject
 
 struct ExistingMediaTests {
     @Test("Importing a file already in the project finds its media only while the file is unchanged")

@@ -120,7 +120,8 @@ public actor WaveformAnalyzer {
         guard length > 0 else { return }
         var data = Data(count: length)
         let status = data.withUnsafeMutableBytes { bytes in
-            CMBlockBufferCopyDataBytes(buffer, atOffset: 0, dataLength: length, destination: bytes.baseAddress!)
+                guard let base = bytes.baseAddress else { return OSStatus(kCMBlockBufferBadPointerParameterErr) }
+            return CMBlockBufferCopyDataBytes(buffer, atOffset: 0, dataLength: length, destination: base)
         }
         guard status == kCMBlockBufferNoErr else { throw ProjectError.invalid("Cannot read waveform PCM") }
         data.withUnsafeBytes { bytes in

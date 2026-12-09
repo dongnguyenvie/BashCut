@@ -1,5 +1,5 @@
-import Foundation
 import BashCutProject
+import Foundation
 
 public struct LegacyEDLImportReport: Sendable, Equatable {
     public let project: Project
@@ -278,8 +278,8 @@ public struct LegacyEDLFormat: TimelineImporter {
     }
 }
 
-extension LegacyEDLImportReport {
-    public var timelineImport: TimelineImport {
+public extension LegacyEDLImportReport {
+    var timelineImport: TimelineImport {
         TimelineImport(
             project: project, title: "EDL import report", sourceName: "EDL",
             counts: [

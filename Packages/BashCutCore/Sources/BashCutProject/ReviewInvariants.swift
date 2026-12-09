@@ -94,10 +94,10 @@ public enum ReviewRounds {
     }
 }
 
-extension TimelineReview {
+public extension TimelineReview {
     /// Open issues whose ID starts with one of the project's `review.blockExport` prefixes (P1-E1): an export of the
     /// project refuses while any is left. Empty without the setting.
-    public static func blockingExport(_ project: Project, issues: [ReviewIssue]) -> [ReviewIssue] {
+    static func blockingExport(_ project: Project, issues: [ReviewIssue]) -> [ReviewIssue] {
         let prefixes = project["review"]?.object["blockExport"]?.array.compactMap(\.string) ?? []
         guard !prefixes.isEmpty else { return [] }
         return issues.filter { issue in

@@ -1,7 +1,7 @@
 import AVFoundation
+@testable import BashCutEngine
 import BashCutProject
 import Testing
-@testable import BashCutEngine
 
 struct SpeedRampPlanTests {
     @Test("Flat ramps use one piece and preserve exact endpoints")

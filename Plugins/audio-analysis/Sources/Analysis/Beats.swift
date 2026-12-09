@@ -55,13 +55,15 @@ public enum BeatTracker {
         var index = 0
         while start + frameSize <= samples.count {
             samples.withUnsafeBufferPointer { buffer in
-                vDSP_vmul(buffer.baseAddress! + start, 1, window, 1, &frame, 1, vDSP_Length(frameSize))
+                guard let base = buffer.baseAddress else { return }
+                vDSP_vmul(base + start, 1, window, 1, &frame, 1, vDSP_Length(frameSize))
             }
             real.withUnsafeMutableBufferPointer { realPointer in
                 imaginary.withUnsafeMutableBufferPointer { imaginaryPointer in
-                    var split = DSPSplitComplex(realp: realPointer.baseAddress!, imagp: imaginaryPointer.baseAddress!)
+                    guard let realBase = realPointer.baseAddress, let imaginaryBase = imaginaryPointer.baseAddress else { return }
+                    var split = DSPSplitComplex(realp: realBase, imagp: imaginaryBase)
                     frame.withUnsafeBufferPointer { framePointer in
-                        framePointer.baseAddress!.withMemoryRebound(to: DSPComplex.self, capacity: bins) {
+                        framePointer.baseAddress?.withMemoryRebound(to: DSPComplex.self, capacity: bins) {
                             vDSP_ctoz($0, 2, &split, 1, vDSP_Length(bins))
                         }
                     }
@@ -120,9 +122,10 @@ public enum BeatTracker {
         let length = envelope.count - maximumLag - 1
         guard length > 0 else { return correlation }
         envelope.withUnsafeBufferPointer { buffer in
+            guard let base = buffer.baseAddress else { return }
             for lag in 0...(maximumLag + 1) {
                 var value: Float = 0
-                vDSP_dotpr(buffer.baseAddress!, 1, buffer.baseAddress! + lag, 1, &value, vDSP_Length(length))
+                vDSP_dotpr(base, 1, base + lag, 1, &value, vDSP_Length(length))
                 correlation[lag] = value
             }
         }

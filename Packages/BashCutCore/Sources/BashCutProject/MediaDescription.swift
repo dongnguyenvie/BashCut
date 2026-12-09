@@ -234,8 +234,8 @@ public struct MediaDescription: Sendable, Equatable {
     }
 }
 
-extension MediaDescription.Shot {
-    public var json: JSONValue {
+public extension MediaDescription.Shot {
+    var json: JSONValue {
         var row = extra
         row["start"] = MediaDescription.number(start)
         row["end"] = MediaDescription.number(end)
@@ -255,16 +255,16 @@ extension MediaDescription.Shot {
     }
 
     /// The facts without timing, for views that place the shot elsewhere (`review.shots`).
-    public var factsJSON: JSONValue {
+    var factsJSON: JSONValue {
         var row = json.object
         for key in ["start", "end", "looked", "note"] { row[key] = nil }
         return .object(row)
     }
 }
 
-extension Media {
+public extension Media {
     /// The stored description, when it reads; an invalid one is rejected by validation before it can be stored.
-    public var shotDescription: MediaDescription? {
+    var shotDescription: MediaDescription? {
         guard let value = fields["description"], value != .null else { return nil }
         return try? MediaDescription(json: value, duration: durationSeconds)
     }

@@ -1,6 +1,6 @@
+@testable import BashCutProject
 import BashCutProjectFixtures
 import Testing
-@testable import BashCutProject
 
 struct HistoryNoOpTests {
     @Test("An edit that changes nothing keeps the revision and adds no undo step")

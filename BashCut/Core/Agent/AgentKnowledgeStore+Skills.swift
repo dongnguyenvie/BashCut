@@ -257,10 +257,10 @@ extension AgentKnowledgeStore {
     }
 }
 
-extension SkillFrontMatter {
+public extension SkillFrontMatter {
     /// The `## ` sections of a skill, each with its text up to the next one; the part before the first is "Intro"
     /// (front matter left out).
-    public static func sections(_ text: String) -> [(heading: String, text: String)] {
+    static func sections(_ text: String) -> [(heading: String, text: String)] {
         var body = Substring(text)
         if body.hasPrefix("---\n"), let end = body.dropFirst(4).range(of: "\n---\n") { body = body[end.upperBound...] }
         var sections: [(heading: String, text: String)] = [("Intro", "")]
@@ -276,9 +276,9 @@ extension SkillFrontMatter {
     }
 }
 
-extension AgentKnowledgeStore {
+public extension AgentKnowledgeStore {
     /// A kit skill's name without the `bc:` (Claude Code, Codex) or `bc-` (Codex's link) that agents see it by.
-    public static func kitSkillName(_ name: String) -> String {
+    static func kitSkillName(_ name: String) -> String {
         for prefix in ["bc:", "bc-"] where name.hasPrefix(prefix) && name.count > prefix.count {
             return String(name.dropFirst(prefix.count))
         }

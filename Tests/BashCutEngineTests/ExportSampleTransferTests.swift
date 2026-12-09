@@ -1,6 +1,6 @@
+@testable import BashCutEngine
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 private enum TransferTestError: Error { case read, writer }
 

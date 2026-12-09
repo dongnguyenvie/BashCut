@@ -76,15 +76,15 @@ public protocol JSONObject: Codable, Sendable, Equatable {
     init(fields: [String: JSONValue])
 }
 
-extension JSONObject {
-    public init(from decoder: any Decoder) throws {
+public extension JSONObject {
+    init(from decoder: any Decoder) throws {
         self.init(fields: try decoder.singleValueContainer().decode([String: JSONValue].self))
     }
-    public func encode(to encoder: any Encoder) throws {
+    func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(fields)
     }
-    public subscript(key: String) -> JSONValue? {
+    subscript(key: String) -> JSONValue? {
         get { fields[key] }
         set { fields[key] = newValue }
     }

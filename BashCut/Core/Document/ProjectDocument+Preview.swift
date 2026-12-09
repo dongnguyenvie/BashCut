@@ -1,5 +1,5 @@
-import AVFoundation
 import AppKit
+import AVFoundation
 import BashCutEngine
 import BashCutProject
 import Foundation

@@ -1,5 +1,5 @@
-import Testing
 @testable import BashCutProject
+import Testing
 
 @Test("LUT catalog entries and clip references validate and undo exactly")
 func colorLUTCatalog() throws {

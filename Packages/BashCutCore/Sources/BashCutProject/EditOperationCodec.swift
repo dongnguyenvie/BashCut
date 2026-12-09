@@ -3,12 +3,12 @@ import Foundation
 /// The one serialized form of an edit: `{"op": "split", "item": "c1", "atFrame": 30, ...}`.
 /// Agents, model APIs and the history journal all use it, so adding an operation means one
 /// `decode` case and one `json` case here plus its `applying` logic.
-extension EditOperation {
-    public static let maximumFrame = 2_000_000_000
+public extension EditOperation {
+    static let maximumFrame = 2_000_000_000
     /// `addTrack`'s index for "in front of the layers of its kind": the top visual layer, or the last sound layer.
-    public static let frontLayer = -1
+    static let frontLayer = -1
     /// The operation names an agent may send, for error messages.
-    public static let agentOperations = [
+    static let agentOperations = [
         "insert", "delete", "split", "trim", "move", "reorder", "slip", "roll", "setProperties", "setSpeed",
         "setSpeedCurve", "setSource", "setLinkedAudio", "addMedia", "addTrack", "deleteTrack", "moveTrack",
         "setTrackProperties", "setProjectProperties", "setFormat", "setProviderPreference", "setBeatGrid",
@@ -20,7 +20,7 @@ extension EditOperation {
     // swiftlint:disable cyclomatic_complexity
     /// Decodes one operation. `internal` operations (`group`, `restore`) are accepted only from
     /// trusted sources such as the history journal, never from agents.
-    public init(json value: JSONValue, allowInternal: Bool = false) throws {
+    init(json value: JSONValue, allowInternal: Bool = false) throws {
         let fields = value.object
         let read = OperationFields(fields: fields)
         let ripple = fields["ripple"] == .bool(true)
@@ -128,7 +128,7 @@ extension EditOperation {
 
     // swiftlint:enable cyclomatic_complexity
 
-    public var json: JSONValue {
+    var json: JSONValue {
         func op(_ name: String, _ fields: [String: JSONValue]) -> JSONValue {
             .object(fields.merging(["op": .string(name)]) { current, _ in current })
         }
@@ -218,11 +218,11 @@ extension EditOperation {
     }
 
     /// Codable uses the same `"op"` form so the journal and the wire format cannot drift.
-    public init(from decoder: any Decoder) throws {
+    init(from decoder: any Decoder) throws {
         self = try EditOperation(json: try decoder.singleValueContainer().decode(JSONValue.self), allowInternal: true)
     }
 
-    public func encode(to encoder: any Encoder) throws {
+    func encode(to encoder: any Encoder) throws {
         var container = encoder.singleValueContainer()
         try container.encode(json)
     }

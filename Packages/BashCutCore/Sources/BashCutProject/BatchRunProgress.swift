@@ -1,22 +1,22 @@
 import Foundation
 
 /// A run's time estimate, its retry and what quitting does to it.
-extension BatchRunStatus {
+public extension BatchRunStatus {
     /// Items a finished run can run again: failed, cancelled, skipped, interrupted or never started.
-    public var retryableItems: [Int] {
+    var retryableItems: [Int] {
         guard state.isFinished else { return [] }
         return items.indices.filter { [.failed, .cancelled, .skipped, .interrupted, .waiting].contains(items[$0].state) }
     }
 
     /// Seconds since the run (or its latest retry) started running, up to when it finished.
-    public func elapsed(now: Date = Date()) -> TimeInterval {
+    func elapsed(now: Date = Date()) -> TimeInterval {
         guard let runningSince else { return 0 }
         return max(0, (finishedAt ?? now).timeIntervalSince(runningSince))
     }
 
     /// Seconds left while it runs: the average time of the items this run finished (completed ones when there are
     /// any) times the items still waiting, plus what is left of the running one. Nil before the first item ends.
-    public func remaining(now: Date = Date()) -> TimeInterval? {
+    func remaining(now: Date = Date()) -> TimeInterval? {
         guard state == .running, let since = runningSince else { return nil }
         let ended = items.filter { item in
             guard let start = item.startedAt, let end = item.finishedAt else { return false }
@@ -34,7 +34,7 @@ extension BatchRunStatus {
     }
 
     /// Items done or failed out of all, for an overall progress bar (0…1).
-    public var fractionDone: Double {
+    var fractionDone: Double {
         guard !items.isEmpty else { return 0 }
         return Double(items.filter { $0.state.isFinished }.count) / Double(items.count)
     }
@@ -42,7 +42,7 @@ extension BatchRunStatus {
     /// Sets `indices` (default: every retryable item) to run again: steps that completed are kept, so each item goes
     /// on from the step that failed in the project it already made. False when there is nothing to retry.
     @discardableResult
-    public mutating func prepareRetry(_ indices: [Int]? = nil) -> Bool {
+    mutating func prepareRetry(_ indices: [Int]? = nil) -> Bool {
         let chosen = Set(indices ?? retryableItems).intersection(retryableItems)
         guard !chosen.isEmpty else { return false }
         for index in chosen {
@@ -66,7 +66,7 @@ extension BatchRunStatus {
     /// Marks a run that was not finished as interrupted (BashCut quit or stopped while it ran), so `batch retry` can
     /// go on from there. The item that was running runs all its steps again: they were not saved (the runner saves an
     /// item's project when its steps end), so it starts over in the project it made.
-    public mutating func markInterrupted(at date: Date = Date()) {
+    mutating func markInterrupted(at date: Date = Date()) {
         guard !state.isFinished || state == .interrupted else { return }
         for index in items.indices where items[index].state == .running {
             items[index].state = .interrupted

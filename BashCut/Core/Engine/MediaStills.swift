@@ -1,5 +1,5 @@
-@preconcurrency import AVFoundation
 import AppKit
+@preconcurrency import AVFoundation
 import BashCutProject
 import CoreGraphics
 import CoreText

@@ -1,8 +1,8 @@
+@testable import BashCutEngine
+import BashCutProject
 import CoreText
 import Foundation
 import Testing
-@testable import BashCutEngine
-import BashCutProject
 
 @Suite("Project fonts (#415)", .serialized)
 struct ProjectFontsTests {

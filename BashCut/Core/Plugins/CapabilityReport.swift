@@ -103,16 +103,16 @@ public struct CapabilityUnavailable: LocalizedError, Sendable, Equatable {
     public var errorDescription: String? { report.message }
 }
 
-extension CapabilityService {
+public extension CapabilityService {
     /// Capabilities BashCut calls besides a command's own (`CommandCatalog.capabilities`): forced alignment, which
     /// `captions align` prefers over transcription, review checks, chat and terminal agents. `capabilities get` lists
     /// them all even when nothing provides them.
-    public static let serviceCapabilities = [
+    static let serviceCapabilities = [
         "captions.align", PluginAPI.reviewCheck, PluginAPI.agentChat, PluginAPI.agentTerminal,
     ]
 
     /// Every provider of `capability` (serving `kind`) and whether it may run, without health checks.
-    public func capabilityStatus(_ capability: String, projectRoot: URL?, kind: LibraryKind? = nil) -> CapabilityReport {
+    func capabilityStatus(_ capability: String, projectRoot: URL?, kind: LibraryKind? = nil) -> CapabilityReport {
         let all = catalog(projectRoot: projectRoot).plugins
         let declaring = all.filter { plugin in
             (plugin.manifest.providers ?? []).contains { $0.capability == capability && (kind.map($0.serves) ?? true) }
@@ -136,14 +136,14 @@ extension CapabilityService {
 
     /// `capabilityStatus` with each runnable plugin's health checked in parallel. A check still running after
     /// `timeout` leaves its providers `ready` and `healthChecked` false.
-    public func checkedCapabilityStatus(
+    func checkedCapabilityStatus(
         _ capability: String, projectRoot: URL?, kind: LibraryKind? = nil, timeout: Duration = .seconds(8)
     ) async -> CapabilityReport {
         await checkedCapabilityStatuses([capability], projectRoot: projectRoot, kind: kind, timeout: timeout)[0]
     }
 
     /// Several capabilities at once: each runnable plugin's health is checked once, in parallel, for all of them.
-    public func checkedCapabilityStatuses(
+    func checkedCapabilityStatuses(
         _ capabilities: [String], projectRoot: URL?, kind: LibraryKind? = nil, timeout: Duration = .seconds(8)
     ) async -> [CapabilityReport] {
         var reports = capabilities.map { capabilityStatus($0, projectRoot: projectRoot, kind: kind) }

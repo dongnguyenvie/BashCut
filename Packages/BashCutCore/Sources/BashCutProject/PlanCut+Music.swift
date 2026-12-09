@@ -1,10 +1,10 @@
 import Foundation
 
-extension PlanCut {
+public extension PlanCut {
     /// The music bed (#630): one fixed level by default, `underVoiceDb` under the measured voice (plan apply measures
     /// it; until then, and without a voice, `fallbackVolumeDb`); ducking only when asked (`duck` or `duckDb`), and then
     /// gaps between lines shorter than `duckMinGapSeconds` keep the music down.
-    public struct Music: Sendable {
+    struct Music: Sendable {
         public static let defaultUnderVoiceDb = 16.0
         public static let fallbackVolumeDb = -20.0
         public static let defaultDuckDb = -14.0

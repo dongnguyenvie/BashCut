@@ -68,21 +68,21 @@ public enum RPCErrorCategory: String, Sendable, CaseIterable {
     }
 }
 
-extension RPCFailure {
+public extension RPCFailure {
     /// A failure with its category set by the thrower (busy failures, missing capabilities).
-    public init(_ code: Int, _ message: String, category: RPCErrorCategory, data: [String: JSONValue] = [:]) {
+    init(_ code: Int, _ message: String, category: RPCErrorCategory, data: [String: JSONValue] = [:]) {
         var fields = data
         fields["category"] = .string(category.rawValue)
         self.init(code, message, data: .object(fields))
     }
 
-    public var category: RPCErrorCategory {
+    var category: RPCErrorCategory {
         data?.object["category"]?.string.flatMap(RPCErrorCategory.init(rawValue:)) ?? .of(code: code)
     }
 
     /// The same failure with `category`, `retryable` and, where one exists, `remediation` in its data; what the
     /// thrower already put there wins. Other data stays (a non-object value moves to `detail`).
-    public var typed: RPCFailure {
+    var typed: RPCFailure {
         var fields: [String: JSONValue]
         switch data {
         case .object(let object)?: fields = object

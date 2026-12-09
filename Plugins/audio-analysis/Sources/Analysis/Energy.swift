@@ -30,7 +30,9 @@ public enum EnergyCurve {
         let blocks = samples.count / max(1, blockSize)
         let level: [Double] = (0..<blocks).map { index in
             var square: Float = 0
-            samples.withUnsafeBufferPointer { vDSP_measqv($0.baseAddress! + index * blockSize, 1, &square, vDSP_Length(blockSize)) }
+            samples.withUnsafeBufferPointer { buffer in
+                if let base = buffer.baseAddress { vDSP_measqv(base + index * blockSize, 1, &square, vDSP_Length(blockSize)) }
+            }
             return square > 0 ? max(-100, 10 * log10(Double(square))) : -100
         }
         let envelope = BeatTracker.onsetEnvelope(samples)

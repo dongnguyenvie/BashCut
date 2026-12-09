@@ -61,29 +61,29 @@ public struct WorkflowGate: Hashable, Sendable {
     public static let roundLimits = 1...10
 }
 
-extension SettingsModel {
-    public func gateMode(_ gate: WorkflowGate) -> WorkflowGate.Mode {
+public extension SettingsModel {
+    func gateMode(_ gate: WorkflowGate) -> WorkflowGate.Mode {
         workflowGatesRaw[gate.id].flatMap(WorkflowGate.Mode.init(rawValue:)) ?? WorkflowGate.defaultMode
     }
 
     /// A built-in gate at the default mode is not stored; a skill's gate is always stored, so Settings lists it.
-    public func setGateMode(_ gate: WorkflowGate, _ mode: WorkflowGate.Mode) {
+    func setGateMode(_ gate: WorkflowGate, _ mode: WorkflowGate.Mode) {
         workflowGatesRaw[gate.id] = mode == WorkflowGate.defaultMode && gate.isBuiltIn ? nil : mode.rawValue
     }
 
     /// Lists a skill's gate in Settings (at the default mode) the first time an agent stops at it.
-    public func noteGate(_ gate: WorkflowGate) {
+    func noteGate(_ gate: WorkflowGate) {
         if !gate.isBuiltIn, workflowGatesRaw[gate.id] == nil { workflowGatesRaw[gate.id] = WorkflowGate.defaultMode.rawValue }
     }
 
     /// The built-in gates, then the skills' gates seen so far by name.
-    public var workflowGates: [WorkflowGate] {
+    var workflowGates: [WorkflowGate] {
         WorkflowGate.builtIns + workflowGatesRaw.keys.compactMap(WorkflowGate.init(id:)).filter { !$0.isBuiltIn }
             .sorted { $0.id < $1.id }
     }
 
     /// `{gates: [{id, name, mode}], maxReviewRounds}` for `workflow.gates` and `context.get`.
-    public var workflowJSON: JSONValue {
+    var workflowJSON: JSONValue {
         .object([
             "gates": .array(workflowGates.map { gate in
                 .object(["id": .string(gate.id), "name": .string(gate.name), "mode": .string(gateMode(gate).rawValue)])

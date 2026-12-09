@@ -1,7 +1,7 @@
+@testable import BashCutEngine
 import CoreImage
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 /// The pixel effects of the swing, glitch, halftone, blur, wipe and shape transitions.
 struct TransitionFilterTests {

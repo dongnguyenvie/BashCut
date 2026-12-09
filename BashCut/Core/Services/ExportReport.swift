@@ -84,9 +84,9 @@ public struct ExportReport: Sendable {
     }
 }
 
-extension ExportReport {
+public extension ExportReport {
     /// The `export.status` fields for this report.
-    public var json: [String: JSONValue] {
+    var json: [String: JSONValue] {
             var result: [String: JSONValue] = [
                 "preset": .string(preset.rawValue),
                 "path": .string(receipt.url.path),

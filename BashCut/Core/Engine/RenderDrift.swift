@@ -35,7 +35,8 @@ public enum RenderDrift {
             let length = CMBlockBufferGetDataLength(block)
             var samples = [Float](repeating: 0, count: length / MemoryLayout<Float>.size)
             samples.withUnsafeMutableBytes { raw in
-                _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: raw.baseAddress!)
+                guard let base = raw.baseAddress else { return }
+                _ = CMBlockBufferCopyDataBytes(block, atOffset: 0, dataLength: length, destination: base)
             }
             for sample in samples {
                 sum += sample * sample

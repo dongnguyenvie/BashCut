@@ -385,9 +385,9 @@ public enum PlanCut {
 
 // MARK: Decoding the whole list
 
-extension PlanCut {
+public extension PlanCut {
     /// The list; throws at an entry that cannot be read (every such entry, in one message).
-    public static func decode(_ value: JSONValue) throws -> Spec {
+    static func decode(_ value: JSONValue) throws -> Spec {
         let spec = try decodeAll(value)
         guard spec.invalid.isEmpty else {
             throw ProjectError.invalid(spec.invalid.map(\.detail).joined(separator: "; "))
@@ -397,7 +397,7 @@ extension PlanCut {
 
     /// The list with every entry that cannot be read left out and reported in `invalid` (all at once, so one fix
     /// covers them); throws only when the list itself is not one.
-    public static func decodeAll(_ value: JSONValue) throws -> Spec {
+    static func decodeAll(_ value: JSONValue) throws -> Spec {
         guard case .object(let root) = value else { throw ProjectError.invalid("plan.cut must be an object {clips, titles, music}") }
         let clipValues = root["clips"]?.array ?? []
         let lineValues = root["voiceover"]?.array ?? []

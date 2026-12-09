@@ -1,7 +1,7 @@
+@testable import BashCutEngine
 import BashCutProject
 import CoreGraphics
 import Testing
-@testable import BashCutEngine
 
 struct TextCacheTests {
     private let size = CGSize(width: 320, height: 180)

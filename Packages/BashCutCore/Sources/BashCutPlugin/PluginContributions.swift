@@ -219,9 +219,9 @@ public struct PluginOption: Codable, Sendable, Equatable, Identifiable {
     }
 }
 
-extension Array where Element == PluginOption {
+public extension Array where Element == PluginOption {
     /// Validates `values` against the options, fills defaults and rejects unknown keys.
-    public func resolve(_ values: [String: JSONValue]) throws -> [String: JSONValue] {
+    func resolve(_ values: [String: JSONValue]) throws -> [String: JSONValue] {
         if let unknown = values.keys.sorted().first(where: { key in !contains { $0.id == key } }) {
             throw PluginError.invalid("Unknown parameter \(unknown)")
         }

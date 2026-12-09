@@ -1,8 +1,8 @@
+@testable import BashCutEngine
 import BashCutProject
 import CoreGraphics
 import Foundation
 import Testing
-@testable import BashCutEngine
 
 /// The rendered text layout for the review (#465) matches the pixels `TextRenderer` draws.
 struct TextLayoutTests {

@@ -68,16 +68,16 @@ struct PluginBrowseView: View {
     }
 }
 
-extension PluginBrowseView {
+fileprivate extension PluginBrowseView {
     /// Says why the list is empty: loading, nothing published, nothing matching, or nothing to update.
-    fileprivate var emptyTitle: String {
+    var emptyTitle: String {
         if updatesOnly { return String(localized: "Everything is up to date") }
         guard let registry = model.registry else { return String(localized: "Loading plugins…") }
         if registry.plugins.isEmpty { return String(localized: "No plugins published yet") }
         return String(localized: "No plugins match")
     }
 
-    fileprivate var emptyDetail: String? {
+    var emptyDetail: String? {
         guard !updatesOnly, let registry = model.registry else { return nil }
         if registry.plugins.isEmpty {
             return String(format: String(localized: "The registry at %@ lists no plugins."),
