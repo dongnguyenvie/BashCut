@@ -1,6 +1,6 @@
 import BashCutAgent
-import BashCutDocument
 import BashCutPlugin
+import BashCutServices
 import Foundation
 import Observation
 

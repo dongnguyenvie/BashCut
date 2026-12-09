@@ -1,5 +1,5 @@
 import AppKit
-import BashCutDocument
+import BashCutServices
 import BashCutPlugin
 import BashCutProject
 import SwiftUI

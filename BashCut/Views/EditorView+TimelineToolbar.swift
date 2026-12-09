@@ -1,5 +1,5 @@
 import BashCutAutomation
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// The strip over the timeline, in four groups: edit (Split, Delete), Add (layers), view toggles with labels

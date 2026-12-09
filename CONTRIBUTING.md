@@ -76,8 +76,23 @@ Each run writes its full log to `build/logs/` and prints one PASS/FAIL line.
 | Module | Sources | Tests |
 |---|---|---|
 | `BashCutProject`, `BashCutPlugin`, `BashCutImport`, `BashCutInterchange` | `Packages/BashCutCore/Sources/<Module>` | `Packages/BashCutCore/Tests/<Module>Tests` |
-| `BashCutEngine`, `BashCutStorage`, `BashCutAgent`, `BashCutAutomation`, `BashCutPlugins`, `BashCutDocument` | `BashCut/Core/<Folder>` | `Tests/<Module>Tests` |
+| `BashCutEngine`, `BashCutStorage`, `BashCutAgent`, `BashCutAutomation`, `BashCutPlugins`, `BashCutServices`, `BashCutEditor` | `BashCut/Core/<Folder>` | `Tests/<Module>Tests` |
 | App (views, `ProjectDocument`) | `BashCut/` | via the library modules it calls |
+
+Module names follow their folders (`BashCut/Core/Services` is `BashCutServices`); a new library changes
+`Package.swift` and `project.yml` together.
+
+Where a test goes:
+
+| What the change touches | Put the logic in | Test it in |
+|---|---|---|
+| Project model, edit operations, validation, review rules | `BashCutProject` | `Packages/BashCutCore/Tests/BashCutProjectTests` |
+| Rendering, audio, preview frames | `BashCutEngine` | `Tests/BashCutEngineTests` |
+| What a document command does to the project (parsing its arguments, the edit or result it builds) | `BashCutEditor`, as a function of the arguments and the project | `Tests/BashCutEditorTests` |
+| Command catalog, wire format, CLI parsing | `BashCutAutomation` | `Tests/BashCutAutomationTests` |
+| Jobs, export queue, preview controller, settings | `BashCutServices` | `Tests/BashCutServicesTests` |
+| A `ProjectDocument` handler | keep only state, async work and the commit in `BashCut/Core/Document`; move the rest to `BashCutEditor` | the moved part, in `Tests/BashCutEditorTests` |
+| A view | `BashCut/Views` | its model's module (UI is checked by hand and `scripts/verify.sh xcode test`) |
 
 Shared fixtures: `Tests/BashCutTestSupport` (`TestFixtures.mediaRoot`, `requireVideo()`,
 `temporaryDirectory()`, `writeTone()`) and `Packages/BashCutCore/Tests/BashCutProjectFixtures`

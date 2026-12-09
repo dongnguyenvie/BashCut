@@ -1,6 +1,6 @@
 import AppKit
 import BashCutAgent
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// Settings › Agents: the agent kit (editing skills) for BashCut's Claude and Codex tabs, setting it up for Claude

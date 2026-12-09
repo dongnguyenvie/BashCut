@@ -1,5 +1,5 @@
 import AppKit
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// Settings › Storage: one row per plugin with its total (largest first; expand for code, data and downloads),

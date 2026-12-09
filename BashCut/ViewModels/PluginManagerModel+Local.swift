@@ -1,5 +1,5 @@
 import AppKit
-import BashCutDocument
+import BashCutServices
 import BashCutPlugin
 import BashCutPlugins
 import Foundation

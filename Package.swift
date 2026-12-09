@@ -20,7 +20,8 @@ let package = Package(
                .library(name: "BashCutAutomation", targets: ["BashCutAutomation"]),
                .library(name: "BashCutAgent", targets: ["BashCutAgent"]),
                .library(name: "BashCutPlugins", targets: ["BashCutPlugins"]),
-               .library(name: "BashCutDocument", targets: ["BashCutDocument"]),
+               .library(name: "BashCutServices", targets: ["BashCutServices"]),
+               .library(name: "BashCutEditor", targets: ["BashCutEditor"]),
                .library(name: "BashCutTestSupport", targets: ["BashCutTestSupport"])],
     dependencies: [.package(path: "Packages/BashCutCore"),
                    .package(url: "https://github.com/pointfreeco/swift-snapshot-testing", from: "1.17.0"),
@@ -40,11 +41,15 @@ let package = Package(
             .product(name: "BashCutPlugin", package: "BashCutCore")], path: "BashCut/Core/Agent"),
         .target(name: "BashCutPlugins", dependencies: [.product(name: "BashCutProject", package: "BashCutCore"),
             .product(name: "BashCutPlugin", package: "BashCutCore")], path: "BashCut/Core/Plugins"),
-        .target(name: "BashCutDocument", dependencies: ["BashCutEngine", "BashCutPlugins", "BashCutAutomation", "BashCutStorage",
+        .target(name: "BashCutServices", dependencies: ["BashCutEngine", "BashCutPlugins", "BashCutAutomation", "BashCutStorage",
             .product(name: "BashCutImport", package: "BashCutCore"),
             .product(name: "BashCutProject", package: "BashCutCore"),
             .product(name: "BashCutInterchange", package: "BashCutCore"),
             .product(name: "BashCutPlugin", package: "BashCutCore")], path: "BashCut/Core/Services"),
+        // The UI-free logic of ProjectDocument's command handlers (#695): what reads only the project, the arguments
+        // and project files. The app's ProjectDocument+<Area>.swift keeps state, rendering and commits.
+        .target(name: "BashCutEditor", dependencies: ["BashCutEngine", "BashCutAutomation",
+            .product(name: "BashCutProject", package: "BashCutCore")], path: "BashCut/Core/Editor"),
         .executableTarget(name: "bashcut-bench", dependencies: ["BashCutEngine",
             .product(name: "BashCutProject", package: "BashCutCore")], path: "Tools/Bench"),
         .executableTarget(name: "bashcut-fixtures", dependencies: ["BashCutTestSupport"], path: "Tools/Fixtures"),
@@ -60,13 +65,13 @@ let package = Package(
         .executableTarget(name: "bashcut-vision", dependencies: ["BashCutVisionAnalysis"],
                           path: "Plugins/vision/Sources/Provider"),
         .executableTarget(name: "BashCut", dependencies: [
-            "BashCutEngine", "BashCutStorage", "BashCutDocument", "BashCutAgent", "BashCutAutomation", "BashCutPlugins",
+            "BashCutEngine", "BashCutStorage", "BashCutServices", "BashCutEditor", "BashCutAgent", "BashCutAutomation", "BashCutPlugins",
             .product(name: "BashCutProject", package: "BashCutCore"),
             .product(name: "BashCutImport", package: "BashCutCore"),
             .product(name: "BashCutInterchange", package: "BashCutCore"),
             .product(name: "BashCutPlugin", package: "BashCutCore"),
             .product(name: "SwiftTerm", package: "SwiftTerm")], path: "BashCut",
-            exclude: ["Core/Engine", "Core/Storage", "Core/Agent", "Core/Automation", "Core/Plugins", "Core/Services",
+            exclude: ["Core/Engine", "Core/Storage", "Core/Agent", "Core/Automation", "Core/Plugins", "Core/Services", "Core/Editor",
                       "Info.plist", "BashCut.entitlements", "Helper.entitlements", "Assets.xcassets", "Resources"]),
         // Tests: one target per module plus shared fixtures (generated media, scratch folders, synthetic audio).
         .target(name: "BashCutTestSupport", path: "Tests/BashCutTestSupport"),
@@ -84,11 +89,13 @@ let package = Package(
             .product(name: "BashCutPlugin", package: "BashCutCore")]),
         .testTarget(name: "BashCutAudioAnalysisTests", dependencies: ["BashCutAudioAnalysis"]),
         .testTarget(name: "BashCutVisionAnalysisTests", dependencies: ["BashCutVisionAnalysis", "BashCutTestSupport"]),
-        .testTarget(name: "BashCutDocumentTests", dependencies: ["BashCutDocument", "BashCutEngine", "BashCutStorage",
+        .testTarget(name: "BashCutServicesTests", dependencies: ["BashCutServices", "BashCutEngine", "BashCutStorage",
             "BashCutAudioAnalysis", "BashCutPlugins",
             "BashCutAutomation", "BashCutTestSupport",
             .product(name: "BashCutProject", package: "BashCutCore"),
             .product(name: "BashCutInterchange", package: "BashCutCore")]),
+        .testTarget(name: "BashCutEditorTests", dependencies: ["BashCutEditor", "BashCutAutomation", "BashCutEngine",
+            "BashCutTestSupport", .product(name: "BashCutProject", package: "BashCutCore")]),
     ]
 )
 

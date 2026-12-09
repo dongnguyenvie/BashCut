@@ -1,7 +1,7 @@
 import AVFoundation
-import BashCutDocument
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import Foundation
 import UniformTypeIdentifiers
 

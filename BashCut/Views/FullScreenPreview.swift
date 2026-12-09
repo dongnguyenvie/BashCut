@@ -1,7 +1,7 @@
 import AppKit
 import AVFoundation
 import BashCutAutomation
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// Full-screen preview (#530): a borderless window over a whole screen with the program picture alone. It shows the

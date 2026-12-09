@@ -1,7 +1,7 @@
-import BashCutDocument
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// One registry plugin as Browse and Updates show it.

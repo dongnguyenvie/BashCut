@@ -1,4 +1,4 @@
-import BashCutDocument
+import BashCutServices
 import BashCutPlugin
 import BashCutPlugins
 import SwiftUI

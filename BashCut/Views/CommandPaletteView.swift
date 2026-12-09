@@ -1,4 +1,4 @@
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// ⇧⌘P: search every menu-bar command by name and run it with Enter. Built from `MenuCatalog`.

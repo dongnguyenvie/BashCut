@@ -1,7 +1,7 @@
 import AppKit
 import BashCutAgent
 import BashCutAutomation
-import BashCutDocument
+import BashCutServices
 import BashCutEngine
 import SwiftUI
 

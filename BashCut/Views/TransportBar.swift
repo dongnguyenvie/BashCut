@@ -1,5 +1,5 @@
 import BashCutAutomation
-import BashCutDocument
+import BashCutServices
 import SwiftUI
 
 /// Play controls, position slider and time under the viewer. It is its own view because it reads the playhead,

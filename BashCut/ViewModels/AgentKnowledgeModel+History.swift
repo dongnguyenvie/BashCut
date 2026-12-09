@@ -1,5 +1,5 @@
 import BashCutAgent
-import BashCutDocument
+import BashCutServices
 import Foundation
 
 /// The History section of the Knowledge window (#70): every recorded change, its diff, and revert.

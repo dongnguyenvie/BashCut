@@ -1,5 +1,5 @@
 import BashCutAgent
-import BashCutDocument
+import BashCutServices
 import BashCutPlugin
 import Foundation
 

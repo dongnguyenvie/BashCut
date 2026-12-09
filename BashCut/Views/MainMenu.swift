@@ -1,6 +1,6 @@
 import AppKit
 import BashCutAutomation
-import BashCutDocument
+import BashCutServices
 import BashCutPlugin
 
 /// The macOS menu bar: every editor action with its shortcut, in the standard Mac order (app, File, Edit,

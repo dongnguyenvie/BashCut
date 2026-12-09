@@ -95,7 +95,7 @@ targets:
     platform: macOS
     sources:
       - path: BashCut
-        excludes: [Core/Engine, Core/Storage, Core/Agent, Core/Automation, Core/Plugins, Core/Services, Info.plist, BashCut.entitlements, Resources/en.lproj, Resources/vi.lproj]
+        excludes: [Core/Engine, Core/Storage, Core/Agent, Core/Automation, Core/Plugins, Core/Services, Core/Editor, Info.plist, BashCut.entitlements, Resources/en.lproj, Resources/vi.lproj]
       - path: BashCut/Resources/en.lproj/InfoPlist.strings
         buildPhase: resources
       - path: BashCut/Resources/vi.lproj/InfoPlist.strings
@@ -182,7 +182,9 @@ targets:
       - package: BashCut
         product: BashCutPlugins
       - package: BashCut
-        product: BashCutDocument
+        product: BashCutServices
+      - package: BashCut
+        product: BashCutEditor
       - package: BashCutCore
         product: BashCutProject
       - package: BashCutCore
@@ -219,7 +221,9 @@ targets:
       - package: BashCut
         product: BashCutPlugins
       - package: BashCut
-        product: BashCutDocument
+        product: BashCutServices
+      - package: BashCut
+        product: BashCutEditor
       - package: BashCut
         product: BashCutTestSupport
       - package: BashCutCore
