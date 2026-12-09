@@ -15,6 +15,9 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 # BASHCUT_MCP_TEST_EXECUTABLE runs the handshake tests against another build (e.g. a release, to see a fix's test fail).
 MCP_EXECUTABLE = Path(os.environ.get('BASHCUT_MCP_TEST_EXECUTABLE') or ROOT / '.build/debug/bashcut-mcp')
+# Every wait ends as soon as its reply, connection or exit arrives; the limit only bounds a real hang. It is long because
+# this runs right after the full Swift suite, often beside other builds, where a process can take many seconds to start.
+WAIT = float(os.environ.get('BASHCUT_TEST_WAIT_SECONDS') or 60)
 # The initialize request Codex 0.160 sends, verbatim. Its object-valued `experimental` capability failed the handshake.
 CODEX_INITIALIZE = (b'{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18",'
                     b'"capabilities":{"experimental":{"codex/auth-change":{}},"elicitation":{"form":{},"url":{}}},'
@@ -27,13 +30,13 @@ def rpc_failure_server(path, failure):
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     listener.bind(str(path))
     listener.listen(1)
-    listener.settimeout(5)
+    listener.settimeout(WAIT)
 
     def serve():
         try:
             connection, _ = listener.accept()
             with connection:
-                connection.settimeout(5)
+                connection.settimeout(WAIT)
                 with connection.makefile('rb') as stream:
                     request = json.loads(stream.readline())
                 assert request['token'] == 'test-only-token'
@@ -47,7 +50,7 @@ def rpc_failure_server(path, failure):
     try:
         yield
     finally:
-        thread.join(timeout=6)
+        thread.join(timeout=WAIT + 1)
         listener.close()
         assert not thread.is_alive(), 'RPC fixture did not finish'
         if errors:
@@ -61,12 +64,12 @@ def rpc_capture_server(path, result):
     listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     listener.bind(str(path))
     listener.listen(1)
-    listener.settimeout(5)
+    listener.settimeout(WAIT)
 
     def serve():
         connection, _ = listener.accept()
         with connection:
-            connection.settimeout(5)
+            connection.settimeout(WAIT)
             with connection.makefile('rb') as stream:
                 request = json.loads(stream.readline())
             requests.append(request)
@@ -77,7 +80,7 @@ def rpc_capture_server(path, result):
     try:
         yield requests
     finally:
-        thread.join(timeout=6)
+        thread.join(timeout=WAIT + 1)
         listener.close()
         assert not thread.is_alive(), 'RPC fixture did not finish'
 
@@ -105,7 +108,7 @@ class MCPSession:
         self.send_raw(json.dumps(message).encode())
 
     def receive(self):
-        deadline = time.monotonic() + 5
+        deadline = time.monotonic() + WAIT
         while b'\n' not in self.pending:
             remaining = deadline - time.monotonic()
             self.test.assertGreater(remaining, 0, 'MCP response timed out')
@@ -127,10 +130,10 @@ class MCPSession:
         if self.process.poll() is None:
             self.process.stdin.close()
             try:
-                self.process.wait(timeout=5)
+                self.process.wait(timeout=WAIT)
             except subprocess.TimeoutExpired:
                 self.process.kill()
-                self.process.wait(timeout=5)
+                self.process.wait(timeout=WAIT)
         for stream in [self.process.stdin, self.process.stdout, self.process.stderr]:
             stream.close()
 
@@ -241,7 +244,7 @@ class MCPProcessTests(unittest.TestCase):
                         result = subprocess.run([str(ROOT / '.build/debug/bashcut'), 'timeline', 'undo', '--base-rev', '1'],
                             env={'BASHCUT_SOCKET': str(path), 'BASHCUT_SESSION_TOKEN': 'test-only-token',
                                  'BASHCUT_DEBUG_LOG': '1', 'BASHCUT_DEBUG_LOG_PATH': str(log)},
-                            capture_output=True, timeout=5)
+                            capture_output=True, timeout=WAIT)
                     self.assertEqual(result.returncode, status)
                     self.assertEqual(result.stdout, b'')
                     self.assertTypedFailure(json.loads(result.stderr), failure)
@@ -268,7 +271,7 @@ class MCPProcessTests(unittest.TestCase):
 
             def receive():
                 nonlocal pending
-                deadline = time.monotonic() + 5
+                deadline = time.monotonic() + WAIT
                 while b'\n' not in pending:
                     remaining = deadline - time.monotonic()
                     self.assertGreater(remaining, 0, 'MCP response timed out')
@@ -299,7 +302,7 @@ class MCPProcessTests(unittest.TestCase):
                 self.assertEqual(response.get('id'), 2)
                 self.assertTrue(response['result']['isError'])
                 process.stdin.close()
-                self.assertEqual(process.wait(timeout=5), 0)
+                self.assertEqual(process.wait(timeout=WAIT), 0)
                 text = log.read_text()
                 self.assertIn('tool call', text)
                 self.assertIn('unknown tool', text)
@@ -309,7 +312,7 @@ class MCPProcessTests(unittest.TestCase):
                 selector.close()
                 if process.poll() is None:
                     process.kill()
-                    process.wait(timeout=5)
+                    process.wait(timeout=WAIT)
                 for stream in [process.stdin, process.stdout, process.stderr]:
                     stream.close()
 

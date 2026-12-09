@@ -4,6 +4,7 @@ import BashCutInterchange
 import BashCutProject
 import BashCutServices
 import BashCutStorage
+import BashCutTestSupport
 import Foundation
 import Testing
 
@@ -77,13 +78,11 @@ struct ExportQueueTests {
             reserved: reserved)
     }
 
-    /// Polls for up to 30 s (a loaded machine runs the fake exports late), returning as soon as `condition` holds.
+    /// Returns as soon as `condition` holds; a loaded machine runs the fake exports late, so only a hang fails it.
     private func waitUntil(
         _ condition: @MainActor () -> Bool, sourceLocation: SourceLocation = #_sourceLocation
     ) async throws {
-        let deadline = ContinuousClock.now + .seconds(30)
-        while !condition(), ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
-        #expect(condition(), sourceLocation: sourceLocation)
+        #expect(try await TestWait.until { condition() }, sourceLocation: sourceLocation)
     }
 
     @Test("Exports run one at a time in request order and report progress as jobs")

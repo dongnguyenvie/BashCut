@@ -21,9 +21,9 @@ struct ToolRunnerTests {
 
     @Test func largeStderrBeforeStdoutDoesNotBlock() async throws {
         let tool = try script("\(Self.megabyteToStderr)\nprintf x")
-        let start = Date()
-        let result = try await ToolRunner.run(tool, timeout: 10)
-        #expect(Date().timeIntervalSince(start) < 5)
+        // A blocked pipe ends in the timeout, not an exit; no wall-clock bound, which a loaded run can exceed (#727).
+        let result = try await ToolRunner.run(tool, timeout: 120)
+        #expect(result.ending == .exited)
         #expect(result.succeeded)
         #expect(result.outputText == "x")
         #expect(result.error.count == 1_048_576)
@@ -32,9 +32,7 @@ struct ToolRunnerTests {
 
     @Test func largeStderrAndFailureKeepStatus() async throws {
         let tool = try script("\(Self.megabyteToStderr)\nexit 1")
-        let start = Date()
-        let result = try await ToolRunner.run(tool, timeout: 10)
-        #expect(Date().timeIntervalSince(start) < 5)
+        let result = try await ToolRunner.run(tool, timeout: 120)
         #expect(result.ending == .exited)
         #expect(result.status == 1)
         #expect(result.error.count == 1_048_576)
