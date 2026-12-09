@@ -22,8 +22,10 @@ struct PluginAddView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Label("Add Plugin", systemImage: "puzzlepiece.extension").font(.title2)
-            Text("Paste a link from the plugin's author, or choose a plugin on this Mac. These plugins are not from the "
-                + "BashCut registry: you see what they do and approve them before they run.")
+            Text("""
+                Paste a link from the plugin's author, or choose a plugin on this Mac. These plugins are not from the \
+                BashCut registry: you see what they do and approve them before they run.
+                """)
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             TextField("Link", text: $link, prompt: Text(verbatim: "https://github.com/user/my-plugin"))
                 .textFieldStyle(.roundedBorder).onSubmit(download)

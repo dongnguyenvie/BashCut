@@ -1,0 +1,1 @@
+- **Vietnamese now shows for the Brand library hint, Add Plugin text, voice takes, toolbar `Review…` and `Plugins (n)…`, and more.** Joined text literals and strings missing from the catalog showed in English; `scripts/check-string-catalog.py` now also checks code literals against the catalog.

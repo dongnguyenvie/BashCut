@@ -169,7 +169,7 @@ struct SettingsView: View {
                 Picker("Interface language", selection: $settings.interfaceLanguage) {
                     Text("System").tag("system")
                     Text("English").tag("en")
-                    Text("Tiếng Việt").tag("vi")
+                    Text(verbatim: "Tiếng Việt").tag("vi")
                 }.labelsHidden().fixedSize()
             }
         } footer: {

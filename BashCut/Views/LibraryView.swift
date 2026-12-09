@@ -108,7 +108,7 @@ struct LibraryView: View {
                                 media: media, root: document.fileURL?.deletingLastPathComponent(),
                                 workspace: document.settings.workspace)
                         }.buttonStyle(.plain).help("Open source viewer")
-                            .accessibilityLabel("Preview " + media.fileName).overlay { MediaWorkBadge(document: document, mediaID: media.id) }
+                            .accessibilityLabel("Preview \(media.fileName)").overlay { MediaWorkBadge(document: document, mediaID: media.id) }
                         Text(media.fileName).font(.caption2).lineLimit(1)
                         Text(mediaSummary(media)).font(.system(size: 9, design: .monospaced)).foregroundStyle(.secondary)
                         HStack(spacing: 6) {

@@ -76,7 +76,7 @@ struct KnowledgeSkillsSection: View {
         let valid = AgentKnowledgeStore.isValidSkillName(model.newSkillName)
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                TextField("new-skill-name", text: $model.newSkillName).textFieldStyle(.roundedBorder)
+                TextField(text: $model.newSkillName) { Text(verbatim: "new-skill-name") }.textFieldStyle(.roundedBorder)
                     .onSubmit { if valid { model.createSkill() } }
                 Picker("Scope", selection: $model.newSkillScope) {
                     Text("This project").tag(KnowledgeScope.project)

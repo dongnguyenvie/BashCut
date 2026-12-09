@@ -79,7 +79,7 @@ struct AgentSetupStepsView: View {
                     Text("Installing…").font(.caption).foregroundStyle(.secondary)
                 }
             } else if case .installed(let version) = checklist.skills {
-                Text("✓ v" + version).font(.caption.monospacedDigit()).foregroundStyle(.green)
+                Text(verbatim: "✓ v" + version).font(.caption.monospacedDigit()).foregroundStyle(.green)
             } else {
                 Button(checklist.skills == .outdated ? "Update" : "Install skills") { model.setUpKitFromPrompt() }
                     .buttonStyle(.borderedProminent).controlSize(.small)

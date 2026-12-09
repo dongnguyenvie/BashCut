@@ -232,14 +232,14 @@ struct ExportReportView: View {
             }
             Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 8) {
                 row("Preset", Text(LocalizedStringKey(report.preset.title)))
-                row("Duration", Text(report.receipt.duration.formatted(.number.precision(.fractionLength(2)))) + Text(" s"))
+                row("Duration", Text(report.receipt.duration.formatted(.number.precision(.fractionLength(2)))) + Text(verbatim: " s"))
                 row("Cuts", Text(report.cuts.formatted()))
                 row("Captions", Text(report.captionCount.formatted()))
                 row("Speech coverage", Text(report.speechCoverage, format: .percent.precision(.fractionLength(0))))
                 row("File size", Text(ByteCountFormatter.string(fromByteCount: report.receipt.bytes, countStyle: .file)))
                 row("LUFS", loudnessText)
                 if let gain = report.appliedGainDb {
-                    row("Normalization gain", Text(gain.formatted(.number.sign(strategy: .always()))) + Text(" dB"))
+                    row("Normalization gain", Text(gain.formatted(.number.sign(strategy: .always()))) + Text(verbatim: " dB"))
                 }
                 row("SRT", Text(report.includedSubRip ? "Included" : "Not included"))
                 if report.receipt.skippedFrames > 0 {
@@ -317,6 +317,6 @@ struct ExportReportView: View {
     private func percentagePoints(_ value: Double) -> Text {
         let points = value * 100
         return Text(points.formatted(.number.sign(strategy: .always()).precision(.fractionLength(1))))
-            + Text(" pp")
+            + Text(verbatim: " pp")
     }
 }

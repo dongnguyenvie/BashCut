@@ -14,8 +14,10 @@ struct BrandLibraryView: View {
             current
             Button("New Brand Kit…", systemImage: "plus") { document.beginNewBrand() }
             LibraryItemsSection(document: document, kinds: [.brand], tile: tile)
-            Text("Click a kit to use it in this project: titles and cards tied to the brand take its colours and fonts. "
-                + "Recipes, graphics and voiceover read it too.")
+            Text("""
+                Click a kit to use it in this project: titles and cards tied to the brand take its colours and fonts. \
+                Recipes, graphics and voiceover read it too.
+                """)
                 .font(.caption).foregroundStyle(.secondary)
         }
     }
@@ -111,7 +113,7 @@ struct BrandKitFields: View {
                 }
             }
             HStack {
-                TextField("New pose", text: $newPose, prompt: Text("wave"))
+                TextField("New pose", text: $newPose, prompt: Text(verbatim: "wave"))
                 Button("Add") {
                     let pose = newPose.trimmingCharacters(in: .whitespaces)
                     guard !pose.isEmpty, let first = stickers.first else { return }
@@ -130,7 +132,7 @@ struct BrandKitFields: View {
         }
         TextField("Disclosure", text: Binding(
             get: { params["disclosure"]?.string ?? "" },
-            set: { params["disclosure"] = $0.isEmpty ? nil : .string($0) }), prompt: Text("Ảnh tạo bằng AI"))
+            set: { params["disclosure"] = $0.isEmpty ? nil : .string($0) }), prompt: Text(verbatim: "Ảnh tạo bằng AI"))
             .task { stickers = (try? document.libraryCatalog.panelItems([.sticker]))?.filter { $0.file != nil } ?? [] }
     }
 
