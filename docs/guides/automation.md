@@ -340,6 +340,22 @@ bashcut --offline --project ~/Movies/BashCut/Trip timeline get --format text
   move to the headless host as #756 lands.
 - Media paths outside the project folder resolve against the app's agent workspace setting, read from its defaults.
 
+### MCP without the app
+
+`bashcut-mcp --headless PROJECT` serves MCP for one project with the app closed (headless H2, spec 15 §3.3):
+
+```
+bashcut-mcp --headless ~/Movies/BashCut/Demo --allow export.start [--allow-overwrite] [--author agent] [--no-edits]
+```
+
+- The bridge starts `bashcut-headless serve` next to it, with its socket in a private temporary folder and a fresh
+  session token, and proxies every call to it. `tools/list` shows only the tools a headless host runs; plugin
+  action tools are not listed. The flags mean what they mean for `bashcut --offline`.
+- The host holds the project's lock while it runs and saves after every edit.
+- When the MCP client closes the bridge (or the bridge dies), the host stops taking requests, lets running exports
+  finish (the lock file says `finishing-exports` meanwhile), cancels other jobs, writes a `job` line for each to
+  `.bashcut/run-log.jsonl`, saves, releases the lock and exits. A finished export is also in the export history.
+
 ## Version and updates
 
 `app version` returns this copy's version, build, plugin API and how it was installed: `homebrew`, `direct` (a zip

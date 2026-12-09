@@ -132,6 +132,11 @@ public enum CommandHost: String, Sendable {
         tokens[token] = author
         return token
     }
+    /// Accepts a token minted by the process that started this host (`bashcut-mcp --headless` passes it in
+    /// `BASHCUT_SESSION_TOKEN`), for `author`.
+    public func accept(token: String, author: Author) {
+        tokens[token] = author
+    }
     public func revoke(_ token: String) {
         tokens.removeValue(forKey: token)
         switchedProject.removeValue(forKey: token)

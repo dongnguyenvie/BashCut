@@ -402,6 +402,14 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
   `"overwrite": true`, and the audit records `export.start.auto-approved` with its `policy` or `.denied`. Settings ›
   General › Allow headless exports for this project writes the policy file. `bashcut --offline` forwards `--allow`
   and `--allow-overwrite`. Verified by `HeadlessExportTests`.
+- Headless MCP (#757, H2, first step): `bashcut-headless serve --project PATH --socket PATH` holds one session and
+  answers the Unix socket with the token in `BASHCUT_SESSION_TOKEN`, saving after every edit; `bashcut-mcp --headless
+  PROJECT [--allow …] [--allow-overwrite] [--author …] [--no-edits]` starts it in a private temporary folder, lists
+  only `hosts: .any` tools and proxies to it. On stdin close, SIGTERM or the bridge's death the host stops serving,
+  lets exports finish (lock state `finishing-exports`), cancels other jobs, writes a run log `job` line for each,
+  saves and releases the lock (`ProjectSession.shutDown`). `bashcut-fixtures --project FOLDER` writes a test project;
+  `BASHCUT_DEFAULTS_DOMAIN` points the headless defaults at a test domain. Verified by `SessionShutdownTests` and
+  `HeadlessMCPProcessTests` in `scripts/test-mcp-process.py`.
 - Batch-fix actions (#598, P2-C3): `captions replace`, `captions style` and `music replace` (core
   `CaptionReplace`, `captionStyleOperations`, `musicReplacePlan`), each one undoable edit and a valid batch step;
   brand kits (`library apply`) and re-export (the `export` step) already were. Core `BatchStepCatalog` lists the
