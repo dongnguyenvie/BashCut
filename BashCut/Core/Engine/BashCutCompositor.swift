@@ -202,8 +202,10 @@ public final class BashCutCompositor: NSObject, AVVideoCompositing, @unchecked S
             switch layer {
             case .video(let video):
                 guard let source = request.sourceFrame(byTrackID: video.trackID) else {
-                    fail(request, instruction, RenderFrameError(
-                        frame: frame, reason: "source frame missing", source: video.source), code: 2)
+                    let error = RenderFrameError(frame: frame, reason: "source frame missing", source: video.source)
+                    // A frame or two off the source's grid: draw this frame without the layer, keep rendering.
+                    if instruction.failures?.skip(error) == true { continue }
+                    fail(request, instruction, error, code: 2)
                     return
                 }
                 image = Self.picture(

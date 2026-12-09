@@ -108,6 +108,11 @@ public final class ExportQueue {
             ]
             // The rights facts of the media it plays (P2-H9), when the project asks for them.
             if let credits = result.credits { receipt["credits"] = credits }
+            // Frames drawn without a layer whose picture was missing (a cut a hair off the frame grid).
+            if result.receipt.skippedFrames > 0 {
+                receipt["skippedFrames"] = .integer(result.receipt.skippedFrames)
+                receipt["warnings"] = .array(result.receipt.warnings.map(JSONValue.string))
+            }
             return .object(receipt)
         }, finished: { [weak self] result in
             guard let self else { return }

@@ -141,10 +141,16 @@ public struct ExportReceipt: Sendable, Equatable {
     public let url: URL
     public let duration: Double
     public let bytes: Int64
+    /// Timeline frames written without one of their layers (its source picture was missing), and the first of
+    /// them named; empty when every layer drew.
+    public var skippedFrames = 0
+    public var warnings: [String] = []
 
-    public init(url: URL, duration: Double, bytes: Int64) {
+    public init(url: URL, duration: Double, bytes: Int64, skippedFrames: Int = 0, warnings: [String] = []) {
         self.url = url
         self.duration = duration
         self.bytes = bytes
+        self.skippedFrames = skippedFrames
+        self.warnings = warnings
     }
 }

@@ -91,15 +91,54 @@ public struct RenderFrameError: LocalizedError, Sendable, Equatable {
 /// The first frames a composition failed to render; shared by all of one build's instructions, read by the exporter
 /// and preview when AVFoundation reports only a generic failure.
 public final class RenderFailures: @unchecked Sendable {
+    /// Layer frames that may be missing before a render fails. A cut a hair off the source's frame grid (a 0.01 s
+    /// gap, a clip ending one frame past its last picture) leaves a lane without a picture for a frame or two; the
+    /// compositor draws that frame without the layer (the layers below, else black) instead of stopping the export.
+    /// More than this is a broken lane (a whole clip unreadable), which still fails naming the item.
+    public static let defaultTolerance = 12
+
     private let lock = NSLock()
     private var recorded: [RenderFrameError] = []
+    private var skippedFirst: [RenderFrameError] = []
+    private var skippedFrames: Set<Int> = []
+    public let tolerance: Int
 
-    public init() {}
+    public init(tolerance: Int = RenderFailures.defaultTolerance) {
+        self.tolerance = tolerance
+    }
 
     func record(_ error: RenderFrameError) {
         lock.lock()
         defer { lock.unlock() }
         if recorded.count < 8 { recorded.append(error) }
+    }
+
+    /// Notes a layer drawn without its source frame; false once more than `tolerance` timeline frames were skipped
+    /// (the frame must then fail). The same frame asked again (preview, a retried read) counts once.
+    func skip(_ error: RenderFrameError) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        let isNew = skippedFrames.insert(error.frame).inserted
+        guard skippedFrames.count <= tolerance else {
+            if isNew { skippedFrames.remove(error.frame) }
+            return false
+        }
+        if isNew, skippedFirst.count < 8 { skippedFirst.append(error) }
+        return true
+    }
+
+    /// Pictures drawn without one of their layers, by timeline frame (a span where nothing moves is one picture).
+    public var skippedCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return skippedFrames.count
+    }
+
+    /// The first skipped layer frames, with the item and media they belong to.
+    public var skipped: [RenderFrameError] {
+        lock.lock()
+        defer { lock.unlock() }
+        return skippedFirst
     }
 
     public var first: RenderFrameError? {
