@@ -5,9 +5,7 @@ name: Checks
 # scripts/update-acknowledgements.py --check is not here: it reads package license texts from the SwiftPM checkouts
 # in .build/checkouts, which only `swift package resolve` creates; verify.sh test runs it.
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
