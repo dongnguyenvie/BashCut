@@ -5,10 +5,10 @@ import Foundation
 
 /// Keyframe animation (Inspector › Video/Text › Animation and keyframes, Audio › Volume keyframe, `clip motion`,
 /// `clip keyframe`). Each change is one undoable `setProperties` edit of the item's `keyframes`.
-extension ProjectDocument {
+extension ProjectSession {
     /// The item `id` (the selection by default) when it can animate: a clip or image on a video layer, text, or
     /// sound (volume only).
-    func motionTarget(_ id: String? = nil) throws -> Item {
+    public func motionTarget(_ id: String? = nil) throws -> Item {
         try motionTargetAndTrack(id).item
     }
 
@@ -25,7 +25,7 @@ extension ProjectDocument {
 
     /// Replaces an item's animation, or removes it with nil.
     @discardableResult
-    func setMotion(
+    public func setMotion(
         _ motion: ItemMotion?, item id: String? = nil, label: String = "Animation", author: Author = .user,
         baseRevision: Int? = nil, coalescingKey: String? = nil
     ) throws -> Int {
@@ -38,7 +38,7 @@ extension ProjectDocument {
 
     /// Applies a `MotionPreset` sized to the item; "none" removes the animation.
     @discardableResult
-    func applyMotionPreset(_ preset: String, item id: String? = nil, author: Author = .user, baseRevision: Int? = nil)
+    public func applyMotionPreset(_ preset: String, item id: String? = nil, author: Author = .user, baseRevision: Int? = nil)
         throws -> Int
     {
         let (item, track) = try motionTargetAndTrack(id)
@@ -55,7 +55,7 @@ extension ProjectDocument {
     }
 
     /// The value `property` has at timeline `frame` (the playhead by default): from its keys, or the static value.
-    func motionValue(_ property: String, item: Item, at frame: Int? = nil) -> Double {
+    public func motionValue(_ property: String, item: Item, at frame: Int? = nil) -> Double {
         let local = Double((frame ?? playhead) - item.at)
         if let value = item.motion?.value(property, at: local) { return value }
         switch property {
@@ -77,7 +77,7 @@ extension ProjectDocument {
     /// Sets (or with `remove`, deletes) the key of `property` at timeline `frame` (the playhead by default), keeping
     /// the other keys. Values are clamped to the property's range.
     @discardableResult
-    func setKeyframe(
+    public func setKeyframe(
         _ property: String, value: Double?, at frame: Int? = nil, ease: ItemMotion.Ease? = nil, remove: Bool = false,
         item id: String? = nil, author: Author = .user, baseRevision: Int? = nil, coalesce: Bool = false
     ) throws -> Int {
@@ -112,7 +112,7 @@ extension ProjectDocument {
     /// Keys every property that moves the item's picture (volume on audio items) at the playhead with its current
     /// value (Inspector's diamond).
     @discardableResult
-    func keyframeAll(
+    public func keyframeAll(
         item id: String? = nil, at frame: Int? = nil, properties: [String]? = nil, author: Author = .user,
         baseRevision: Int? = nil
     ) throws -> Int {
@@ -135,7 +135,7 @@ extension ProjectDocument {
     /// frame when given) inside `within`'s band of the canvas, keeping the item's other keys. Returns the revision and
     /// the band (canvas pixels) the first framing landed in.
     @discardableResult
-    func applyFocus(
+    public func applyFocus(
         _ focus: String, to target: String? = nil, within: MotionFocus.Within = .auto,
         ease: ItemMotion.Ease = .easeInOut, item id: String? = nil, author: Author = .user, baseRevision: Int? = nil
     ) throws -> (revision: Int, band: MotionFocus.Region) {
@@ -157,9 +157,9 @@ extension ProjectDocument {
         return (revision, start.band)
     }
 
-    func registerMotionCommands() {
-        handleAuthored("clip.motion") { document, arguments, author in
-            let id = arguments.optionalString("item") ?? document.selectedID
+    func registerMotionCommands(_ commands: inout SessionCommands) {
+        commands.handleAuthored("clip.motion") { session, arguments, author in
+            let id = arguments.optionalString("item") ?? session.selectedID
             let base = try arguments.int("baseRev")
             let revision: Int
             if let focus = arguments.optionalString("focus") {
@@ -171,10 +171,10 @@ extension ProjectDocument {
                 do { within = try MotionFocus.Within(arguments.optionalString("within") ?? "auto") } catch {
                     throw RPCFailure.from(error, fallbackCode: -32602)
                 }
-                let focused = try document.applyFocus(
+                let focused = try session.applyFocus(
                     focus, to: arguments.optionalString("focusTo"), within: within, ease: ease ?? .easeInOut, item: id,
                     author: author, baseRevision: base)
-                let item = try document.motionTarget(id)
+                let item = try session.motionTarget(id)
                 return .object([
                     "rev": .integer(focused.revision), "item": .string(item.id), "keyframes": item["keyframes"] ?? .null,
                     "within": focused.band.json,
@@ -187,17 +187,17 @@ extension ProjectDocument {
                 }
                 let motion: ItemMotion
                 do { motion = try ItemMotion(json: json) } catch { throw RPCFailure.from(error, fallbackCode: -32602) }
-                revision = try document.setMotion(motion, item: id, author: author, baseRevision: base)
+                revision = try session.setMotion(motion, item: id, author: author, baseRevision: base)
             } else if let preset = arguments.optionalString("preset") {
-                revision = try document.applyMotionPreset(preset, item: id, author: author, baseRevision: base)
+                revision = try session.applyMotionPreset(preset, item: id, author: author, baseRevision: base)
             } else {
                 throw RPCFailure(-32602, "Give a preset (or none), keyframes or focus")
             }
-            let item = try document.motionTarget(id)
+            let item = try session.motionTarget(id)
             return .object(["rev": .integer(revision), "item": .string(item.id), "keyframes": item["keyframes"] ?? .null])
         }
-        handleAuthored("clip.keyframe") { document, arguments, author in
-            let id = arguments.optionalString("item") ?? document.selectedID
+        commands.handleAuthored("clip.keyframe") { session, arguments, author in
+            let id = arguments.optionalString("item") ?? session.selectedID
             let ease = try arguments.optionalString("ease").map { text -> ItemMotion.Ease in
                 guard let ease = ItemMotion.Ease(rawValue: text) else { throw RPCFailure(-32602, "Unknown ease \(text)") }
                 return ease
@@ -205,14 +205,14 @@ extension ProjectDocument {
             let base = try arguments.int("baseRev")
             let revision: Int
             if let property = arguments.optionalString("property") {
-                revision = try document.setKeyframe(
+                revision = try session.setKeyframe(
                     property, value: arguments.optionalDouble("value"), at: arguments.optionalInt("atFrame"), ease: ease,
                     remove: arguments.bool("remove"), item: id, author: author, baseRevision: base)
             } else {
-                revision = try document.keyframeAll(
+                revision = try session.keyframeAll(
                     item: id, at: arguments.optionalInt("atFrame"), author: author, baseRevision: base)
             }
-            let item = try document.motionTarget(id)
+            let item = try session.motionTarget(id)
             return .object(["rev": .integer(revision), "item": .string(item.id), "keyframes": item["keyframes"] ?? .null])
         }
     }

@@ -402,6 +402,15 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
   `"overwrite": true`, and the audit records `export.start.auto-approved` with its `policy` or `.denied`. Settings ›
   General › Allow headless exports for this project writes the policy file. `bashcut --offline` forwards `--allow`
   and `--allow-overwrite`. Verified by `HeadlessExportTests`.
+- Headless edits (#757, H2, edit step): `timeline.apply` (dry run, fingerprint), `timeline.cut-range`, undo and redo
+  and the layer, speed, volume, ramp, reverse, freeze, motion, keyframe, caption word, batch-fix, adjustment, text
+  line, backdrop and item transition commands moved into `ProjectSession` (`SessionEditCommands` and the
+  `Session*.swift` files that replaced their `ProjectDocument+` extensions), so a headless registry runs them with
+  `baseRev`. The library items edits use (`libraryCatalog`, `textPreset`, `librarySoundMedia`, `recordLibraryUse`)
+  moved too; the app adds its plugin library, selection, Recent list and font activation through `SessionHost`
+  (`pluginLibrary`, `select`, `libraryDidChange`, `projectFontAdded`). Headless there is no selection or playhead,
+  so a command that falls back to the selected clip needs its item named. `clip.reframe`, `project.*` edits, plan
+  cuts, images and `media.import` follow. Verified by `ProjectSessionTests.headlessEdits`.
 - Batch-fix actions (#598, P2-C3): `captions replace`, `captions style` and `music replace` (core
   `CaptionReplace`, `captionStyleOperations`, `musicReplacePlan`), each one undoable edit and a valid batch step;
   brand kits (`library apply`) and re-export (the `export` step) already were. Core `BatchStepCatalog` lists the

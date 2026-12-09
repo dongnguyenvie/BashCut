@@ -5,7 +5,7 @@
 run`, `--offline` forwarding, `"openIn": "app"`, the project reads and the review reads exist (`plan.check` moves
 with `+PlanCut` in H2; headless review has no text contrast, proof windows or contact sheets, which need the app's
 still renderer), and so do jobs and export with the §5 approval policy (headless exports run no plugin export steps
-or loudness normalization until H2 wires plugins; §8). H2–H3 are not built yet. [Implementation status](../status/implementation.md) and the [automation
+or loudness normalization until H2 wires plugins; §8). H2 (#757) is landing in steps, edit handlers first; H3 is not built yet. [Implementation status](../status/implementation.md) and the [automation
 guide](../guides/automation.md) describe what exists.
 
 ## 1. Problem

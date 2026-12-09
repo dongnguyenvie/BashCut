@@ -73,7 +73,7 @@ extension ProjectDocument {
                 let name = fix.arguments["label"]?.string ?? label
                 apply(.group(label: name, author: .user, ops: ops), label: name)
             case "timeline.close-gap":
-                _ = try closeGap(at: fix.arguments["atFrame"]?.int ?? 0, trackID: fix.arguments["track"]?.string)
+                _ = try session.closeGap(at: fix.arguments["atFrame"]?.int ?? 0, trackID: fix.arguments["track"]?.string)
             case "export.start":
                 ui.showReview = false
                 ui.showExport = true

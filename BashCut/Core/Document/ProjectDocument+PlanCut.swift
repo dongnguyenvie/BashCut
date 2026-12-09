@@ -2,6 +2,7 @@ import BashCutAutomation
 import BashCutEditor
 import BashCutEngine
 import BashCutProject
+import BashCutSession
 import Foundation
 
 /// `plan.check` and `plan.apply`: the edit as one list, checked on a scratch copy and built as one undoable edit.
@@ -32,7 +33,7 @@ extension ProjectDocument {
             let label = "Apply edit list"
             let result = try document.commitEdit(
                 .group(label: label, author: author, ops: operations), label: label, author: author,
-                baseRevision: baseRevision, note: try Self.editNote(arguments))
+                baseRevision: baseRevision, note: try ProjectSession.editNote(arguments))
             var json = check.json.object
             json["rev"] = .integer(result.revision)
             json["music"] = bed.report

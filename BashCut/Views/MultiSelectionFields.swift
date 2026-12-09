@@ -1,5 +1,6 @@
 import BashCutAutomation
 import BashCutProject
+import BashCutSession
 import SwiftUI
 
 /// Several clips selected: their count and extent, a shared Mute switch, the shared properties and the bulk actions.
@@ -154,7 +155,7 @@ private struct MultiSelectionSpeed: View {
 
     private func apply(_ value: Double) {
         do {
-            try document.setClipSpeeds(value, items: items.map(\.id), keepDuration: !changesLength)
+            try document.session.setClipSpeeds(value, items: items.map(\.id), keepDuration: !changesLength)
         } catch { document.message = error.localizedDescription }
     }
 }

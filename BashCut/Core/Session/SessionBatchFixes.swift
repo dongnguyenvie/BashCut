@@ -5,9 +5,9 @@ import Foundation
 
 /// Batch-fix actions (P2-C3): find and replace in captions, restyle every caption, swap the music bed. Each is one
 /// undoable edit of the whole project, so a pipeline step can run it on every item.
-extension ProjectDocument {
+extension ProjectSession {
     /// Replaces text in every caption; with `dryRun` only lists what would change.
-    func replaceInCaptions(
+    public func replaceInCaptions(
         _ replace: CaptionReplace, dryRun: Bool = false, author: Author = .user, baseRevision: Int? = nil
     ) throws -> JSONValue {
         let (operations, changes) = try project.captionReplaceOperations(replace)
@@ -32,7 +32,7 @@ extension ProjectDocument {
 
     /// Restyles every caption: `preset` first, then `style` merged into `textStyle`, then `wordStyle` (`.null`
     /// shows words all at once).
-    func styleCaptions(
+    public func styleCaptions(
         preset: LibraryItem?, style: [String: JSONValue]?, wordStyle: JSONValue?, author: Author = .user,
         baseRevision: Int? = nil
     ) throws -> (revision: Int, items: [String]) {
@@ -53,7 +53,7 @@ extension ProjectDocument {
     }
 
     /// Replaces the music bed with project media `mediaID` or the library sound `library`.
-    func replaceMusic(
+    public func replaceMusic(
         media mediaID: String?, library: LibraryItem?, fromSeconds: Double, loop: Bool, author: Author = .user,
         baseRevision: Int? = nil
     ) async throws -> JSONValue {
@@ -82,25 +82,25 @@ extension ProjectDocument {
         ])
     }
 
-    func registerBatchFixCommands() {
-        handleAuthored("captions.replace") { document, arguments, author in
+    func registerBatchFixCommands(_ commands: inout SessionCommands) {
+        commands.handleAuthored("captions.replace") { session, arguments, author in
             let replace = try BatchEdit.captionReplace(arguments)
             do {
-                return try document.replaceInCaptions(
+                return try session.replaceInCaptions(
                     replace, dryRun: arguments.bool("dryRun"), author: author, baseRevision: try arguments.int("baseRev"))
             } catch { throw RPCFailure.from(error, fallbackCode: -32602) }
         }
-        handleAuthored("captions.style") { document, arguments, author in
-            let preset = try arguments.optionalString("preset").map { try document.libraryCatalog.item($0) }
+        commands.handleAuthored("captions.style") { session, arguments, author in
+            let preset = try arguments.optionalString("preset").map { try session.libraryCatalog.item($0) }
             let fields = try BatchEdit.captionStyle(arguments)
-            let result = try document.styleCaptions(
+            let result = try session.styleCaptions(
                 preset: preset, style: fields.style, wordStyle: fields.wordStyle, author: author,
                 baseRevision: try arguments.int("baseRev"))
             return .object(["rev": .integer(result.revision), "items": .array(result.items.map(JSONValue.string))])
         }
-        handleAuthored("music.replace") { document, arguments, author in
-            let library = try arguments.optionalString("library").map { try document.libraryCatalog.item($0) }
-            return try await document.replaceMusic(
+        commands.handleAuthored("music.replace") { session, arguments, author in
+            let library = try arguments.optionalString("library").map { try session.libraryCatalog.item($0) }
+            return try await session.replaceMusic(
                 media: arguments.optionalString("media"), library: library,
                 fromSeconds: arguments.optionalDouble("from") ?? 0, loop: arguments.optionalBool("loop") ?? true,
                 author: author, baseRevision: try arguments.int("baseRev"))

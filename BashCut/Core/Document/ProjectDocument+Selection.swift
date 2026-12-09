@@ -1,5 +1,6 @@
 import AppKit
 import BashCutProject
+import BashCutSession
 import Foundation
 
 /// Selecting several timeline items (⌘-click, ⇧-click, marquee, ⌘A) and the bulk edits on them, each one undo step.
@@ -47,10 +48,8 @@ extension ProjectDocument {
         _ operations: [EditOperation], label: String, author: Author, baseRevision: Int? = nil,
         coalescingKey: String? = nil
     ) throws -> Int {
-        guard !operations.isEmpty else { return project.revision }
-        return try commit(
-            operations.count == 1 ? operations[0] : .group(label: label, author: author, ops: operations),
-            label: label, author: author, baseRevision: baseRevision, coalescingKey: coalescingKey)
+        try session.commitSelection(
+            operations, label: label, author: author, baseRevision: baseRevision, coalescingKey: coalescingKey)
     }
 
     /// Inspector multi-edit: sets `key` (inside `group`) on every selected item it applies to, as one undo step;

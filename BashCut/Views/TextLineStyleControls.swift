@@ -1,4 +1,5 @@
 import BashCutProject
+import BashCutSession
 import SwiftUI
 
 /// Inspector › Text › Lines (text phase 2): each line of a title can have its own font, size, text and outline colour
@@ -59,7 +60,7 @@ struct TextLineStyleControls: View {
     private func style(_ index: Int) -> [String: JSONValue]? { TextLineStyles.style(currentStyle, line: index) }
 
     private func apply(_ patch: [String: JSONValue], line: Int, clear: Bool = false, coalesce: Bool = false) {
-        do { try document.setLineStyle(patch, line: line, clear: clear, item: item.id, coalesce: coalesce) } catch {
+        do { try document.session.setLineStyle(patch, line: line, clear: clear, item: item.id, coalesce: coalesce) } catch {
             document.message = error.localizedDescription
         }
     }

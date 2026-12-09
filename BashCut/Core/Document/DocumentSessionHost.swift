@@ -25,6 +25,19 @@ extension ProjectDocument: SessionHost {
     var viewState: SessionViewState? {
         SessionViewState(playhead: playhead, selection: selectedID, selectedItems: selectedIDs, selectedTrack: selectedTrackID)
     }
+    var pluginLibrary: (items: [LibraryItem], roots: [String: URL]) { (plugins.library.items, plugins.library.roots) }
+
+    func select(_ ids: [String], track: String?) {
+        select(ids)
+        if let track { selectedTrackID = track }
+    }
+
+    func libraryDidChange() { libraryRevision += 1 }
+
+    func projectFontAdded(root: URL) {
+        ProjectFontCatalog.shared.activate(projectRoot: root)
+        rebuild()
+    }
 
     func prepareEdit(_ edit: SessionEdit) throws -> PreparedEdit {
         let scope = try checkAgentScope(

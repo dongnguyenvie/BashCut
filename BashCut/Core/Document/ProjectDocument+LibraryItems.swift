@@ -1,6 +1,7 @@
 import BashCutAutomation
 import BashCutEditor
 import BashCutProject
+import BashCutSession
 import Foundation
 
 /// SwiftUI also declares a `LibraryItem` (for the Xcode library); in the app it means BashCut's.
@@ -18,14 +19,6 @@ struct LibraryPlacement {
     var baseRevision: Int?
 }
 
-/// Library file work: off the main actor, one job at a time, so two changes never interleave their reads and
-/// writes of `library.json` and `usage.json`. Copying and hashing a file of up to 1 GB, packs and stats run here.
-actor LibraryWorker {
-    static let shared = LibraryWorker()
-
-    func run<T: Sendable>(_ work: @Sendable () throws -> T) throws -> T { try work() }
-}
-
 /// Whether `queuePrivilegedApproval` is still running: an auto-approved action is called inside it.
 @MainActor
 private final class ApprovalCall {
@@ -35,16 +28,10 @@ private final class ApprovalCall {
 /// Library panel items (#74): the catalog of project, user, plugin and built-in items, and the `library` commands.
 extension ProjectDocument {
     /// The user library lives in `BashCut/Library` here.
-    static let libraryApplicationSupport = FileManager.default.urls(
-        for: .applicationSupportDirectory, in: .userDomainMask)[0]
+    static var libraryApplicationSupport: URL { ProjectSession.libraryApplicationSupport }
 
     /// Project, user, plugin (packs of plugins that may run now, #81) and built-in items.
-    var libraryCatalog: LibraryCatalog {
-        LibraryCatalog(
-            plugin: plugins.library.items, pluginRoots: plugins.library.roots,
-            user: .user(applicationSupport: Self.libraryApplicationSupport),
-            project: fileURL.map { .project(root: $0.deletingLastPathComponent()) })
-    }
+    var libraryCatalog: LibraryCatalog { session.libraryCatalog }
 
     // MARK: Using items
 
@@ -173,17 +160,7 @@ extension ProjectDocument {
     }
 
     /// Usage counts and the project's Recent list are best effort and written in the background: a failed write never fails the edit.
-    func recordLibraryUse(_ item: LibraryItem) {
-        let catalog = libraryCatalog
-        Task {
-            do {
-                try await LibraryWorker.shared.run { try catalog.recordUse(item) }
-                libraryRevision += 1  // Recent changes
-            } catch {
-                DebugLog.error(.library, "usage not saved", error: error)
-            }
-        }
-    }
+    func recordLibraryUse(_ item: LibraryItem) { session.recordLibraryUse(item) }
 
     // MARK: Automation
 

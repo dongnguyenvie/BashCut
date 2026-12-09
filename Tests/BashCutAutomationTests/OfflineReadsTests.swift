@@ -149,7 +149,8 @@ struct OfflineReadsTests {
         #expect(OfflineReads.route("timeline.get", params: [:]) == .local)
         #expect(OfflineReads.route("context.get", params: [:]) == .headless)
         #expect(OfflineReads.route("media.list", params: ["analysis": .bool(true)]) == .headless)
-        #expect(OfflineReads.route("timeline.apply", params: [:]) == .app)
+        #expect(OfflineReads.route("timeline.apply", params: [:]) == .headless)
+        #expect(OfflineReads.route("agent.open", params: [:]) == .app)
     }
 
     @Test("Other commands and media.list --analysis are not saved-file reads")

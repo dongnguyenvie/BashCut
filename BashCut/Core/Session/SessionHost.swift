@@ -117,8 +117,20 @@ public struct ApprovalOutcome: Sendable {
     var capabilities: CapabilityService? { get }
     /// Playhead and selection; nil headless.
     var viewState: SessionViewState? { get }
+    /// Library items of the plugins that may run now (#81) and their folders; none headless.
+    var pluginLibrary: (items: [LibraryItem], roots: [String: URL]) { get }
+    /// Selects `ids` (the last primary) and `track` in the view after an edit placed them; nothing headless.
+    func select(_ ids: [String], track: String?)
+    /// A library use was counted: the app refreshes its Recent list.
+    func libraryDidChange()
+    /// A text preset brought its font into the project at `root`: the app activates it and rebuilds the preview.
+    func projectFontAdded(root: URL)
     /// Checks an edit before it is applied (scope guard, busy editor, agent edit switch) and may change it.
     func prepareEdit(_ edit: SessionEdit) throws -> PreparedEdit
+    /// Refuses an agent's edit or dry run while the host is busy (the app mid-gesture or in a long operation).
+    func ensureEditable(author: Author) throws
+    /// Where a dry-run edit would leave the agent's attached scope, for `outsideScope`; nil headless (no scope).
+    func agentScopePreview(_ operation: EditOperation, author: Author) -> JSONValue?
     /// Checks an undo or redo before it runs; the result comes back in `SessionCommit.context`.
     func prepareStep(undo: Bool, author: Author) throws -> Any?
     /// Runs after a change entered history: the app rebuilds the preview, marks agent changes and tells plugins.

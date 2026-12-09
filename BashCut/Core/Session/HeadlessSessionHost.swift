@@ -13,6 +13,11 @@ import Foundation
     public let sessionSettings: SessionSettings
     public var capabilities: CapabilityService?
     public var viewState: SessionViewState? { nil }
+    public var pluginLibrary: (items: [LibraryItem], roots: [String: URL]) { ([], [:]) }
+
+    public func select(_ ids: [String], track: String?) {}
+    public func libraryDidChange() {}
+    public func projectFontAdded(root: URL) {}
     /// The flags and project folder privileged requests are decided by; nil refuses all but the app's auto-approve.
     public let policy: HeadlessPolicy?
     /// Where approvals and refusals are audited.
@@ -34,6 +39,12 @@ import Foundation
         try ensureAgentsCanEdit(edit.author)
         return PreparedEdit(edit.operation)
     }
+
+    /// Nothing runs beside agent requests headless, so the host is never busy.
+    public func ensureEditable(author: Author) throws {}
+
+    /// No attached scope headless.
+    public func agentScopePreview(_ operation: EditOperation, author: Author) -> JSONValue? { nil }
 
     public func prepareStep(undo: Bool, author: Author) throws -> Any? {
         try ensureAgentsCanEdit(author)
