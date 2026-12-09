@@ -87,7 +87,7 @@ public struct PluginArchiveInstaller: Sendable {
         }
     }
 
-    private func download(_ url: URL, expectedSize: Int?) async throws -> URL {
+    @concurrent private func download(_ url: URL, expectedSize: Int?) async throws -> URL {
         let limit = min(Self.maximumArchiveBytes, expectedSize.map { $0 + $0 / 10 + 1_048_576 } ?? Self.maximumArchiveBytes)
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("bashcut-plugin-\(UUID().uuidString).zip")
         if url.isFileURL {

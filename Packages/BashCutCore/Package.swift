@@ -30,3 +30,12 @@ let package = Package(
         .testTarget(name: "BashCutInterchangeTests", dependencies: ["BashCutInterchange", "BashCutImport", "BashCutProject"]),
     ]
 )
+
+// The same upcoming features as the root package (#701): nonisolated async functions run on their caller's actor
+// unless marked @concurrent.
+for target in package.targets {
+    target.swiftSettings = (target.swiftSettings ?? []) + [
+        .enableUpcomingFeature("InferIsolatedConformances"),
+        .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+    ]
+}

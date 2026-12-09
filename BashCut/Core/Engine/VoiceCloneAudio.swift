@@ -40,12 +40,12 @@ public enum VoiceCloneAudio {
     }
 
     /// The sound classifier's speech and music per frame, run off the caller's thread (it waits for its results).
-    public static func classification(_ samples: [Float]) async throws -> VoiceCloneClassification? {
+    @concurrent public static func classification(_ samples: [Float]) async throws -> VoiceCloneClassification? {
         try await Task.detached(priority: .userInitiated) { try VoiceCloneClassifier.classify(samples, rate: rate) }.value
     }
 
     /// Mono float samples at `rate` of the first sound track, from `from` for at most `seconds`.
-    public static func decode(_ url: URL, from: Double, seconds: Double) async throws -> [Float] {
+    @concurrent public static func decode(_ url: URL, from: Double, seconds: Double) async throws -> [Float] {
         let asset = AVURLAsset(url: url)
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
             throw ProjectError.invalid("\(url.lastPathComponent) has no sound")

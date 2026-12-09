@@ -44,7 +44,7 @@ public enum StillImageMovie {
     }
 
     /// The still movie for `media`, written from `image` when it is missing or older than the image.
-    public static func movie(for media: Media, image: URL, root: URL) async throws -> URL {
+    @concurrent public static func movie(for media: Media, image: URL, root: URL) async throws -> URL {
         guard ProxyMediaSource.isSafe(media.id) else { throw ProjectError.invalid("Invalid media ID \(media.id)") }
         let destination = root.appendingPathComponent(folder, isDirectory: true)
             .appendingPathComponent(media.id).appendingPathExtension("mov")
@@ -58,7 +58,7 @@ public enum StillImageMovie {
     }
 
     /// Writes one ProRes 4444 frame through a temporary file, so a failed run leaves nothing behind.
-    static func write(image: URL, to destination: URL) async throws {
+    @concurrent static func write(image: URL, to destination: URL) async throws {
         guard let picture = decoded(image) else {
             throw ProjectError.invalid("Cannot read the image \(image.lastPathComponent)")
         }
@@ -67,7 +67,7 @@ public enum StillImageMovie {
 
     /// A one-frame clear movie: the only video track of a timeline without clips (captions or sound alone), since a
     /// video reader needs at least one track with samples to drive the compositor.
-    static func blank(root: URL) async throws -> URL {
+    @concurrent static func blank(root: URL) async throws -> URL {
         let destination = root.appendingPathComponent(folder, isDirectory: true).appendingPathComponent("_blank.mov")
         if FileManager.default.fileExists(atPath: destination.path) { return destination }
         guard let picture = CGContext(
@@ -82,7 +82,8 @@ public enum StillImageMovie {
         return destination
     }
 
-    private static func write(picture: CGImage, to destination: URL) async throws {
+    @concurrent private static func write(picture: CGImage, to destination: URL) async throws {
+        OffMainActor.check()
         // ProRes wants even dimensions; the frame is stretched by at most one pixel.
         let width = max(2, picture.width + picture.width % 2), height = max(2, picture.height + picture.height % 2)
         let folder = destination.deletingLastPathComponent()

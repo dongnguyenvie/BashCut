@@ -126,7 +126,7 @@ public struct AgentKitUpdater: Sendable {
     }
 
     /// Downloads, verifies and unpacks `release`; returns the installed kit. Older downloaded versions are removed.
-    public func install(_ release: AgentKitRelease) async throws -> AgentKit {
+    @concurrent public func install(_ release: AgentKitRelease) async throws -> AgentKit {
         guard let url = URL(string: release.url) else { throw AgentKitError("Invalid kit archive URL") }
         try checkSource(url)
         let digest = release.sha256.lowercased()
@@ -180,7 +180,7 @@ public struct AgentKitUpdater: Sendable {
         }
     }
 
-    private func download(_ url: URL, expectedSize: Int?) async throws -> URL {
+    @concurrent private func download(_ url: URL, expectedSize: Int?) async throws -> URL {
         let limit = min(Self.maximumArchiveBytes, expectedSize.map { $0 + $0 / 10 + 1_048_576 } ?? Self.maximumArchiveBytes)
         let temporary = FileManager.default.temporaryDirectory.appendingPathComponent("bashcut-kit-\(UUID().uuidString).zip")
         if url.isFileURL {

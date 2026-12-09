@@ -50,7 +50,7 @@ public struct AppUpdateInstaller: Sendable {
 
     /// Updates Homebrew's taps, checks that the cask offers a version newer than `current`, and downloads it.
     /// `progress` gets a short line for each step. Returns the version Homebrew will install.
-    public func prepare(current: String, progress: @escaping @MainActor @Sendable (String) -> Void) async throws -> String {
+    @concurrent public func prepare(current: String, progress: @escaping @MainActor @Sendable (String) -> Void) async throws -> String {
         await progress(String(localized: "Updating Homebrew…"))
         try check(await run(brew, ["update", "--quiet"]), String(localized: "Homebrew could not update"))
         let info = await run(brew, ["info", "--cask", "--json=v2", Self.cask])

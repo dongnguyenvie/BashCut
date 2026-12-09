@@ -32,7 +32,7 @@ public struct MediaCapture: Codable, Sendable, Equatable {
     }
 
     /// The stored facts of `url`, or reads and stores them.
-    public static func facts(for url: URL, isImage: Bool, projectRoot: URL) async throws -> MediaCapture {
+    @concurrent public static func facts(for url: URL, isImage: Bool, projectRoot: URL) async throws -> MediaCapture {
         let key = try key(for: url)
         if let stored = ProjectCache.record(MediaCapture.self, .inventory, key: key, projectRoot: projectRoot),
             stored.version == version, stored.key == key
@@ -44,7 +44,8 @@ public struct MediaCapture: Codable, Sendable, Equatable {
         return facts
     }
 
-    static func movie(_ url: URL, key: String) async throws -> MediaCapture {
+    @concurrent static func movie(_ url: URL, key: String) async throws -> MediaCapture {
+        OffMainActor.check()
         let asset = AVURLAsset(url: url)
         var facts = MediaCapture(version: version, key: key)
         let items = try await asset.load(.metadata)

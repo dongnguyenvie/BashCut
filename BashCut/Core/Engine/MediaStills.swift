@@ -38,7 +38,7 @@ public enum MediaStills {
 
     /// A video file's length in seconds and frame rate (its nominal rate, 30 when it has none), for files outside
     /// the project (`media frames --file`); nil without a video track or a length.
-    public static func videoTiming(_ url: URL) async throws -> (seconds: Double, fps: FrameRate)? {
+    @concurrent public static func videoTiming(_ url: URL) async throws -> (seconds: Double, fps: FrameRate)? {
         let asset = AVURLAsset(url: url)
         guard let track = try await asset.loadTracks(withMediaType: .video).first else { return nil }
         let seconds = try await asset.load(.duration).seconds
@@ -67,7 +67,7 @@ public enum MediaStills {
     }
 
     /// Sound levels of a whole file measured like `media.analyze`, for media without a stored record.
-    public static func levels(url: URL) async throws -> MediaAnalysis.Sound? {
+    @concurrent public static func levels(url: URL) async throws -> MediaAnalysis.Sound? {
         try await MediaAnalyzer.sound(AVURLAsset(url: url))
     }
 
