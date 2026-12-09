@@ -421,6 +421,12 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
   Trust plugins automatically) and sends the project's plugin options (`PluginOptionPolicy.values`, shared with
   the app). Verified by `HeadlessCapabilityTests` (no provider → `capability_missing`; a shell provider plugin
   runs the job, `requestId` reuses it, `dryRun` starts none).
+- Headless knowledge reads (#757, H2, step 6b): `knowledge.get`, `knowledge.lessons`, `knowledge.prefs`,
+  `knowledge.facts`, `knowledge.claims`, `knowledge.proposals`, `knowledge.history`, `knowledge.verdicts` and
+  `library.list`/`get`/`stats` moved into `ProjectSession` (`SessionKnowledge`, with `KnowledgeJSON` shared by the
+  app's knowledge writes). The session builds its `AgentKnowledgeStore` from the project folder, the user library
+  and the workspace setting. Knowledge and library writes stay app-only (`host_unsupported` headless); `skills.list`
+  and `skills.get` still need the app (run log, agent kit). Verified by `HeadlessKnowledgeTests`.
 - Batch-fix actions (#598, P2-C3): `captions replace`, `captions style` and `music replace` (core
   `CaptionReplace`, `captionStyleOperations`, `musicReplacePlan`), each one undoable edit and a valid batch step;
   brand kits (`library apply`) and re-export (the `export` step) already were. Core `BatchStepCatalog` lists the

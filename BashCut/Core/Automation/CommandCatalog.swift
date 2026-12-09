@@ -405,13 +405,15 @@ extension CommandCatalog {
         "captions.generate", "captions.replace", "captions.style", "captions.words", "clip.backdrop", "clip.freeze",
         "clip.keyframe", "clip.motion", "clip.reverse", "clip.speed", "clip.speed-curve", "clip.transition",
         "clip.volume", "context.get", "export.history", "export.otio", "export.start", "export.status", "jobs.cancel",
-        "jobs.status", "jobs.wait", "layers.add", "layers.set", "media.digest", "media.inventory", "media.list",
-        "media.place", "media.resolve-range", "media.sync", "media.transcribe", "media.transcript", "music.replace",
-        "project.credits", "project.data", "project.get", "review.coverage", "review.measure", "review.packet",
-        "review.picture", "review.run", "review.shots", "review.sync", "review.verify", "schema.get", "script.check",
-        "selects.list", "text.line-style", "timeline.apply", "timeline.changes", "timeline.close-gap",
-        "timeline.cut-range", "timeline.get", "timeline.move", "timeline.move-items", "timeline.redo", "timeline.undo",
-        "transcript.words", "variants.diff", "variants.list",
+        "jobs.status", "jobs.wait", "knowledge.claims", "knowledge.facts", "knowledge.get", "knowledge.history",
+        "knowledge.lessons", "knowledge.prefs", "knowledge.proposals", "knowledge.verdicts", "layers.add", "layers.set",
+        "library.get", "library.list", "library.stats", "media.digest", "media.inventory", "media.list", "media.place",
+        "media.resolve-range", "media.sync", "media.transcribe", "media.transcript", "music.replace", "project.credits",
+        "project.data", "project.get", "review.coverage", "review.measure", "review.packet", "review.picture",
+        "review.run", "review.shots", "review.sync", "review.verify", "schema.get", "script.check", "selects.list",
+        "text.line-style", "timeline.apply", "timeline.changes", "timeline.close-gap", "timeline.cut-range",
+        "timeline.get", "timeline.move", "timeline.move-items", "timeline.redo", "timeline.undo", "transcript.words",
+        "variants.diff", "variants.list",
     ]
 
     static func withHosts(_ spec: CommandSpec) -> CommandSpec {

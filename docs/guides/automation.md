@@ -345,6 +345,9 @@ bashcut --offline --project ~/Movies/BashCut/Trip timeline get --format text
   `media sync` and `beats detect` run headless with the plugins the app trusts (the app's plugin folders, the
   project's `.bashcut/plugins` and Trust plugins automatically), as jobs with `--request-id` and `--dry-run`. With
   no provider they fail with `capability_missing` before a job starts. Plugin hooks do not run headless.
+- **Headless knowledge reads:** `knowledge get`, `lessons`, `prefs`, `facts`, `claims`, `proposals`, `history`
+  and `verdicts`, and `library list`, `get` and `stats`, answer headless from the project's and your library's
+  folders. Knowledge and library changes, and `skills list`/`get`, still need the app.
 - **App-only commands** fail with `host_unsupported`; open the project in BashCut and run them there. More commands
   move to the headless host as #756 lands.
 - Media paths outside the project folder resolve against the app's agent workspace setting, read from its defaults.

@@ -1,0 +1,1 @@
+- **Knowledge without the app.** A headless BashCut session now answers `knowledge get`, `lessons`, `prefs`, `facts`, `claims`, `proposals`, `history` and `verdicts`, and `library list`, `get` and `stats`; changes to knowledge and the library still go through the app. (#757)

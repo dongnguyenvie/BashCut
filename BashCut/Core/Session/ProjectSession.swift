@@ -265,6 +265,8 @@ public final class ProjectSession {
         registerReadCommands(&commands)
         registerEditCommands(&commands)
         registerCapabilityCommands(&commands)
+        registerKnowledgeCommands(&commands)
+        registerLibraryReadCommands(&commands)
         assert(
             commands.methods == CommandCatalog.sessionCommands,
             "session handlers and CommandCatalog.sessionCommands differ: "

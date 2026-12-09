@@ -306,22 +306,7 @@ extension ProjectDocument {
     }
 
     private func registerLibraryReadCommands() {
-        handle("library.list") { document, arguments, _ in try document.listLibraryCommand(arguments) }
-        handle("library.get") { document, arguments, _ in
-            let catalog = document.libraryCatalog
-            let item = try catalog.item(try arguments.string("id"), scope: LibraryEdit.scope(arguments))
-            guard case .object(var result) = item.json(usage: try catalog.usage()[item.reference], includeHistory: true)
-            else { return .null }
-            result["favorite"] = .bool(try catalog.favorites().contains(item.reference))
-            result["fileURL"] = catalog.fileURL(of: item).map { .string($0.path) } ?? .null
-            return .object(result)
-        }
         handle("library.favorite") { document, arguments, _ in try await document.setLibraryFavoriteCommand(arguments) }
-        handle("library.stats") { document, arguments, _ in
-            let catalog = document.libraryCatalog
-            let kinds = LibraryEdit.filter(arguments).kinds
-            return try await LibraryWorker.shared.run { try catalog.stats(kinds: kinds) }
-        }
     }
 
     private func registerLibraryChangeCommands() {
