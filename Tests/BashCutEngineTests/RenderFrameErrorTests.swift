@@ -122,6 +122,22 @@ struct RenderFrameErrorTests {
         #expect(abs(frames - 40) < 1, "\(frames)")
     }
 
+    @Test("A still grabbed from a preview build reports the layer it drew without a picture")
+    func stillsReportMissingLayer() async throws {
+        let (directory, copy) = try await Self.brokenLane(tolerance: .max)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let generator = AVAssetImageGenerator(asset: copy.composition)
+        generator.videoComposition = copy.videoComposition
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        for frame in [5, 25] { _ = try await generator.image(at: CMTime(value: CMTimeValue(frame), timescale: 30)).image }
+        #expect(copy.layerWarnings(at: [5]).isEmpty)
+        let warnings = copy.layerWarnings(at: [5, 25])
+        #expect(warnings.count == 1, "\(warnings)")
+        #expect(warnings.first?.contains("item a on track v1") == true, "\(warnings)")
+        #expect(warnings.first == copy.renderFailures.skips(at: 25).first?.description)
+    }
+
     @Test("A frame drawn without a layer still shows the layer below it")
     func layerBelowStillDraws() async throws {
         let (directory, copy) = try await Self.brokenOverlay()

@@ -27,6 +27,12 @@ public struct CompositionSnapshot: @unchecked Sendable {
         self.undecodable = undecodable
     }
 
+    /// One line per layer drawn without its picture at any of timeline `frames`, the text `ui frame` returns as
+    /// `warnings`. Read after the frames were grabbed: a preview records a skip when the compositor meets it.
+    public func layerWarnings(at frames: [Int]) -> [String] {
+        Set(frames.flatMap { renderFailures.skips(at: $0) }.map(\.description)).sorted()
+    }
+
     /// The undecodable media an item shows at timeline `frame`, if any.
     public func undecodable(at frame: Int) -> [UndecodableMedia] {
         undecodable.filter { $0.start <= frame && frame < $0.end }

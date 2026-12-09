@@ -1,4 +1,5 @@
 import BashCutAutomation
+import BashCutEditor
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
@@ -172,16 +173,7 @@ extension ProjectDocument {
 
     /// An ID from `name` (or `fallback`) that no library item has yet.
     private func freeLibraryID(for name: String, fallback: String) throws -> String {
-        let taken = Set(try libraryCatalog.items().map(\.id))
-        let slug = Self.libraryID(from: name)
-        let base = String((slug.isEmpty ? fallback : slug).prefix(60))
-        var id = base
-        var number = 2
-        while taken.contains(id) {
-            id = "\(base)-\(number)"
-            number += 1
-        }
-        return id
+        LibraryEdit.freeID(for: name, fallback: fallback, taken: Set(try libraryCatalog.items().map(\.id)))
     }
 
     // MARK: Panel sheet

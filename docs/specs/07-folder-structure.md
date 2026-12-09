@@ -52,7 +52,7 @@ bash-cut/
 │   │   │                          # FileSyncController, AutomationController, SettingsModel,
 │   │   │                          # EditorUIState, ModalCenter, TimelineFormats
 │   │   ├── Editor/                # library BashCutEditor: the project-only parts of document command
-│   │   │                          # handlers (PlanEdit, PlanVoiceLines, PlanMusicBed), tested directly
+│   │   │                          # handlers, one `<Family>Edit` per handler family, tested directly
 │   │   └── Document/              # app target: ProjectDocument, history, `commit`, command handlers
 │   │                              # (ProjectDocument+<Area>.swift) calling BashCutEditor
 │   ├── Models/                    # small app-only value types
