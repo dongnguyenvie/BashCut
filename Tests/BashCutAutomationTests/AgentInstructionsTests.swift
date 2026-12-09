@@ -29,7 +29,8 @@ struct AgentInstructionsTests {
         // 39.6k since timeline cut-range and rippleDeleteRange (a restart cut from every layer in one op, not 159).
         // 39.7k since the stage_pending guard and plan.cut focus (merged together with cut-range for 0.0.35).
         // 39.95k since transcript cut (#784: removing heard words in one undo step instead of chained cut-range).
-        #expect(text.count < 39_950)
+        // 40k since clip reframe --subject-by-speaker (#785: podcast shorts framed to whoever speaks).
+        #expect(text.count < 40_000)
         for rule in ["-32004", "held: true", "capability_missing", "agentPermissions", "Library first", "audit_missing"] {
             #expect(text.contains(rule), "\(rule)")
         }

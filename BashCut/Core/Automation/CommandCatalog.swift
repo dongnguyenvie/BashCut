@@ -403,6 +403,7 @@ extension CommandCatalog {
     public static let sessionCommands: Set<String> = [
         "adjustment.add", "audio.measure", "audio.mix-measure", "beats.detect", "captions.export", "captions.find",
         "captions.generate", "captions.replace", "captions.style", "captions.words", "clip.backdrop", "clip.freeze",
+        "clip.reframe",
         "clip.keyframe", "clip.motion", "clip.reverse", "clip.speed", "clip.speed-curve", "clip.transition",
         "clip.volume", "context.get", "export.chapters", "export.history", "export.otio", "export.start", "export.status", "jobs.cancel",
         "jobs.status", "jobs.wait", "knowledge.claims", "knowledge.facts", "knowledge.get", "knowledge.history",

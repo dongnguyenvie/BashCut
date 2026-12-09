@@ -16,6 +16,8 @@ public extension TimelineTranscript {
         public let item: String
         /// Index into the media transcript's `words`.
         public let sourceIndex: Int
+        /// The provider's speaker label, when it gave one.
+        public var speaker: String?
     }
 
     /// Words of stored source transcripts as they are heard on the timeline now (P0-A2): every word of a media whose
@@ -40,7 +42,7 @@ public extension TimelineTranscript {
                     let sourceIndex = first + offset
                     all.append(HeardWord(
                         index: 0, id: "\(mediaID):\(sourceIndex)", text: word.text, at: at, end: max(end, at + 1),
-                        mediaID: mediaID, item: clip.id, sourceIndex: sourceIndex))
+                        mediaID: mediaID, item: clip.id, sourceIndex: sourceIndex, speaker: word.speaker))
                 }
             }
         }
@@ -48,7 +50,7 @@ public extension TimelineTranscript {
         return all.enumerated().map { index, word in
             HeardWord(
                 index: index, id: word.id, text: word.text, at: word.at, end: word.end, mediaID: word.mediaID,
-                item: word.item, sourceIndex: word.sourceIndex)
+                item: word.item, sourceIndex: word.sourceIndex, speaker: word.speaker)
         }
     }
 

@@ -429,6 +429,14 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
   range is cut like `timeline cut-range` (linked sound with its picture), last first. Word times come through each
   clip's trim and speed; `--dry-run` returns the same ranges with the projected result. Heard words now carry `id`.
   Runs in the app and headless. Verified by `TranscriptCutTests` and `HeadlessTranscriptCutTests`.
+- Reframe to the speaker (#785): `clip reframe --subject-by-speaker --speakers host=left,guest=right` frames
+  whoever speaks: turns come from the speaker labels of heard transcript words (the `transcript cut` word→frame
+  mapping, through trim and speed; `--speaker-media` keeps one media) or `--spans A:0-45,B:45-90`, and a box is
+  picked per speaker (left, right, a position from the left or an x share). It cuts with hold keys at each speaker
+  change unless the framing before or the turn after would be shorter than `--min-hold`; a turn too short to hold a
+  sampled picture is framed where its speaker sits over the clip. Segments carry `speaker`. `clip.reframe` moved
+  into the session, so it runs headless too (no preview grid there). Verified by `SubjectReframeSpeakerTests` and
+  `HeadlessReframeTests`.
 - Headless edits (#757, H2, edit step): `timeline.apply` (dry run, fingerprint), `timeline.cut-range`, undo and redo
   and the layer, speed, volume, ramp, reverse, freeze, motion, keyframe, caption word, batch-fix, adjustment, text
   line, backdrop and item transition commands moved into `ProjectSession` (`SessionEditCommands` and the

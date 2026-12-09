@@ -175,6 +175,9 @@ public struct ApprovalOutcome: Sendable {
     func textContrast(_ rows: [JSONValue]) async throws -> [JSONValue]?
     /// The path of a still window around `frame`, the proof `review.verify` shows; nil without a still renderer.
     func reviewWindow(frame: Int, span: Int, step: Int) async -> String?
+    /// `clip.reframe`'s preview: the source next to the edit at each item frame of `item`, as `{path, rows}`; nil
+    /// without a still renderer.
+    func reframePreview(item: String, frames: [Int]) async -> JSONValue?
     /// Contact sheets at every cut and title copied into a review packet folder; the names written.
     func reviewSheets(to folder: URL) async -> [String]
     /// Refuses an export the host cannot start now: the app while its preview rebuilds the cache or its build holds

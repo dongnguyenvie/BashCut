@@ -152,6 +152,17 @@ extension ProjectDocument: SessionHost {
         return window?.object["path"]?.string
     }
 
+    /// The source next to the edit at each framing (`frameGrid` in source mode).
+    func reframePreview(item: String, frames: [Int]) async -> JSONValue? {
+        guard let start = project.tracks.flatMap(\.items).first(where: { $0.id == item })?.at else { return nil }
+        do {
+            return try await frameGrid(frames.map { (frame: start + $0, item: item) }, mode: "source", width: 390, sourceItem: item)
+        } catch {
+            DebugLog.write(.review, "no reframe preview for \(item): \(error.localizedDescription)")
+            return nil
+        }
+    }
+
     /// A contact sheet at every cut and title, copied in as `sheet-N.png`.
     func reviewSheets(to folder: URL) async -> [String] {
         guard let sheet = try? await timelineSheet(CommandArguments(["cuts": .bool(true), "text": .bool(true)])) else { return [] }
