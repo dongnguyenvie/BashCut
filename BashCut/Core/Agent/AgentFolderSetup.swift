@@ -123,7 +123,7 @@ public enum AgentFolderSetup {
             kitRoot = effective.root
             report.lines.append("Kit \(kit.version) copied to \(copiedKit)")
         } else if previous?.mode == Mode.copy.rawValue {
-            try? manager.removeItem(at: folder.appendingPathComponent(copiedKit))
+            try removeIfPresent(folder.appendingPathComponent(copiedKit))
         }
 
         if request.claude {
@@ -185,9 +185,22 @@ public enum AgentFolderSetup {
     }
 
     static func readManifest(in folder: URL) -> Manifest? {
-        (try? Data(contentsOf: folder.appendingPathComponent(manifestPath))).flatMap {
-            try? JSONDecoder().decode(Manifest.self, from: $0)
+        guard let data = FileManager.default.contents(atPath: folder.appendingPathComponent(manifestPath).path) else { return nil }
+        do {
+            return try JSONDecoder().decode(Manifest.self, from: data)
+        } catch {
+            return nil  // an unreadable manifest counts as a folder never set up; it is rewritten
         }
+    }
+
+    private static func removeIfPresent(_ url: URL) throws {
+        if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+    }
+
+    /// The text of `url`, or "" when the file does not exist; a file that exists but cannot be read throws.
+    private static func readText(_ url: URL) throws -> String {
+        guard FileManager.default.fileExists(atPath: url.path) else { return "" }
+        return try String(contentsOf: url, encoding: .utf8)
     }
 
     private static func writeManifest(_ manifest: Manifest, folder: URL) throws {
@@ -205,9 +218,12 @@ public enum AgentFolderSetup {
         let destination = folder.appendingPathComponent(copiedKit, isDirectory: true)
         let staging = folder.appendingPathComponent(".bashcut/.agent-kit-\(UUID().uuidString)", isDirectory: true)
         try manager.createDirectory(at: staging.deletingLastPathComponent(), withIntermediateDirectories: true)
-        defer { try? manager.removeItem(at: staging) }
+        defer {
+            // Gone after a successful move; a leftover temp folder is only clutter, so a failure here is not worth failing for.
+            do { try removeIfPresent(staging) } catch {}
+        }
         try manager.copyItem(at: kit.root, to: staging)
-        for junk in [".git", ".github", "tests", "dist"] { try? manager.removeItem(at: staging.appendingPathComponent(junk)) }
+        for junk in [".git", ".github", "tests", "dist"] { try removeIfPresent(staging.appendingPathComponent(junk)) }
         if manager.fileExists(atPath: destination.path) {
             _ = try manager.replaceItemAt(destination, withItemAt: staging)
         } else {
@@ -221,9 +237,11 @@ public enum AgentFolderSetup {
 
     /// Reads a JSON object file; nil when it is absent, an error when it exists but is not an object (never clobbered).
     private static func readObject(_ url: URL) throws -> [String: Any]? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
+        guard let data = FileManager.default.contents(atPath: url.path) else { return nil }
         if data.allSatisfy({ " \n\t\r".utf8.contains($0) }) { return [:] }
-        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        let parsed: Any?
+        do { parsed = try JSONSerialization.jsonObject(with: data) } catch { parsed = nil }
+        guard let object = parsed as? [String: Any] else {
             throw AgentKitError("\(url.path) is not a JSON object; fix or remove it, then run again")
         }
         return object
@@ -278,7 +296,7 @@ public enum AgentFolderSetup {
             server and `bashcut` CLI commands come from the agent kit \(kit.version).
             """
         let agents = folder.appendingPathComponent("AGENTS.md")
-        let current = (try? String(contentsOf: agents, encoding: .utf8)) ?? ""
+        let current = try readText(agents)
         let updated = replacingBlock(in: current, begin: beginMarker, end: endMarker, with: block)
         if updated != current { try updated.write(to: agents, atomically: true, encoding: .utf8) }
         report.lines.append("AGENTS.md: managed block \(current.contains(beginMarker) ? "refreshed" : "added")")
@@ -299,7 +317,7 @@ public enum AgentFolderSetup {
             for name in previous?.skills.map(kit.linkName) ?? [] {
                 let target = skills.appendingPathComponent(name)
                 if !AgentKitInstall.isLink(target), manager.fileExists(atPath: target.path) {
-                    try? manager.removeItem(at: target)
+                    try manager.removeItem(at: target)
                 }
             }
         }
@@ -340,7 +358,7 @@ public enum AgentFolderSetup {
     private static func writeCodexConfig(kit: AgentKit, folder: URL, report: inout Report) throws {
         let launcher = kit.root.appendingPathComponent("scripts/bashcut-mcp.sh").path
         let url = folder.appendingPathComponent(".codex/config.toml")
-        let current = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+        let current = try readText(url)
         let block = "[mcp_servers.bashcut]\ncommand = \(tomlString(launcher))"
         let owned = current.contains(tomlBegin)
         if !owned, current.contains("[mcp_servers.bashcut]") {

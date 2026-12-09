@@ -70,10 +70,13 @@ struct ToolRunnerTests {
     }
 
     @Test func backgroundGrandchildHoldingStdoutDoesNotHold() async throws {
-        let tool = try script("sleep 60 &\nprintf done")
+        // The grandchild outlives the whole test (120 s) and the time limit is far above any loaded run's pace, so
+        // a runner that waited for the grandchild's stdout would hit the limit and fail `succeeded`; no tight
+        // wall-clock bound is needed to tell the two apart.
+        let tool = try script("sleep 120 &\nprintf done")
         let start = Date()
-        let result = try await ToolRunner.run(tool, timeout: 10)
-        #expect(Date().timeIntervalSince(start) < 5)
+        let result = try await ToolRunner.run(tool, timeout: 60)
+        #expect(Date().timeIntervalSince(start) < 55)
         #expect(result.succeeded)
         #expect(result.outputText == "done")
         try? FileManager.default.removeItem(at: folder)
