@@ -90,29 +90,31 @@ public actor WaveformAnalyzer {
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
             return AudioWaveform(duration: duration, peaks: peaks, hasAudio: false)
         }
-        let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderTrackOutput(
-            track: track,
-            outputSettings: [
-                AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 8000, AVNumberOfChannelsKey: 2,
-                AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
-                AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
-            ])
-        guard reader.canAdd(output) else { throw ProjectError.invalid("Cannot decode waveform audio") }
-        reader.add(output)
-        guard reader.startReading() else { throw reader.error ?? ProjectError.invalid("Cannot read waveform audio") }
-        defer { if reader.status == .reading { reader.cancelReading() } }
-        while let sample = output.copyNextSampleBuffer() {
-            try Task.checkCancellation()
-            try accumulate(sample, peaks: &peaks, duration: duration)
+        return try await BlockingIO.run { cancellation throws -> AudioWaveform in
+            let reader = try AVAssetReader(asset: asset)
+            let output = AVAssetReaderTrackOutput(
+                track: track,
+                outputSettings: [
+                    AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 8000, AVNumberOfChannelsKey: 2,
+                    AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
+                    AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false,
+                ])
+            guard reader.canAdd(output) else { throw ProjectError.invalid("Cannot decode waveform audio") }
+            reader.add(output)
+            guard reader.startReading() else { throw reader.error ?? ProjectError.invalid("Cannot read waveform audio") }
+            defer { if reader.status == .reading { reader.cancelReading() } }
+            while let sample = output.copyNextSampleBuffer() {
+                try cancellation.check()
+                try Self.accumulate(sample, peaks: &peaks, duration: duration)
+            }
+            guard reader.status == .completed else {
+                throw reader.error ?? ProjectError.invalid("Waveform decoding failed")
+            }
+            return AudioWaveform(duration: duration, peaks: peaks)
         }
-        guard reader.status == .completed else {
-            throw reader.error ?? ProjectError.invalid("Waveform decoding failed")
-        }
-        return AudioWaveform(duration: duration, peaks: peaks)
     }
 
-    private func accumulate(_ sample: CMSampleBuffer, peaks: inout [Float], duration: Double) throws {
+    private static func accumulate(_ sample: CMSampleBuffer, peaks: inout [Float], duration: Double) throws {
         guard let buffer = CMSampleBufferGetDataBuffer(sample) else { return }
         let start = CMSampleBufferGetPresentationTimeStamp(sample).seconds
         guard start.isFinite else { return }

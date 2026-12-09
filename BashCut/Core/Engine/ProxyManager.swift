@@ -146,30 +146,33 @@ public struct ProxyManager: Sendable {
     }
 
     /// Pulls every lane until its reader output runs dry. Inputs that are not ready are polled, which keeps
-    /// this a plain async loop instead of juggling `requestMediaDataWhenReady` queues.
+    /// this a plain loop instead of juggling `requestMediaDataWhenReady` queues.
     private static func copy(
         _ lanes: [Lane], duration: Double, progress: (@Sendable (Double) -> Void)?
     ) async throws {
-        var finished = Array(repeating: false, count: lanes.count)
-        var lastReported = -1.0
-        while finished.contains(false) {
-            try Task.checkCancellation()
-            var wrote = false
-            for index in lanes.indices where !finished[index] && lanes[index].input.isReadyForMoreMediaData {
-                let lane = lanes[index]
-                guard let buffer = lane.output.copyNextSampleBuffer() else {
-                    lane.input.markAsFinished()
-                    finished[index] = true
-                    continue
+        // Blocking reads and the short waits run on the blocking-work queue, never on the cooperative pool (#737).
+        try await BlockingIO.run { cancellation in
+            var finished = Array(repeating: false, count: lanes.count)
+            var lastReported = -1.0
+            while finished.contains(false) {
+                try cancellation.check()
+                var wrote = false
+                for index in lanes.indices where !finished[index] && lanes[index].input.isReadyForMoreMediaData {
+                    let lane = lanes[index]
+                    guard let buffer = lane.output.copyNextSampleBuffer() else {
+                        lane.input.markAsFinished()
+                        finished[index] = true
+                        continue
+                    }
+                    guard lane.input.append(buffer) else { throw ProjectError.invalid("Proxy encoder rejected a frame") }
+                    wrote = true
+                    if lane.reportsProgress, duration > 0 {
+                        let done = min(0.99, CMSampleBufferGetPresentationTimeStamp(buffer).seconds / duration)
+                        if done - lastReported >= 0.01 { lastReported = done; progress?(done) }
+                    }
                 }
-                guard lane.input.append(buffer) else { throw ProjectError.invalid("Proxy encoder rejected a frame") }
-                wrote = true
-                if lane.reportsProgress, duration > 0 {
-                    let done = min(0.99, CMSampleBufferGetPresentationTimeStamp(buffer).seconds / duration)
-                    if done - lastReported >= 0.01 { lastReported = done; progress?(done) }
-                }
+                if !wrote { Thread.sleep(forTimeInterval: 0.002) }
             }
-            if !wrote { try await Task.sleep(for: .milliseconds(2)) }
         }
     }
 

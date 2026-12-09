@@ -83,7 +83,8 @@ struct AudioLaneTests {
         let snapshot = try await CompositionBuilder().build(timeline, root: TestFixtures.mediaRoot)
         #expect(snapshot.audioMix.inputParameters.count == lanes)
         let starts = items.map { Double($0.at) / timeline.fps.value }
-        let (energy, counts) = try decodedEnergy(snapshot, windows: starts.map { ($0 + 0.05)..<($0 + 0.25) })
+        let windows = starts.map { ($0 + 0.05)..<($0 + 0.25) }
+        let (energy, counts) = try await TestFixtures.offPool { try Self.decodedEnergy(snapshot, windows: windows) }
         #expect(counts.allSatisfy { $0 > 9_000 })
         for bin in gains.indices.dropFirst() {
             let ratio = sqrt((energy[bin] / Double(counts[bin])) / (energy[0] / Double(counts[0])))
@@ -92,7 +93,7 @@ struct AudioLaneTests {
     }
 
     /// Mixed mono PCM energy and sample count inside each time window (seconds).
-    private func decodedEnergy(_ snapshot: CompositionSnapshot, windows: [Range<Double>]) throws -> ([Double], [Int]) {
+    private static func decodedEnergy(_ snapshot: CompositionSnapshot, windows: [Range<Double>]) throws -> ([Double], [Int]) {
         let reader = try AVAssetReader(asset: snapshot.composition)
         let output = AVAssetReaderAudioMixOutput(audioTracks: snapshot.composition.tracks.filter { $0.mediaType == .audio }, audioSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48_000, AVNumberOfChannelsKey: 1,

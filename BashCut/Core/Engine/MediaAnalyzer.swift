@@ -122,38 +122,40 @@ public enum MediaAnalyzer {
         guard natural.width > 0, natural.height > 0, let scaler = Scaler(natural: natural, side: side),
             let (reader, output) = yuvReader(asset, track: track)
         else { return nil }
-        defer { if reader.status == .reading { reader.cancelReading() } }
-        var grey = [[UInt8]?](repeating: nil, count: frames)
-        var measuredFrames: [Int: Frame] = [:]
-        var last: (index: Int, buffer: CVPixelBuffer, grey: [UInt8], frame: Frame?)?
-        // Gives the frames from `last` up to `end` the picture of `last`.
-        func fill(to end: Int) {
-            guard var current = last else { return }
-            for index in max(0, current.index)..<min(frames, end) {
-                grey[index] = current.grey
-                guard measured.contains(index) else { continue }
-                if current.frame == nil { current.frame = scaler.frame(current.buffer) }
-                measuredFrames[index] = current.frame
+        return try await BlockingIO.run { cancellation throws -> (grey: [[UInt8]?], measured: [Int: Frame])? in
+            defer { if reader.status == .reading { reader.cancelReading() } }
+            var grey = [[UInt8]?](repeating: nil, count: frames)
+            var measuredFrames: [Int: Frame] = [:]
+            var last: (index: Int, buffer: CVPixelBuffer, grey: [UInt8], frame: Frame?)?
+            // Gives the frames from `last` up to `end` the picture of `last`.
+            func fill(to end: Int) {
+                guard var current = last else { return }
+                for index in max(0, current.index)..<min(frames, end) {
+                    grey[index] = current.grey
+                    guard measured.contains(index) else { continue }
+                    if current.frame == nil { current.frame = scaler.frame(current.buffer) }
+                    measuredFrames[index] = current.frame
+                }
+                last = current
             }
-            last = current
-        }
-        var reported = 0
-        while let sample = output.copyNextSampleBuffer() {
-            try Task.checkCancellation()
-            guard let buffer = CMSampleBufferGetImageBuffer(sample), let thumbnail = Self.lumaThumbnail(buffer) else { continue }
-            let index = fps.frame(CMSampleBufferGetPresentationTimeStamp(sample))
-            if let previous = last, index <= previous.index { continue }
-            fill(to: index)
-            last = (index, buffer, thumbnail, nil)
-            if index >= frames { break }
-            if let progress, index - reported >= max(1, frames / 50) {
-                reported = index
-                progress(Double(index) / Double(frames))
+            var reported = 0
+            while let sample = output.copyNextSampleBuffer() {
+                try cancellation.check()
+                guard let buffer = CMSampleBufferGetImageBuffer(sample), let thumbnail = Self.lumaThumbnail(buffer) else { continue }
+                let index = fps.frame(CMSampleBufferGetPresentationTimeStamp(sample))
+                if let previous = last, index <= previous.index { continue }
+                fill(to: index)
+                last = (index, buffer, thumbnail, nil)
+                if index >= frames { break }
+                if let progress, index - reported >= max(1, frames / 50) {
+                    reported = index
+                    progress(Double(index) / Double(frames))
+                }
             }
+            guard reader.status != .failed, last != nil else { return nil }
+            fill(to: frames)
+            return (grey, measuredFrames)
         }
-        guard reader.status != .failed, last != nil else { return nil }
-        fill(to: frames)
-        return (grey, measuredFrames)
     }
 
     /// A started reader of `track` decoding to 8-bit 4:2:0 YUV, the decoder's own output (no colour conversion).

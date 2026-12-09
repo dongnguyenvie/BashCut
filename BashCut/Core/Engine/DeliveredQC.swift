@@ -17,7 +17,8 @@ public enum DeliveredQC {
         let (range, average, size) = try await video.load(.timeRange, .nominalFrameRate, .naturalSize)
         // nominalFrameRate averages over the track, so a held frame (an encoder writes a still or black stretch as
         // one long frame) lowers it; the frame times give the rate frames are written at.
-        let rate = DeliveredFacts.writtenRate(try frameTimes(asset, track: video)) ?? Double(average)
+        let rate = DeliveredFacts.writtenRate(
+            try await BlockingIO.run { _ in try frameTimes(asset, track: video) }) ?? Double(average)
         let audio = try await asset.loadTracks(withMediaType: .audio).first
         let audioStart = try await audio?.load(.timeRange).start.seconds
         let black = try await blackRanges(asset, duration: duration)

@@ -28,7 +28,7 @@ struct HighSpeedAudioTests {
         #expect(source.deletingLastPathComponent().standardizedFileURL
             == ProjectCache.url(.rampAudio, projectRoot: root).standardizedFileURL)
         let file = root.appendingPathComponent("mix.caf")
-        try await Self.within(.seconds(30)) { _ = try await Exporter().exportAudio(snapshot, to: file) }
+        try await Self.exportWithin(.seconds(30)) { _ = try await Exporter().exportAudio(snapshot, to: file, progress: $0) }
         let length = try AVAudioFile(forReading: file).length
         #expect(abs(Double(length) / 48_000 - 0.9) < 0.05)
     }
@@ -55,7 +55,7 @@ struct HighSpeedAudioTests {
         let previewed = try #require(preview.composition.tracks(withMediaType: .audio).first?.segments.first?.sourceURL)
         #expect(previewed.deletingLastPathComponent().standardizedFileURL != ramps)
         let file = root.appendingPathComponent("mix.caf")
-        try await Self.within(.seconds(30)) { _ = try await Exporter().exportAudio(export, to: file) }
+        try await Self.exportWithin(.seconds(30)) { _ = try await Exporter().exportAudio(export, to: file, progress: $0) }
         let length = try AVAudioFile(forReading: file).length
         #expect(abs(Double(length) / 48_000 - 8 / speed) < 0.05)
     }
@@ -83,6 +83,29 @@ struct HighSpeedAudioTests {
         task.cancel()
         // A future macOS may no longer deadlock and finish first; either way the call must return promptly.
         try await Self.within(.seconds(10)) { _ = try? await task.value }
+    }
+
+    /// Like `within`, but the limit starts at the export's first progress report: waiting for a free
+    /// `MediaGate.exports` slot behind the rest of a parallel test run is not the deadlock this looks for (#737).
+    private static func exportWithin(
+        _ limit: Duration, _ body: @escaping @Sendable (@escaping @Sendable (Double) -> Void) async throws -> Void
+    ) async throws {
+        let started = AsyncStream<Void>.makeStream()
+        try await withThrowingTaskGroup(of: Bool.self) { group in
+            group.addTask {
+                try await body { _ in started.continuation.yield() }
+                return true
+            }
+            group.addTask {
+                for await _ in started.stream { break }
+                try await Task.sleep(for: limit)
+                return false
+            }
+            let finished = try await group.next() ?? false
+            started.continuation.finish()
+            group.cancelAll()
+            try #require(finished, "Did not finish within \(limit) of starting")
+        }
     }
 
     private static func within(_ limit: Duration, _ body: @escaping @Sendable () async throws -> Void) async throws {

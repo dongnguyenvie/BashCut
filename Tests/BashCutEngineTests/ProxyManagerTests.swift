@@ -65,29 +65,31 @@ struct ProxyManagerTests {
     private static func videoSamples(_ url: URL) async throws -> (times: [Double], longestGOP: Int) {
         let asset = AVURLAsset(url: url)
         let track = try #require(try await asset.loadTracks(withMediaType: .video).first)
-        let reader = try AVAssetReader(asset: asset)
-        let decoded = AVAssetReaderTrackOutput(track: track, outputSettings: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
-        ])
-        let stored = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
-        reader.add(decoded)
-        reader.add(stored)
-        #expect(reader.startReading())
-        var times: [Double] = []
-        while let buffer = decoded.copyNextSampleBuffer() {
-            // Microseconds, so time scales that store the same instant compare equal.
-            times.append((CMSampleBufferGetPresentationTimeStamp(buffer).seconds * 1_000_000).rounded())
+        return try await TestFixtures.offPool { () throws -> (times: [Double], longestGOP: Int) in
+            let reader = try AVAssetReader(asset: asset)
+            let decoded = AVAssetReaderTrackOutput(track: track, outputSettings: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+            ])
+            let stored = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+            reader.add(decoded)
+            reader.add(stored)
+            #expect(reader.startReading())
+            var times: [Double] = []
+            while let buffer = decoded.copyNextSampleBuffer() {
+                // Microseconds, so time scales that store the same instant compare equal.
+                times.append((CMSampleBufferGetPresentationTimeStamp(buffer).seconds * 1_000_000).rounded())
+            }
+            var run = 0
+            var longest = 0
+            while let buffer = stored.copyNextSampleBuffer() {
+                guard CMSampleBufferGetNumSamples(buffer) > 0 else { continue }
+                let attachments = CMSampleBufferGetSampleAttachmentsArray(buffer, createIfNecessary: false)
+                    as? [[CFString: Any]]
+                let notSync = attachments?.first?[kCMSampleAttachmentKey_NotSync] as? Bool ?? false
+                run = notSync ? run + 1 : 1
+                longest = max(longest, run)
+            }
+            return (times, longest)
         }
-        var run = 0
-        var longest = 0
-        while let buffer = stored.copyNextSampleBuffer() {
-            guard CMSampleBufferGetNumSamples(buffer) > 0 else { continue }
-            let attachments = CMSampleBufferGetSampleAttachmentsArray(buffer, createIfNecessary: false)
-                as? [[CFString: Any]]
-            let notSync = attachments?.first?[kCMSampleAttachmentKey_NotSync] as? Bool ?? false
-            run = notSync ? run + 1 : 1
-            longest = max(longest, run)
-        }
-        return (times, longest)
     }
 }
