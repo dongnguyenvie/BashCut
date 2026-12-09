@@ -1,0 +1,1 @@
+- **Tests: the source-edge movie fixture no longer fails as a "stall" under full parallel load.** It feeds the writer from its readiness callbacks instead of polling with 1 ms sleeps on the busy cooperative pool, and fails only after 30 s without progress rather than 30 s in total (#700).

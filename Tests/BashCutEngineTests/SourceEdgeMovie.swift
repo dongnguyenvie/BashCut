@@ -50,35 +50,108 @@ enum SourceEdgeMovie {
         guard writer.status == .completed else { throw writer.error ?? failure("finish") }
     }
 
+    /// How long the writer may go without taking a sample before the write counts as hung. It measures progress,
+    /// not the whole write, so a slow machine under full parallel test load is not mistaken for a hang (#700).
+    static let stallLimit = Duration.seconds(30)
+
+    /// Feeds both inputs from the writer's own readiness callbacks on dispatch queues. The old loop polled
+    /// `isReadyForMoreMediaData` with 1 ms `Task.sleep`s on the cooperative pool and gave the whole write 30 s: under
+    /// full parallel load the pool's threads are busy with other tests, each poll resumed late, and the wall-clock
+    /// limit ran out while the writer was ready and waiting (#700).
     private static func append(
         _ shape: Shape, writer: AVAssetWriter, pixels: AVAssetWriterInputPixelBufferAdaptor,
         audio: AVAssetWriterInput, source: AVAssetReaderTrackOutput
     ) async throws {
+        let feed = Feed(writer: writer)
         let video = pixels.assetWriterInput
-        var picture = 0, audioDone = false
-        let deadline = ContinuousClock.now + .seconds(30)
-        while picture < shape.pictures || !audioDone {
-            guard writer.status == .writing, ContinuousClock.now < deadline else { throw writer.error ?? failure("stall") }
-            var advanced = false
-            if picture < shape.pictures, video.isReadyForMoreMediaData {
-                let time = shape.videoStart + CMTimeMultiply(shape.frame, multiplier: Int32(picture))
-                guard pixels.append(try buffer(picture), withPresentationTime: time) else {
-                    throw writer.error ?? failure("picture")
-                }
-                picture += 1
-                if picture == shape.pictures { video.markAsFinished() }
-                advanced = true
+        var picture = 0
+        let pictures = EdgeMovieLane(input: video, label: "video") {
+            guard picture < shape.pictures else { return false }
+            let time = shape.videoStart + CMTimeMultiply(shape.frame, multiplier: Int32(picture))
+            guard pixels.append(try buffer(picture), withPresentationTime: time) else {
+                throw writer.error ?? failure("picture")
             }
-            if !audioDone, audio.isReadyForMoreMediaData {
-                if let sample = source.copyNextSampleBuffer() {
-                    guard audio.append(sample) else { throw writer.error ?? failure("audio") }
-                } else {
-                    audio.markAsFinished()
-                    audioDone = true
+            picture += 1
+            return true
+        }
+        let sound = EdgeMovieLane(input: audio, label: "audio") {
+            guard let sample = source.copyNextSampleBuffer() else { return false }
+            guard audio.append(sample) else { throw writer.error ?? failure("audio") }
+            return true
+        }
+        // Both inputs are fed at once: the writer interleaves them and may hold one back until the other catches up.
+        try await feed.run([pictures, sound], stallLimit: stallLimit)
+    }
+
+    /// Runs the input lanes and a watchdog that fails the write only when no lane has appended for `stallLimit`.
+    private final class Feed: @unchecked Sendable {
+        private let writer: AVAssetWriter
+        private let lock = NSLock()
+        private var lastProgress = ContinuousClock.now
+        private var open = 0
+        private var continuation: CheckedContinuation<Void, Error>?
+
+        init(writer: AVAssetWriter) { self.writer = writer }
+
+        func run(_ lanes: [EdgeMovieLane], stallLimit: Duration) async throws {
+            let watchdog = Task { [self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(250))
+                    let idle = lock.withLock { ContinuousClock.now - lastProgress }
+                    if idle > stallLimit { finish(failure("stall: no sample taken for \(idle)")) }
                 }
-                advanced = true
             }
-            if !advanced { try await Task.sleep(for: .milliseconds(1)) }
+            defer { watchdog.cancel() }
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                lock.withLock {
+                    self.continuation = continuation
+                    open = lanes.count
+                }
+                for lane in lanes { start(lane) }
+            }
+        }
+
+        private func start(_ lane: EdgeMovieLane) {
+            lane.input.requestMediaDataWhenReady(on: lane.queue) { [self] in
+                guard !lane.done else { return }
+                do {
+                    while lane.input.isReadyForMoreMediaData {
+                        guard writer.status == .writing else { throw writer.error ?? failure("writer stopped") }
+                        guard try lane.next() else {
+                            lane.done = true
+                            lane.input.markAsFinished()
+                            laneFinished()
+                            return
+                        }
+                        lock.withLock { lastProgress = .now }
+                    }
+                } catch {
+                    lane.done = true
+                    finish(error)
+                }
+            }
+        }
+
+        private func laneFinished() {
+            let last = lock.withLock {
+                open -= 1
+                return open == 0
+            }
+            if last { finish(nil) }
+        }
+
+        private func finish(_ error: Error?) {
+            let pending: CheckedContinuation<Void, Error>? = lock.withLock {
+                defer { continuation = nil }
+                return continuation
+            }
+            guard let pending else { return }
+            if let error {
+                writer.cancelWriting()
+                pending.resume(throwing: error)
+            } else {
+                pending.resume()
+            }
         }
     }
 
@@ -131,4 +204,19 @@ enum SourceEdgeMovie {
     struct Failure: Error, CustomStringConvertible { let description: String }
 
     private static func failure(_ reason: String) -> Failure { Failure(description: "Source edge movie: \(reason)") }
+}
+
+/// One writer input and where its samples come from, for `SourceEdgeMovie`.
+private final class EdgeMovieLane: @unchecked Sendable {
+    let input: AVAssetWriterInput
+    let queue: DispatchQueue
+    /// Appends one sample; false when the lane has no more.
+    let next: () throws -> Bool
+    /// Touched only on `queue`.
+    var done = false
+    init(input: AVAssetWriterInput, label: String, next: @escaping () throws -> Bool) {
+        self.input = input
+        queue = DispatchQueue(label: "app.bashcut.tests.edge-movie.\(label)")
+        self.next = next
+    }
 }
