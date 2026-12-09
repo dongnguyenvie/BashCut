@@ -392,6 +392,16 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
   timeline itself. Plugin review checks run through `SessionHost.capabilities` (none headless yet, H2). The strategy
   gate setting reaches `logAutoStage` as `SessionSettings.strategyGateSkipped`. `review.compare`, `review.accept` and
   `platforms.get` stay in the app for now. Verified by `ProjectSessionTests.headlessReview`.
+- Headless jobs and export (#756, H1, fifth step): `jobs.status`, `jobs.wait`, `jobs.cancel`, `export.start`,
+  `export.otio` and `export.status` moved into `ProjectSession` (`SessionExport`, `SessionExportCommands`); the app
+  keeps its status bar, toasts, report sheet, plugin events and plugin export steps through `SessionHost`
+  (`checkExportable`, `exportSteps`, `startExportSteps`, `exportQueued`, `exportFinished`, `sessionDidSave`).
+  Headless, a privileged request runs only when `--allow METHOD[,…]` (export.start, export.otio), the project's
+  `.bashcut/headless-policy.json` or the app's auto-approve setting allows it (`HeadlessPolicy`, spec 15 §5); outputs
+  stay inside the project folder or the policy's `outputs`, replacing files needs `--allow-overwrite` or
+  `"overwrite": true`, and the audit records `export.start.auto-approved` with its `policy` or `.denied`. Settings ›
+  General › Allow headless exports for this project writes the policy file. `bashcut --offline` forwards `--allow`
+  and `--allow-overwrite`. Verified by `HeadlessExportTests`.
 - Batch-fix actions (#598, P2-C3): `captions replace`, `captions style` and `music replace` (core
   `CaptionReplace`, `captionStyleOperations`, `musicReplacePlan`), each one undoable edit and a valid batch step;
   brand kits (`library apply`) and re-export (the `export` step) already were. Core `BatchStepCatalog` lists the

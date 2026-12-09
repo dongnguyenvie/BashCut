@@ -1,6 +1,5 @@
 import BashCutAutomation
 import BashCutEngine
-import BashCutInterchange
 import BashCutProject
 import BashCutServices
 import BashCutStorage
@@ -15,7 +14,6 @@ extension ProjectDocument {
         registry.resolveTrack = { [weak self] in self?.project.resolveTrackReference($0) ?? $0 }
         registry.onActivity = { [weak self] in self?.activity.record($0) }
         session.registerCommands(on: registry)
-        registerReadCommands()
         registerProjectCommands()
         registerCaptionCommands()
         registerCapabilityCommands()
@@ -64,7 +62,6 @@ extension ProjectDocument {
         registerChatScopeCommands()
         registerFollowUpCommands()
         registerTerminalCommands()
-        registerPrivilegedCommands()
         registerUICommands()
         registerUIActionCommands()
         registerToolCommands()
@@ -110,14 +107,6 @@ extension ProjectDocument {
             fields["changes"] = ChangeDigest.json(before: before, after: document.project)
             if fields["rev"] == nil { fields["rev"] = .integer(document.project.revision) }
             return .object(fields)
-        }
-    }
-
-    private func registerReadCommands() {
-        handle("export.status") { document, _, _ in
-            var status = document.exports.statusJSON.object
-            status["delivered"] = .array(document.deliveredQC.map(\.json))
-            return .object(status)
         }
     }
 
@@ -216,31 +205,6 @@ extension ProjectDocument {
         }
         let note = EditNote(why: why?.isEmpty == true ? nil : why, evidence: evidence)
         return note.isEmpty ? nil : note
-    }
-
-    private func registerPrivilegedCommands() {
-        handleAuthored("export.start") { document, arguments, author in
-            try await document.startExportCommand(arguments, author: author)
-        }
-        handleAuthored("export.otio") { document, arguments, author in
-            let (name, directory) = try document.exportDestination(arguments)
-            let output = directory.appendingPathComponent(name).appendingPathExtension("otio")
-            guard !FileManager.default.fileExists(atPath: output.path) else {
-                throw RPCFailure(-32602, "The OTIO output already exists")
-            }
-            let approval = try document.queuePrivilegedApproval(
-                method: "export.otio", author: author,
-                arguments: ["output": output.path, "format": "OpenTimelineIO"]
-            ) { [weak document] in
-                guard let document else { throw RPCFailure(-32000, "Editor closed") }
-                try TimelineFormats.write(document.project, with: OpenTimelineIOExporter(), to: output)
-                document.message = String(localized: "OTIO exported")
-            }
-            if !approval.autoApproved {
-                document.message = String(localized: "Waiting for approval: export.otio")
-            }
-            return approval.json(output: output)
-        }
     }
 
     private func registerUICommands() {

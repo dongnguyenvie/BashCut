@@ -6,6 +6,8 @@ public struct AuditEvent: Codable, Sendable {
     public let method: String
     public let author: Author?
     public let succeeded: Bool
+    /// What approved a privileged action headless (spec 15 §5): `flag`, `project` or `app-settings`.
+    public var policy: String?
 }
 
 /// The live session token of the command running on this task, so checks deeper in the app (the scope guard,
@@ -181,11 +183,11 @@ public enum CommandHost: String, Sendable {
     }
 
     /// `automatic` marks requests run without a prompt because the user turned confirmation off.
-    public func recordApproval(method: String, author: Author, approved: Bool, automatic: Bool = false) {
+    public func recordApproval(method: String, author: Author, approved: Bool, automatic: Bool = false, policy: String? = nil) {
         audit(
             AuditEvent(
                 date: Date(), method: method + (automatic ? ".auto-approved" : approved ? ".approved" : ".denied"),
-                author: author, succeeded: approved))
+                author: author, succeeded: approved, policy: policy))
     }
     /// Audits work that does not arrive as a command, such as plugin actions and hooks.
     public func record(method: String, author: Author?, succeeded: Bool) {

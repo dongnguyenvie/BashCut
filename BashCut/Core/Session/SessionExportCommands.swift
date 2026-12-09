@@ -1,17 +1,71 @@
 import BashCutAutomation
 import BashCutEngine
+import BashCutInterchange
+import BashCutPlugins
 import BashCutProject
 import BashCutServices
 import Foundation
 
-/// `export.start`: one approval for one export (`preset`) or several (`presets`, #593), each queued as its own job.
-extension ProjectDocument {
+/// `export.*` and `jobs.*` (spec 15 §2.1): one approval for one export (`preset`) or several (`presets`, #593), each
+/// queued as its own job; the host approves, or a headless policy does (§5).
+extension ProjectSession {
     /// One output of an `export.start` request: its preset, file name and the earlier files `overwrite` replaces.
     private struct ExportTarget {
         let preset: ExportPreset
         let name: String
         let asked: String
         let replaced: [URL]
+    }
+
+    func registerExportCommands(_ commands: inout SessionCommands) {
+        commands.handle("export.status") { session, _, _ in
+            var status = session.exports.statusJSON.object
+            status["delivered"] = .array(session.deliveredQC.map(\.json))
+            return .object(status)
+        }
+        commands.handle("export.start") { session, arguments, author in
+            guard let author else { throw RPCFailure(-32001, "A live agent session token is required") }
+            return try await session.startExportCommand(arguments, author: author)
+        }
+        commands.handle("export.otio") { session, arguments, author in
+            guard let author else { throw RPCFailure(-32001, "A live agent session token is required") }
+            return try session.startOTIOExport(arguments, author: author)
+        }
+        registerJobCommands(&commands)
+    }
+
+    private func registerJobCommands(_ commands: inout SessionCommands) {
+        commands.handle("jobs.status") { session, arguments, _ in
+            if let id = arguments.optionalString("job") {
+                guard let job = session.jobs.job(id) else { throw RPCFailure(-32602, "Unknown job") }
+                return job.json
+            }
+            return .array(session.jobs.jobs.map(\.json))
+        }
+        commands.handle("jobs.wait") { session, arguments, _ in
+            let ids = try arguments.string("job").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+            let asked = try arguments.int("timeout")
+            let seconds = min(asked, JobWaitDefaults.maximum)
+            let result: JSONValue
+            if ids.count != 1 {
+                result = try await session.waitForJobs(ids, seconds: seconds)
+            } else {
+                result = arguments.bool("done")
+                    ? try await session.waitForJobDone(ids[0], seconds: seconds)
+                    : try await session.waitForJob(ids[0], seconds: seconds)
+            }
+            guard asked > seconds, case .object(var object) = result else { return result }
+            object["waitedAtMost"] = .integer(seconds)
+            return .object(object)
+        }
+        commands.handle("jobs.cancel") { session, arguments, author in
+            guard author != nil else { throw RPCFailure(-32001, "A live agent session token is required") }
+            guard session.jobs.cancel(try arguments.string("job")) else {
+                throw RPCFailure(-32602, "job must name a queued or running job")
+            }
+            return .bool(true)
+        }
     }
 
     func startExportCommand(_ arguments: CommandArguments, author: Author) async throws -> JSONValue {
@@ -22,11 +76,11 @@ extension ProjectDocument {
         let normalizeAudio = arguments.bool("normalizeAudio")
         let bitRate = arguments.optionalDouble("bitrate").map { Int($0 * 1_000_000) }
         let without = try Self.exportWithoutRoles(arguments.optionalString("without"))
+        let overwrite = arguments.bool("overwrite")
         let targets = presets.map { preset in
             let wanted = ExportRequest.outputName(asked, preset: preset, among: presets)
             let (name, replaced) = exportName(
-                wanted, preset: preset, directory: directory, includeSubRip: includeSubRip,
-                overwrite: arguments.bool("overwrite"))
+                wanted, preset: preset, directory: directory, includeSubRip: includeSubRip, overwrite: overwrite)
             return ExportTarget(preset: preset, name: name, asked: wanted, replaced: replaced)
         }
         let outputs = targets.map {
@@ -36,7 +90,7 @@ extension ProjectDocument {
         await loadReviewTranscripts()
         // Filled when the exports start at once (auto-approved), so the caller can `jobs wait --done` on them.
         let started = StartedJobs()
-        let approval = try queuePrivilegedApproval(
+        let request = ApprovalRequest(
             method: "export.start", author: author,
             arguments: [
                 "captions": includeSubRip ? "include .srt" : "burned in only",
@@ -47,10 +101,13 @@ extension ProjectDocument {
                 "sound": without.isEmpty ? "full mix" : "without " + without.sorted().joined(separator: ", "),
             ].merging(steps.isEmpty ? [:] : [
                 "export steps": steps.map { "\($0.title) (\($0.plugin.manifest.displayName))" }.joined(separator: ", "),
-            ]) { $1 }
-        ) { [weak self] in
-            guard let self else { throw RPCFailure(-32000, "Editor closed") }
-            let export: @MainActor @Sendable () throws -> JSONValue = { [unowned self] in
+            ]) { $1 },
+            outputs: outputs, overwrites: targets.contains { !$0.replaced.isEmpty })
+        guard let host else { throw RPCFailure(-32000, "Project session closed") }
+        let approval = try host.approve(request) { [weak self] in
+            guard let self else { throw RPCFailure(-32000, "Project session closed") }
+            let export: @MainActor @Sendable () throws -> JSONValue = { [weak self] in
+                guard let self else { throw RPCFailure(-32000, "Project session closed") }
                 if !steps.isEmpty { for preset in presets { try checkExportGuards(preset: preset, author: author) } }
                 try Self.trash(targets.flatMap(\.replaced))
                 for target in targets {
@@ -61,9 +118,6 @@ extension ProjectDocument {
                 return .array(started.ids.map(JSONValue.string))
             }
             started.steps = try runExport(after: steps, name: targets[0].name, author: author, export)
-        }
-        if !approval.autoApproved {
-            message = String(localized: "Waiting for approval: export.start")
         }
         var json = approval.json(output: outputs[0]).object
         json["job"] = (started.steps ?? started.ids.first).map(JSONValue.string)
@@ -90,6 +144,25 @@ extension ProjectDocument {
         return .object(json)
     }
 
+    /// `export.otio`: the timeline as OpenTimelineIO, after approval; never replaces a file.
+    private func startOTIOExport(_ arguments: CommandArguments, author: Author) throws -> JSONValue {
+        let (name, directory) = try exportDestination(arguments)
+        let output = directory.appendingPathComponent(name).appendingPathExtension("otio")
+        guard !FileManager.default.fileExists(atPath: output.path) else {
+            throw RPCFailure(-32602, "The OTIO output already exists")
+        }
+        guard let host else { throw RPCFailure(-32000, "Project session closed") }
+        let request = ApprovalRequest(
+            method: "export.otio", author: author, arguments: ["output": output.path, "format": "OpenTimelineIO"],
+            outputs: [output])
+        let approval = try host.approve(request) { [weak self] in
+            guard let self else { throw RPCFailure(-32000, "Project session closed") }
+            try TimelineFormats.write(project, with: OpenTimelineIOExporter(), to: output)
+            self.host?.notify(String(localized: "OTIO exported"))
+        }
+        return approval.json(output: output)
+    }
+
     /// Refuses an empty timeline, an export while export steps run and a failed guard; returns the plugin export
     /// steps (#634) to run first. With steps, the draft-graphics guard waits until they have run.
     private func exportPreflight(_ presets: [ExportPreset], skipSteps: Bool, author: Author) throws -> [ExportStepRun] {
@@ -97,13 +170,13 @@ extension ProjectDocument {
         if let preparing = exports.preparing {
             throw RPCFailure(-32000, "Export steps are running before another export (job \(preparing.job)); wait for it first")
         }
-        let steps = skipSteps ? [] : exportSteps(for: presets)
+        let steps = skipSteps ? [] : host?.exportSteps(for: presets) ?? []
         for preset in presets { try checkExportGuards(preset: preset, author: author, graphics: steps.isEmpty) }
         return steps
     }
 
     /// `preset`, or the comma-separated `presets` in the given order without repeats; exactly one of them.
-    static func exportPresets(_ arguments: CommandArguments) throws -> [ExportPreset] {
+    public static func exportPresets(_ arguments: CommandArguments) throws -> [ExportPreset] {
         let single = arguments.optionalString("preset")
         let list = arguments.optionalString("presets")
         guard (single == nil) != (list == nil) else {
@@ -119,7 +192,7 @@ extension ProjectDocument {
     }
 
     /// The export preset named `name` (`export.start` and batch exports).
-    static func exportPreset(_ name: String) throws -> ExportPreset {
+    public static func exportPreset(_ name: String) throws -> ExportPreset {
         guard let preset = ExportPreset(argument: name) else {
             throw RPCFailure(-32602, "Unknown export preset \(name): use " + CommandCatalog.exportPresets.joined(separator: ", "))
         }
@@ -127,10 +200,8 @@ extension ProjectDocument {
     }
 
     /// Resolves an export name and optional directory against the saved project's folder.
-    func exportDestination(_ arguments: CommandArguments) throws -> (name: String, directory: URL) {
-        guard let root = fileURL?.deletingLastPathComponent() else {
-            throw RPCFailure(-32602, "Save the project before exporting")
-        }
+    public func exportDestination(_ arguments: CommandArguments) throws -> (name: String, directory: URL) {
+        guard let root = projectRoot else { throw RPCFailure(-32602, "Save the project before exporting") }
         let name = try arguments.string("name").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.contains("/"), !name.contains(":"), name.count <= 180 else {
             throw RPCFailure(-32602, "name must be 1–180 characters without slashes or colons")
@@ -139,6 +210,19 @@ extension ProjectDocument {
             URL(fileURLWithPath: $0, relativeTo: root).standardizedFileURL
         } ?? root.appendingPathComponent("render", isDirectory: true)
         return (name, directory)
+    }
+
+    /// Audio roles an export leaves out (`without`: music, sfx, voiceover or dialogue, comma separated).
+    public static func exportWithoutRoles(_ list: String?) throws -> Set<String> {
+        guard let list else { return [] }
+        let allowed: Set<String> = [TrackRole.music, TrackRole.sfx, TrackRole.voiceover, TrackRole.dialogue]
+        return try Set(list.split(separator: ",").map { name in
+            let role = name.trimmingCharacters(in: .whitespaces)
+            guard allowed.contains(role) else {
+                throw RPCFailure(-32602, "Unknown sound role \(role): use \(allowed.sorted().joined(separator: ", "))")
+            }
+            return role
+        })
     }
 
     /// `export start --wait` over what started: the export steps' job first when there is one (#634), then the last
@@ -160,7 +244,7 @@ extension ProjectDocument {
         let waited = try await waitForJobDone(job, seconds: seconds).object
         var result: [String: JSONValue] = ["finished": waited["job"] ?? .null, "timedOut": waited["timedOut"] ?? .bool(false)]
         if save, waited["timedOut"] == .bool(false) {
-            if dirty { try await saveNow() }
+            if dirty, try await self.save(), let fileURL { host?.sessionDidSave(fileURL, revision: project.revision) }
             result["saved"] = .bool(true)
         }
         return result
@@ -176,19 +260,6 @@ extension ProjectDocument {
             reserved: exports.queue.reservedOutputs, ignoringFiles: overwrite)
         guard overwrite, name == asked else { return (name, []) }
         return (name, ExportRequest.existingOutputs(asked, preset: preset, directory: directory))
-    }
-
-    /// Audio roles an export leaves out (`without`: music, sfx, voiceover or dialogue, comma separated).
-    static func exportWithoutRoles(_ list: String?) throws -> Set<String> {
-        guard let list else { return [] }
-        let allowed: Set<String> = [TrackRole.music, TrackRole.sfx, TrackRole.voiceover, TrackRole.dialogue]
-        return try Set(list.split(separator: ",").map { name in
-            let role = name.trimmingCharacters(in: .whitespaces)
-            guard allowed.contains(role) else {
-                throw RPCFailure(-32602, "Unknown sound role \(role): use \(allowed.sorted().joined(separator: ", "))")
-            }
-            return role
-        })
     }
 
     /// Moves an earlier export's files to the Trash before it is written again.

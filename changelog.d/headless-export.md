@@ -1,0 +1,1 @@
+- **Export without the app.** `bashcut --offline --allow export.start export start …` exports through a headless BashCut session, and `jobs wait`, `jobs status`, `jobs cancel`, `export status` and `export otio` work there too. A new Settings switch, "Allow headless exports for this project", allows it without the flag; outputs stay inside the project folder. (#756)

@@ -139,6 +139,8 @@ final class ProjectDocument {
         }
         session.host = self
         session.onProxyFinished = { [weak self] _ in self?.rebuild() }
+        // The result card counted the issues before the delivered file was measured (black or silent stretches).
+        session.onDeliveredQC = { [weak self] in self?.runPanel.refresh(force: true) }
         jobs.onFinished = { [weak self] job in
             guard job.method != "plugins.run" || job.state != .completed else { return }
             self?.emitPluginEvent(.jobFinished, job.json.object)

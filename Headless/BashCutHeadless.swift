@@ -11,7 +11,7 @@ import os
 @main
 @MainActor
 enum BashCutHeadless {
-    nonisolated static let usage = "usage: bashcut-headless run --project PATH [--format json|text] [--author AUTHOR] METHOD [PARAMS-JSON]"
+    nonisolated static let usage = "usage: bashcut-headless run --project PATH [--format json|text] [--author AUTHOR] [--allow METHODS] [--allow-overwrite] METHOD [PARAMS-JSON]"
 
     static func main() async {
         defer { DebugLog.flush() }
@@ -37,7 +37,10 @@ enum BashCutHeadless {
         let registry = CommandRegistry(host: .headless) { event in audit.append(event) }
         let settings = SessionSettings.appDefaults()
         registry.allowsEdits = settings.agentsCanEdit
-        let host = HeadlessSessionHost(settings: settings)
+        let policy = HeadlessPolicy(
+            projectRoot: options.project.deletingLastPathComponent(), allowed: options.allow,
+            allowsOverwrite: options.allowOverwrite)
+        let host = HeadlessSessionHost(settings: settings, policy: policy, registry: registry)
         let session: ProjectSession
         do {
             session = try await ProjectSession.open(
@@ -113,6 +116,9 @@ struct RunOptions {
     var project: URL
     var format = "json"
     var author = Author.agent
+    /// `--allow METHOD[,…]` (spec 15 §5).
+    var allow: Set<String> = []
+    var allowOverwrite = false
     var method: String
     var params: [String: JSONValue] = [:]
 
@@ -135,6 +141,8 @@ struct RunOptions {
                     throw RPCFailure(-32602, "--author is an agent author such as agent, claude or codex; got \(name)")
                 }
                 author = parsed
+            case "--allow": allow.formUnion(try HeadlessPolicy.parseAllow(try value("--allow")))
+            case "--allow-overwrite": allowOverwrite = true
             default: positional.append(words[index])
             }
             index += 1

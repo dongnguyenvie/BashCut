@@ -8,7 +8,8 @@ import Foundation
     static let configuration = CommandConfiguration(
         commandName: "bashcut", abstract: "Control the running BashCut editor.",
         discussion: CommandLineParser.help + "\n\nAdd --format text to print text results without JSON quoting."
-            + "\n\nbashcut --offline [--project PATH] <group> <command> reads the saved project without the app ("
+            + "\n\nbashcut --offline [--project PATH] [--allow METHODS] [--allow-overwrite] <group> <command> reads the saved "
+            + "project without the app ("
             + ProjectReads.offlineMethods.sorted().joined(separator: ", ") + ").")
 
     @Argument(parsing: .captureForPassthrough, help: "<group> <command> [arguments], for example: timeline get")
@@ -20,7 +21,7 @@ import Foundation
         if let offline = try OfflineOptions(words) {
             var command = self
             command.words = offline.words
-            try command.runOffline(projectOption: offline.project)
+            try command.runOffline(projectOption: offline.project, headless: offline.headless)
             return true
         }
         // `bashcut --version` (what agents try first) is `bashcut app version`.
@@ -77,7 +78,7 @@ import Foundation
     }
 
     /// `bashcut --offline`: parses the command as usual, then answers it from the saved project file.
-    private func runOffline(projectOption: String?) throws {
+    private func runOffline(projectOption: String?, headless: [String]) throws {
         defer { DebugLog.flush() }
         if words.isEmpty || ["help", "-h", "--help"].contains(words[0]) { throw CleanExit.helpRequest(self) }
         let result: JSONValue
@@ -90,7 +91,7 @@ import Foundation
             case .local:
                 result = try OfflineReads.run(invocation.spec.name, params: invocation.params, file: file)
             case .headless:
-                throw ExitCode(try forwardToHeadless(invocation, file: file))
+                throw ExitCode(try forwardToHeadless(invocation, file: file, flags: headless))
             case .app:
                 throw CommandRegistry.hostUnsupported(invocation.spec.name)
             }
@@ -159,7 +160,7 @@ import Foundation
 
     /// Runs a session command in a one-shot `bashcut-headless run` next to this executable (spec 15 §3.2), which
     /// prints the result itself, and returns its exit status.
-    private func forwardToHeadless(_ invocation: CommandLineParser.Invocation, file: URL) throws -> Int32 {
+    private func forwardToHeadless(_ invocation: CommandLineParser.Invocation, file: URL, flags: [String]) throws -> Int32 {
         let me = (Bundle.main.executableURL ?? URL(fileURLWithPath: CommandLine.arguments[0])).resolvingSymlinksInPath()
         let tool = me.deletingLastPathComponent().appendingPathComponent("bashcut-headless")
         guard FileManager.default.isExecutableFile(atPath: tool.path) else {
@@ -170,9 +171,8 @@ import Foundation
         let params = String(bytes: try encoder.encode(JSONValue.object(invocation.params)), encoding: .utf8) ?? "{}"
         let process = Process()
         process.executableURL = tool
-        process.arguments = [
-            "run", "--project", file.path, "--format", invocation.format, invocation.spec.name, params,
-        ]
+        process.arguments = ["run", "--project", file.path, "--format", invocation.format] + flags
+            + [invocation.spec.name, params]
         try process.run()
         process.waitUntilExit()
         return process.terminationStatus
@@ -215,9 +215,12 @@ import Foundation
     }
 }
 
-/// The leading `--offline` and `--project PATH` (or `--project=PATH`) words, in any order before the command.
+/// The leading `--offline`, `--project PATH` (or `--project=PATH`), `--allow LIST` and `--allow-overwrite` words, in
+/// any order before the command.
 private struct OfflineOptions {
     var project: String?
+    /// `--allow METHOD[,…]` and `--allow-overwrite`, passed on to `bashcut-headless`.
+    var headless: [String] = []
     var words: [String]
 
     /// Nil when the words do not start with `--offline` (a leading `--project` alone is not offline mode).
@@ -234,6 +237,17 @@ private struct OfflineOptions {
                 rest = rest.dropFirst(2)
             } else if word.hasPrefix("--project=") {
                 project = String(word.dropFirst("--project=".count))
+                rest = rest.dropFirst()
+            } else if word == "--allow" {
+                // Spec 15 §5: forwarded to bashcut-headless, which checks the list.
+                guard rest.count > 1 else { throw ValidationError("--allow needs a method list") }
+                headless += ["--allow", rest[rest.index(after: rest.startIndex)]]
+                rest = rest.dropFirst(2)
+            } else if word.hasPrefix("--allow=") {
+                headless += ["--allow", String(word.dropFirst("--allow=".count))]
+                rest = rest.dropFirst()
+            } else if word == "--allow-overwrite" {
+                headless.append(word)
                 rest = rest.dropFirst()
             } else {
                 break

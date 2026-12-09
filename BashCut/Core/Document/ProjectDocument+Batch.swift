@@ -3,6 +3,7 @@ import BashCutEditor
 import BashCutEngine
 import BashCutProject
 import BashCutServices
+import BashCutSession
 import Foundation
 
 /// Batch pipelines (P2-C1): `batch run` checks the pipeline, asks the user to approve the whole batch once and hands
@@ -170,7 +171,7 @@ extension ProjectDocument {
         preset name: String, fileName: String, options: [String: JSONValue], author: Author, replacing: Bool = false
     ) throws -> (job: String, file: URL)
     {
-        let preset = try Self.exportPreset(name)
+        let preset = try ProjectSession.exportPreset(name)
         guard let root = fileURL?.deletingLastPathComponent() else { throw RPCFailure(-32602, "Save the project before exporting") }
         guard project.duration > 0 else { throw RPCFailure(-32602, "The timeline is empty") }
         if let failure = WorkflowChecklist.graphicsDraftGuard(project) { throw Self.guardFailure(failure) }
@@ -183,7 +184,7 @@ extension ProjectDocument {
             name: available, preset: preset, directory: directory, includeSubRip: includeSubRip,
             normalizeAudio: options["normalizeAudio"]?.bool ?? false, author: author,
             videoBitRate: options["bitrate"]?.double.map { Int($0 * 1_000_000) },
-            withoutRoles: try Self.exportWithoutRoles(options["without"]?.string))
+            withoutRoles: try ProjectSession.exportWithoutRoles(options["without"]?.string))
         return (job, directory.appendingPathComponent(available).appendingPathExtension(preset.fileExtension))
     }
 }

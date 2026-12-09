@@ -55,7 +55,8 @@ let package = Package(
         // One open project, hosted by the app or headless (spec 15, #756): history and commits, save, lock, jobs,
         // exports and review state, and the handlers of the commands both hosts run.
         .target(name: "BashCutSession", dependencies: ["BashCutServices", "BashCutEditor", "BashCutAgent", "BashCutAutomation",
-            "BashCutStorage", "BashCutEngine", "BashCutPlugins", .product(name: "BashCutProject", package: "BashCutCore")],
+            "BashCutStorage", "BashCutEngine", "BashCutPlugins", .product(name: "BashCutProject", package: "BashCutCore"),
+            .product(name: "BashCutInterchange", package: "BashCutCore")],
             path: "BashCut/Core/Session"),
         .executableTarget(name: "bashcut-bench", dependencies: ["BashCutEngine",
             .product(name: "BashCutProject", package: "BashCutCore")], path: "Tools/Bench"),
