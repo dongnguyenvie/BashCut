@@ -42,7 +42,15 @@ struct JoinedRatesExportTests {
         // or held picture shifts the frames after it by one.
         let shown = levels.map { level in ladder.indices.min { abs(ladder[$0] - level) < abs(ladder[$1] - level) } ?? -1 }
         let wrong = shown.enumerated().filter { $0.offset != $0.element }
-        #expect(wrong.isEmpty, "frame → picture shown: \(wrong.map { ($0.offset, $0.element) }); levels \(levels)")
+        // Not reproduced on demand (#745: two failures on one machine with frames 31-59 wrong, then passes there and
+        // locally under load), so a failure prints everything needed to tell a lost picture at the join (one repeat,
+        // the rest shifted by one) from a held picture (one level to the end) or encoder noise (levels off by > 2).
+        #expect(wrong.isEmpty, """
+            projectRate \(projectRate.json): frame → picture shown \(wrong.map { ($0.offset, $0.element) })
+            joined levels \(levels)
+            reference levels \(ladder)
+            joined times \(times)
+            """)
     }
 
     private static func project(_ rate: FrameRate, ops: [EditOperation]) throws -> Project {
