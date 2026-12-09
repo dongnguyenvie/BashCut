@@ -156,16 +156,17 @@ extension ProjectDocument {
     /// An effect preset's preview: a small looping GIF of the clip as the timeline plays it (the effect included),
     /// or a still of its middle when the frames cannot be read; nil when the viewer can render neither (the preset
     /// is saved without one).
-    func effectPreview(itemID: String?) async -> URL? {
+    func effectPreview(itemID: String?) async -> EffectPreview? {
         guard let id = itemID ?? selectedID, let item = project.tracks.flatMap(\.items).first(where: { $0.id == id }),
             project.tracks.first(where: { $0.items.contains { $0.id == id } })?.kind == TrackKind.video
         else { return nil }
         if let animated = try? await effectPreviewGIF(item) { return animated }
-        return try? await captureAgentFrame(at: item.at + item.duration / 2, maximumDimension: 320).url
+        guard let still = try? await captureAgentFrame(at: item.at + item.duration / 2, maximumDimension: 320) else { return nil }
+        return EffectPreview(url: still.url, warnings: still.warnings)
     }
 
     /// Up to `EffectPreviewGIF.frames` frames across the clip at its timeline pace, as a GIF in the project cache.
-    private func effectPreviewGIF(_ item: Item) async throws -> URL? {
+    private func effectPreviewGIF(_ item: Item) async throws -> EffectPreview? {
         for _ in 0..<500 where preview.currentBuild == nil && project.duration > 0 && fileURL != nil {
             try await Task.sleep(for: .milliseconds(10))
         }
@@ -187,7 +188,7 @@ extension ProjectDocument {
         let url = directory.appendingPathComponent("effect-r\(project.revision)-\(item.id.prefix(36)).gif")
         let seconds = Double(item.duration) / project.fps.value
         try AnimatedImageMovie.writeGIF(images, delay: EffectPreviewGIF.delay(seconds: seconds, frames: count), to: url)
-        return url
+        return EffectPreview(url: url, warnings: snapshot.layerWarnings(at: frames))
     }
 
     // MARK: Apply with…
@@ -232,4 +233,10 @@ extension ProjectDocument {
             if option == "apply" { self?.commitEffectApply() } else { self?.ui.effectApply = nil }
         }
     }
+}
+
+/// An effect preset's preview file and the layers it shows without their picture.
+struct EffectPreview {
+    let url: URL
+    let warnings: [String]
 }

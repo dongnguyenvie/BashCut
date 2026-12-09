@@ -149,7 +149,9 @@ extension ProjectDocument {
         _ rows: [(frame: Int, item: String?)], mode: String, width: Int, sourceItem: String? = nil
     ) async throws -> JSONValue {
         let longEdge = Int((Double(width) * Double(max(project.width, project.height)) / Double(max(1, project.width))).rounded())
-        let edited = try await timelineImages(rows.map(\.frame), maximumSide: longEdge)
+        let drawn = try await timelineFrames(rows.map(\.frame), maximumSide: longEdge)
+        let edited = drawn.images
+        var warnings = drawn.warnings
         var before: [Int: CGImage] = [:]
         var sources: [Int: Double] = [:]
         if mode == "graded" {
@@ -157,7 +159,9 @@ extension ProjectDocument {
             var ungraded = project.withoutColorEffects()
             ungraded.revision = 0
             let snapshot = try await engine.build(ungraded, root: root, workspace: settings.workspace, purpose: .preview)
-            before = try await images(of: snapshot, frames: rows.map(\.frame), maximumSide: longEdge)
+            let plain = try await drawnFrames(of: snapshot, frames: rows.map(\.frame), maximumSide: longEdge)
+            before = plain.images
+            warnings = Array(Set(warnings + plain.warnings)).sorted()
         } else {
             (before, sources) = try await sourceFrames(rows.map(\.frame), maximumSide: longEdge, item: sourceItem)
         }
@@ -175,7 +179,7 @@ extension ProjectDocument {
         let url = directory.appendingPathComponent("compare-\(mode)-r\(project.revision)-\(Int(Date().timeIntervalSince1970)).png")
         try MediaStills.png(image).write(to: url, options: .atomic)
         MediaStills.prune(directory, keeping: Self.keptStills)
-        return .object([
+        var result: [String: JSONValue] = [
             "path": .string(url.path), "columns": .array([.string(mode == "graded" ? "ungraded" : "source"), .string("edit")]),
             "rows": .array(rows.map { row in
                 var json: [String: JSONValue] = ["frame": .integer(row.frame)]
@@ -184,7 +188,9 @@ extension ProjectDocument {
                 return .object(json)
             }),
             "width": .integer(image.width), "height": .integer(image.height),
-        ])
+        ]
+        if !warnings.isEmpty { result["warnings"] = .array(warnings.map(JSONValue.string)) }
+        return .object(result)
     }
 
     /// The source frame the clip on Main (or `item`) shows at each timeline frame (no reframe, no grade), and its
@@ -220,10 +226,19 @@ extension ProjectDocument {
 
     /// Composed frames of the timeline, each fitted inside `maximumSide` pixels.
     func timelineImages(_ frames: [Int], maximumSide: Int) async throws -> [Int: CGImage] {
-        try await images(of: try await currentComposition(), frames: frames, maximumSide: maximumSide)
+        try await timelineFrames(frames, maximumSide: maximumSide).images
+    }
+
+    /// Like `timelineImages`, with the layers drawn without their picture (`warnings`, as `ui frame` words them).
+    func timelineFrames(_ frames: [Int], maximumSide: Int) async throws -> DrawnFrames {
+        try await drawnFrames(of: try await currentComposition(), frames: frames, maximumSide: maximumSide)
     }
 
     func images(of snapshot: CompositionSnapshot, frames: [Int], maximumSide: Int) async throws -> [Int: CGImage] {
+        try await drawnFrames(of: snapshot, frames: frames, maximumSide: maximumSide).images
+    }
+
+    func drawnFrames(of snapshot: CompositionSnapshot, frames: [Int], maximumSide: Int) async throws -> DrawnFrames {
         // Like ui.frame: video this Mac cannot decode (AV1, VP9) is an error, never handed to the image generator,
         // whose asset reader raises an Objective-C exception on it and takes the app down.
         var undecodable: [UndecodableMedia] = []
@@ -242,7 +257,7 @@ extension ProjectDocument {
             try Task.checkCancellation()
             if let picture = try? image.image { result[project.fps.frame(image.requestedTime)] = picture }
         }
-        return result
+        return DrawnFrames(images: result, warnings: snapshot.layerWarnings(at: frames))
     }
 
     private var mainCutFrames: [Int] {
@@ -295,7 +310,7 @@ extension ProjectDocument {
             "height": .integer(image.height),
         ]
         // Layers the strip shows without their picture (their source has no frame there).
-        let skipped = Set(frames.flatMap { snapshot.renderFailures.skips(at: $0) }.map(\.description)).sorted()
+        let skipped = snapshot.layerWarnings(at: frames)
         if !skipped.isEmpty { result["warnings"] = .array(skipped.map(JSONValue.string)) }
         return .object(result)
     }
@@ -375,7 +390,8 @@ extension ProjectDocument {
             cached["cached"] = .bool(true)
             return .object(cached)
         }
-        let images = try await timelineImages(frames, maximumSide: size)
+        let drawn = try await timelineFrames(frames, maximumSide: size)
+        let images = drawn.images
         let portrait = project.height > project.width
         let columns = arguments.optionalInt("columns") ?? (portrait ? 8 : 6)
         let perSheet = columns * (arguments.optionalInt("rows") ?? (portrait ? 3 : 6))
@@ -403,11 +419,13 @@ extension ProjectDocument {
                 ]))
             }
         }
-        let result: [String: JSONValue] = [
+        var result: [String: JSONValue] = [
             "revision": .integer(project.revision), "index": .string(index.path), "sheets": .array(sheets),
             "cells": .array(frames.enumerated().map { .object(cellIndex($1, cell: $0 + 1)) }),
             "columns": .integer(columns), "cached": .bool(false),
         ]
+        // Layers the sheets show without their picture; kept in the index, so a cached read repeats them.
+        if !drawn.warnings.isEmpty { result["warnings"] = .array(drawn.warnings.map(JSONValue.string)) }
         try JSONEncoder().encode(JSONValue.object(result)).write(to: index, options: .atomic)
         Self.pruneSheets(ProjectCache.url(.timelineSheets, projectRoot: root), keeping: 20)
         return .object(result)
@@ -442,4 +460,10 @@ extension ProjectDocument {
             try? FileManager.default.removeItem(at: url)
         }
     }
+}
+
+/// Composed frames of the timeline and the layers drawn without their picture in them.
+struct DrawnFrames {
+    var images: [Int: CGImage]
+    var warnings: [String]
 }
