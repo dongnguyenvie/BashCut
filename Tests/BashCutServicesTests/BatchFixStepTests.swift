@@ -1,6 +1,6 @@
 import BashCutAutomation
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import Testing
 
 /// The batch-fix steps (P2-C3) as the runner checks them.

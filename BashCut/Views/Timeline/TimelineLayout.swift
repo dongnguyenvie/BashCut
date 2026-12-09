@@ -1,5 +1,5 @@
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// Timeline geometry shared by the canvas, the fixed layer header and the overlays: where frames and layers

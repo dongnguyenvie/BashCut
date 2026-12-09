@@ -1,8 +1,8 @@
 import AppKit
 import BashCutAutomation
-import BashCutServices
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// The selected step's settings, in the same `ToolCard` frame as the Tools panel so a setting looks the same

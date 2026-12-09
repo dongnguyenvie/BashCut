@@ -1,6 +1,6 @@
 import AppKit
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// The editor's pane sizes and the smallest window they fit in (#528). The window cannot become smaller than

@@ -1,6 +1,6 @@
-import BashCutServices
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// The library panel left of the viewer (P1-10): as wide as the user dragged it, or, in wide mode, 760 pt over the

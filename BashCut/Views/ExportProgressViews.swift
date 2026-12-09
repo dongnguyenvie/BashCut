@@ -1,7 +1,7 @@
 import AppKit
 import BashCutAutomation
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// A small determinate ring for the Export button while an export runs.

@@ -1,8 +1,8 @@
 import BashCutAutomation
-import BashCutServices
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// The plugin and capability reads (D14): `plugins.list` with health checks and plugin views on request, and

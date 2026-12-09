@@ -1,6 +1,6 @@
-import BashCutServices
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// The home view of a library panel (D5): Recent (this project), Favorites (this Mac), then one section per pack with

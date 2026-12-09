@@ -1,7 +1,7 @@
 import AppKit
-import BashCutServices
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// A plugin's panel in the library column (plugin API 8): the same frame for every plugin, drawn from its manifest

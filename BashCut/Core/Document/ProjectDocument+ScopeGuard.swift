@@ -1,8 +1,8 @@
 import AppKit
 import BashCutAgent
 import BashCutAutomation
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// An agent session that can carry an attached scope: a chat tab or a terminal tab (#356).

@@ -1,5 +1,5 @@
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// Beat detection in the Tools panel (P1-4): the form that was in the Audio panel. Run on the selected audio clip or on

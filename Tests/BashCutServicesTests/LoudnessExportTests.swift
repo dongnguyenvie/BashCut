@@ -1,10 +1,10 @@
 import AVFoundation
 import BashCutAudioAnalysis
-import BashCutServices
 import BashCutEngine
 import BashCutPlugin
 @testable import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import BashCutTestSupport
 import Foundation
 import Testing

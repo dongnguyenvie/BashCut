@@ -1,6 +1,6 @@
 import BashCutAgent
-import BashCutServices
 import BashCutPlugin
+import BashCutServices
 import Foundation
 
 /// A skill in the Knowledge window: one of this project, one for every project, one a plugin ships (named

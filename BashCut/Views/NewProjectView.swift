@@ -1,6 +1,6 @@
 import AppKit
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 struct NewProjectView: View {

@@ -1,5 +1,5 @@
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// The Effects panel's Apply with… sheet (#76): an effect recipe's parameters and, optionally, the part of the clip

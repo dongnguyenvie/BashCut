@@ -4,12 +4,12 @@ import Foundation
 
 /// The checks plan check runs on the scratch build: fonts, style units, review limits, title sizes and the
 /// voiceover lines' and graphics' rows.
-extension PlanEdit {
+public extension PlanEdit {
     /// Plate padding or radius above this many font sizes reads as pixels: no designed plate reaches it.
-    public static let plateUnitsLimit = 2.0
+    static let plateUnitsLimit = 2.0
 
     /// Titles whose font lacks letters of the project's content language, or is not on this Mac.
-    public static func fontProblems(_ after: Project, contentLanguage: String) -> [PlanCut.Problem] {
+    static func fontProblems(_ after: Project, contentLanguage: String) -> [PlanCut.Problem] {
         after.tracks.flatMap(\.items).compactMap { item -> PlanCut.Problem? in
             guard let entry = item.fields[PlanCut.tag]?.string, item["text"] != nil else { return nil }
             let font = item["textStyle"]?.object["font"]?.string ?? TextPresetStyle.font(item.textPreset)
@@ -29,7 +29,7 @@ extension PlanEdit {
     /// Style values that cannot be meant: an outline under 1 pt (`strokeWidth` is in points, unlike `size`); a
     /// plate padding or radius given in pixels (they are × font size, so 20 draws a plate 20 font sizes round: an
     /// ellipse or a pill); one problem per entry and kind (captions share one).
-    public static func styleProblems(_ after: Project) -> [PlanCut.Problem] {
+    static func styleProblems(_ after: Project) -> [PlanCut.Problem] {
         after.tracks.flatMap(\.items).flatMap { item -> [PlanCut.Problem] in
             guard let entry = item.fields[PlanCut.tag]?.string, let style = item["textStyle"]?.object else { return [] }
             var problems: [PlanCut.Problem] = []
@@ -66,7 +66,7 @@ extension PlanEdit {
 
     /// Each title's smallest line as a share of the frame's short side (`textShare`), the measure review.minTextSize
     /// uses, so a template that shrinks a line shows before the build.
-    public static func titleSizes(_ titles: [JSONValue], on after: Project, context: ReviewContext) -> [JSONValue] {
+    static func titleSizes(_ titles: [JSONValue], on after: Project, context: ReviewContext) -> [JSONValue] {
         let items = after.tracks.flatMap(\.items)
         return titles.map { title in
             var fields = title.object
@@ -81,7 +81,7 @@ extension PlanEdit {
 
     /// The limits a review of the built edit reads and nobody set, listed at once so they are chosen with the plan;
     /// and `plan.cut.review` values out of range.
-    public static func reviewProblems(_ review: [String: JSONValue]?, built: Project?, project: Project) -> [PlanCut.Problem] {
+    static func reviewProblems(_ review: [String: JSONValue]?, built: Project?, project: Project) -> [PlanCut.Problem] {
         var problems: [PlanCut.Problem] = []
         var profiled = built ?? project
         if let review { profiled["review"] = .object(review) }
@@ -113,7 +113,7 @@ extension PlanEdit {
 
     /// Speech clips timed by seconds (no quote or words) whose media has no stored transcript, so they get no
     /// captions; clips picked by quote or words already report a missing transcript.
-    public static func untranscribedProblems(_ spec: PlanCut.Spec, transcripts: [String: SourceTranscript]) -> [PlanCut.Problem] {
+    static func untranscribedProblems(_ spec: PlanCut.Spec, transcripts: [String: SourceTranscript]) -> [PlanCut.Problem] {
         let timed = spec.clips.filter { $0.role == "speech" && $0.quote == nil && $0.words == nil }
         return Set(timed.map(\.media)).sorted().filter { transcripts[$0] == nil }.map { media in
             PlanCut.Problem(
@@ -125,7 +125,7 @@ extension PlanEdit {
 
     /// The voiceover lines' and graphics' rows of plan check (with `words`, the words heard during each graphic),
     /// and their problems.
-    public static func lineFacts(
+    static func lineFacts(
         _ spec: PlanCut.Spec, takes: [String: PlanCut.LineTake], placements: [PlanCut.Placement], on after: Project,
         words: Bool
     ) -> (problems: [PlanCut.Problem], fields: [String: JSONValue]) {
@@ -156,7 +156,7 @@ extension PlanEdit {
 
     /// Per graphic, the voiceover words heard during it, in seconds from its start (`plan check --words`), so a
     /// graphic's motion can land on them.
-    public static func graphicWords(
+    static func graphicWords(
         _ spec: PlanCut.Spec, takes: [String: PlanCut.LineTake], placements: [PlanCut.Placement], fps: Double
     ) -> [String: JSONValue] {
         var timed: [(text: String, at: Double, end: Double)] = []

@@ -1,5 +1,5 @@
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 extension InspectorItemKind {

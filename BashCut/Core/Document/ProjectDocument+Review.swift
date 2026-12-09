@@ -1,9 +1,9 @@
 import BashCutAgent
 import BashCutAutomation
-import BashCutServices
 import BashCutEngine
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import Foundation
 
 extension ProjectDocument {

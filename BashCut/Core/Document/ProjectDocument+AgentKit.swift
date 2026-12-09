@@ -1,7 +1,7 @@
 import BashCutAgent
 import BashCutAutomation
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// Settings › Agents and `agent status` / `agent setup`: the agent kit (editing skills) for BashCut's own Claude and

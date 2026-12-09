@@ -1,7 +1,7 @@
 import BashCutAutomation
-import BashCutServices
 import BashCutEngine
 import BashCutProject
+import BashCutServices
 import Foundation
 
 extension ProjectDocument {

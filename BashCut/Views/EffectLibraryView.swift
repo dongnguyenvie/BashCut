@@ -1,5 +1,5 @@
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// The Effects panel (#76): effect presets with their previews; a click applies one to the selected clip, Apply with…

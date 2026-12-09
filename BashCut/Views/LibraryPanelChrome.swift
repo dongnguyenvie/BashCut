@@ -1,6 +1,6 @@
 import AppKit
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// The edge between the library panel and the viewer: drag it to resize the panel between 300 and 520 pt (P1-10).

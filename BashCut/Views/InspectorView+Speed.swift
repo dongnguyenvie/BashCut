@@ -1,7 +1,7 @@
 import BashCutAutomation
-import BashCutServices
 import BashCutEngine
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// Inspector › Speed: presets, a slider and a field for constant speed, whether the clip's length follows the

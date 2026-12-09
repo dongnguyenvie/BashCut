@@ -1,6 +1,6 @@
 import BashCutAutomation
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import Testing
 
 /// The steps the batch window's "Add step" offers (P2-C2) and the step a new one starts as.

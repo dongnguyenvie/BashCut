@@ -1,5 +1,5 @@
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// ⇧⌘F, and All assets in a panel's search field (P2-B1): one search over the whole local library, the project's media

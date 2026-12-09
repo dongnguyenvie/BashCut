@@ -1,6 +1,6 @@
-import BashCutServices
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import Foundation
 import Testing
 

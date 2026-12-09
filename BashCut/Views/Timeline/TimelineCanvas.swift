@@ -1,9 +1,9 @@
 import AppKit
 import BashCutAutomation
-import BashCutServices
 import BashCutEngine
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 
 /// The scrolling timeline: ruler, section band, beat grid and clips. The playhead, drag guides and labels are
 /// separate overlay views, so scrubbing and playback move them without redrawing clips; the canvas redraws only

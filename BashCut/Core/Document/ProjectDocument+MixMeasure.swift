@@ -1,8 +1,8 @@
 import BashCutAutomation
-import BashCutServices
 import BashCutEngine
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// The timeline's sound measured without exporting (#471, P0-B9): `audio.measure --timeline` renders the mix to a

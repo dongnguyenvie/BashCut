@@ -1,6 +1,6 @@
-import BashCutServices
 import BashCutEngine
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 struct TransitionLibraryView: View {

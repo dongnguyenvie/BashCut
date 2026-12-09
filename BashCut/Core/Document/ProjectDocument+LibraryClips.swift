@@ -1,7 +1,7 @@
 import AVFoundation
 import BashCutAutomation
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// Clip items (P2-H5): footage in the library, such as a generated B-roll shot. Placing one copies its file into the

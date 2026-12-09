@@ -1,9 +1,9 @@
 import AppKit
 import BashCutAutomation
-import BashCutServices
 import BashCutEngine
 import BashCutInterchange
 import BashCutProject
+import BashCutServices
 import Foundation
 
 extension ProjectDocument {

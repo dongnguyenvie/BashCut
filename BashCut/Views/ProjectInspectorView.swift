@@ -1,7 +1,7 @@
 import BashCutAutomation
-import BashCutServices
 import BashCutEngine
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// The Inspector with nothing selected (P1-7): the project's settings. Each row opens the editor the toolbar and the

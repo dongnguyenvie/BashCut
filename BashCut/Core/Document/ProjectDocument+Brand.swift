@@ -1,6 +1,6 @@
 import BashCutAutomation
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// Brand kits (#453): `library apply` of a `brand` item, `project create --brand` and the Brand panel.

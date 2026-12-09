@@ -1,6 +1,6 @@
-import BashCutServices
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// The part every library panel shares (#80): its items with search, pack, tag and scope filters, Add… and drops,

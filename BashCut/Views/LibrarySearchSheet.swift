@@ -1,7 +1,7 @@
-import BashCutServices
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// A library panel's Search… and Generate… sheet (#81): asks a plugin that provides `library.search` or

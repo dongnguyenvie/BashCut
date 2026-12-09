@@ -1,6 +1,6 @@
 import BashCutAutomation
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// Settings › Storage and `storage get` / `storage clear`: what BashCut keeps on disk and clearing what can be

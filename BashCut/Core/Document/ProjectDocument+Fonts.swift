@@ -1,8 +1,8 @@
 import AppKit
 import BashCutAutomation
-import BashCutServices
 import BashCutEngine
 import BashCutProject
+import BashCutServices
 import Observation
 import UniformTypeIdentifiers
 

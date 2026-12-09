@@ -2,8 +2,8 @@ import AVFoundation
 import BashCutAutomation
 import BashCutEditor
 import BashCutEngine
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// Voiceover lines in `plan.cut`: the take each line plays (a path, or the kept take of the same text that said it

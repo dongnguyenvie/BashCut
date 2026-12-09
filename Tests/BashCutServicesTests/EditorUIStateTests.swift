@@ -1,7 +1,7 @@
 import BashCutAutomation
-import BashCutServices
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import Testing
 
 @MainActor

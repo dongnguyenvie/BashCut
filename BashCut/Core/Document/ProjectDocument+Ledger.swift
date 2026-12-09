@@ -1,7 +1,7 @@
 import AppKit
 import BashCutAutomation
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import BashCutStorage
 import Foundation
 

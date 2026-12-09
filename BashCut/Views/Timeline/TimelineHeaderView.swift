@@ -1,6 +1,6 @@
 import AppKit
-import BashCutServices
 import BashCutProject
+import BashCutServices
 
 /// The layer header pinned to the left edge of the timeline while it scrolls sideways: the current time over
 /// the ruler, then per layer its short ID (V1, A1), an icon and switches (hide for visual layers, mute for audio

@@ -1,6 +1,6 @@
-import BashCutServices
 import BashCutPlugin
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 /// A plugin action placed in `tools` (plugin API 10), drawn as a tool card: its parameters as fields (the `advanced`

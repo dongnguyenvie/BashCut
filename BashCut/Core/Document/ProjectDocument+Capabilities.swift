@@ -1,10 +1,10 @@
 import AVFoundation
 import BashCutAutomation
-import BashCutServices
 import BashCutEngine
 import BashCutPlugin
 import BashCutPlugins
 import BashCutProject
+import BashCutServices
 import Foundation
 
 extension ProjectDocument {

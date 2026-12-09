@@ -1,6 +1,6 @@
 import BashCutAutomation
-import BashCutServices
 import BashCutEngine
+import BashCutServices
 import Testing
 
 struct UndecodableMediaFailureTests {

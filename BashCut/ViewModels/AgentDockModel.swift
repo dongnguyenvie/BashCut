@@ -1,8 +1,8 @@
 import AppKit
 import BashCutAgent
 import BashCutAutomation
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import Foundation
 import Observation
 import SwiftTerm

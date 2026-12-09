@@ -1,6 +1,6 @@
 import BashCutAutomation
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// Shot facts the agent (or the user) wrote about source media (P0-A4): `media.describe` stores them on the media

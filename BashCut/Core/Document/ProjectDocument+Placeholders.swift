@@ -1,6 +1,6 @@
 import BashCutAutomation
-import BashCutServices
 import BashCutProject
+import BashCutServices
 import Foundation
 
 /// Placeholders for blocks being made (#534), derived from the commands that start the jobs: the track and range

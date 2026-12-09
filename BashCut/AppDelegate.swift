@@ -1,8 +1,8 @@
 import AppKit
 import BashCutAutomation
-import BashCutServices
 import BashCutEngine
 import BashCutPlugin
+import BashCutServices
 import BashCutStorage
 import SwiftUI
 

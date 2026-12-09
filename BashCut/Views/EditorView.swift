@@ -1,9 +1,9 @@
 import AppKit
 import AVKit
 import BashCutAutomation
-import BashCutServices
 import BashCutEngine
 import BashCutProject
+import BashCutServices
 import SwiftUI
 
 // The editor keeps its major panels together so AppKit timeline and SwiftUI sheets share one document.
