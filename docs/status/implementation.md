@@ -383,6 +383,15 @@ not complete: several acceptance runs, bundled providers and the larger M4/M6 fe
   (`SessionProjectReads`, `SessionMediaInventory`). `script.check` and `review.coverage` move with the review
   handlers; `plan.check` stays with `+PlanCut` until the H2 edit step; `project.history` and `outcomes.*` stay in the
   app (they read the app's recent projects and write outcomes). Verified by `ProjectSessionTests`.
+- Headless review (#756, H1, fourth step): `review.run`, `review.measure`, `review.picture`, `review.verify`,
+  `review.packet`, `review.shots`, `review.sync`, `review.coverage` and `script.check` moved into `ProjectSession`
+  (`SessionReview`, `SessionReviewCommands`, `SessionReviewMeasurements`, `SessionReviewPacket`, `SessionReviewInputs`,
+  `SessionJobWait`). What needs the app's still renderer comes from `SessionHost` (`textContrast`, `reviewWindow`,
+  `reviewSheets`, `previewBuild`): headless, the measure has no text contrast, `review.verify` no proof window and
+  packets no contact sheets (a strategy packet lists the sheet as missing); `review.sync --rendered` builds the
+  timeline itself. Plugin review checks run through `SessionHost.capabilities` (none headless yet, H2). The strategy
+  gate setting reaches `logAutoStage` as `SessionSettings.strategyGateSkipped`. `review.compare`, `review.accept` and
+  `platforms.get` stay in the app for now. Verified by `ProjectSessionTests.headlessReview`.
 - Batch-fix actions (#598, P2-C3): `captions replace`, `captions style` and `music replace` (core
   `CaptionReplace`, `captionStyleOperations`, `musicReplacePlan`), each one undoable edit and a valid batch step;
   brand kits (`library apply`) and re-export (the `export` step) already were. Core `BatchStepCatalog` lists the

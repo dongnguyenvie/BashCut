@@ -14,18 +14,25 @@ public struct SessionSettings: Sendable, Equatable {
     /// The agent workspace, which media outside the project folder resolves against.
     public var workspace: URL?
     public var projectsFolder: URL?
+    /// Settings › Workflow sets the strategy gate to skip: a rough cut is logged without a strategy audit.
+    public var strategyGateSkipped: Bool
 
-    public init(agentsCanEdit: Bool, agentActionsAutoApproved: Bool, workspace: URL? = nil, projectsFolder: URL? = nil) {
+    public init(
+        agentsCanEdit: Bool, agentActionsAutoApproved: Bool, workspace: URL? = nil, projectsFolder: URL? = nil,
+        strategyGateSkipped: Bool = false
+    ) {
         self.agentsCanEdit = agentsCanEdit
         self.agentActionsAutoApproved = agentActionsAutoApproved
         self.workspace = workspace
         self.projectsFolder = projectsFolder
+        self.strategyGateSkipped = strategyGateSkipped
     }
 
     @MainActor public init(_ settings: SettingsModel) {
         self.init(
             agentsCanEdit: settings.agentsCanEdit, agentActionsAutoApproved: settings.agentActionsAutoApproved,
-            workspace: settings.workspace, projectsFolder: settings.projectsFolder)
+            workspace: settings.workspace, projectsFolder: settings.projectsFolder,
+            strategyGateSkipped: settings.gateMode(.strategy) == .skip)
     }
 
     /// The app's settings as its defaults hold them, for a headless host; the defaults are only read. Without the

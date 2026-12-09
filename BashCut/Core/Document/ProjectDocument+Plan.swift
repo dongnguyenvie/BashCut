@@ -11,20 +11,6 @@ extension ProjectDocument {
             let key = try arguments.string("key")
             return try document.setPlanObject(key, arguments, author: author, label: PlanEdit.dataLabel(key))
         }
-        handle("review.coverage") { document, _, _ in PlanCoverage.coverage(document.project) }
-        handle("script.check") { document, arguments, _ in
-            var beats = try arguments.values["beats"]?.array.map { beat -> [String: JSONValue] in
-                guard case .object(let fields) = beat, fields["text"]?.string != nil else {
-                    throw RPCFailure(-32602, "Each beat is an object with text")
-                }
-                return fields
-            }
-            if beats == nil, let text = arguments.optionalString("text") { beats = [["id": .string("script"), "text": .string(text)]] }
-            let (words, source) = await document.syncWords()
-            var result = PlanCoverage.scriptCheck(document.project, words: words, beats: beats).object
-            result["wordSource"] = .string(source)
-            return .object(result)
-        }
     }
 
     /// Replaces `key` as one undoable edit; null clears it. With merge, objects merge key by key at every depth (null

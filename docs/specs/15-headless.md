@@ -2,8 +2,9 @@
 
 **Status: In progress (designed 2026-12-09; owner decisions recorded 2026-12-09, §9).** Phases H0–H3 below are
 #755–#758. H0 (offline reads, #755) has landed; H1 (#756) is landing in steps: the session, lock, `bashcut-headless
-run`, `--offline` forwarding, `"openIn": "app"` and the project reads exist (`script.check` moves with review, and
-`plan.check` with `+PlanCut` in H2); review, jobs and export are next. H2–H3 are not built yet. [Implementation status](../status/implementation.md) and the [automation
+run`, `--offline` forwarding, `"openIn": "app"`, the project reads and the review reads exist (`plan.check` moves
+with `+PlanCut` in H2; headless review has no text contrast, proof windows or contact sheets, which need the app's
+still renderer); jobs and export are next. H2–H3 are not built yet. [Implementation status](../status/implementation.md) and the [automation
 guide](../guides/automation.md) describe what exists.
 
 ## 1. Problem

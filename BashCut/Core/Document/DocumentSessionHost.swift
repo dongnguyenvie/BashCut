@@ -1,4 +1,5 @@
 import BashCutAutomation
+import BashCutEngine
 import BashCutPlugins
 import BashCutProject
 import BashCutServices
@@ -97,6 +98,34 @@ extension ProjectDocument: SessionHost {
         case .square: String(localized: "Square · 1:1")
         }
         message = String(format: String(localized: "Canvas set to %@ to match the first clip"), name)
+    }
+
+    /// The preview's build, waited for briefly; nil while the timeline has none.
+    func previewBuild() async throws -> CompositionSnapshot? {
+        for _ in 0..<500 where preview.currentBuild == nil { try await Task.sleep(for: .milliseconds(10)) }
+        return preview.currentBuild
+    }
+
+    func textContrast(_ rows: [JSONValue]) async throws -> [JSONValue]? { try await measureContrast(rows, frame: nil) }
+
+    func reviewWindow(frame: Int, span: Int, step: Int) async -> String? {
+        let window = try? await reviewWindow(CommandArguments([
+            "frame": .integer(frame), "span": .integer(span), "step": .integer(step),
+        ]))
+        return window?.object["path"]?.string
+    }
+
+    /// A contact sheet at every cut and title, copied in as `sheet-N.png`.
+    func reviewSheets(to folder: URL) async -> [String] {
+        guard let sheet = try? await timelineSheet(CommandArguments(["cuts": .bool(true), "text": .bool(true)])) else { return [] }
+        var written: [String] = []
+        for (index, entry) in (sheet.object["sheets"]?.array ?? []).enumerated() {
+            guard let path = entry.object["path"]?.string else { continue }
+            let name = "sheet-\(index + 1).png"
+            try? FileManager.default.copyItem(at: URL(fileURLWithPath: path), to: folder.appendingPathComponent(name))
+            written.append(name)
+        }
+        return written
     }
 
     /// The lock for a file the app just created or imported. Nobody else should hold it; if somebody does, or the

@@ -114,23 +114,6 @@ extension ProjectDocument {
     }
 
     private func registerReadCommands() {
-        handle("review.run") { document, arguments, author in
-            try await document.runReview(arguments, author: author ?? .user)
-        }
-        handleAuthored("review.measure") { document, arguments, author in
-            try document.startReviewMeasure(
-                author: author, picture: arguments.optionalBool("picture") ?? true,
-                plugins: arguments.optionalBool("plugins") ?? true)
-        }
-        handle("review.picture") { document, arguments, _ in
-            await document.restoreReviewMeasurements()
-            guard let picture = document.reviewPicture else {
-                throw RPCFailure(-32602, "No picture measurement yet: run review measure first")
-            }
-            return picture.json(
-                for: document.project, from: arguments.optionalInt("from") ?? 0, to: arguments.optionalInt("to"),
-                samples: arguments.optionalBool("samples") ?? true, cuts: arguments.optionalBool("cuts") ?? true)
-        }
         handle("export.status") { document, _, _ in
             var status = document.exports.statusJSON.object
             status["delivered"] = .array(document.deliveredQC.map(\.json))
