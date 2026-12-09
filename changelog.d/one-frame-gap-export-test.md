@@ -1,0 +1,1 @@
+- **Export regression test**: a real edit with a one-frame gap on an overlay lane exports every frame (#703).
